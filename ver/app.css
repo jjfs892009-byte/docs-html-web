@@ -276,3 +276,27 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; display: bloc
 @media print { html, body { display: none !important; } }
 .doc-body iframe.dark { filter: invert(1) hue-rotate(180deg); }
 .doc-body iframe { will-change: transform; transform: translateZ(0); overscroll-behavior: contain; }
+
+/* ---- "Cuenta actualizada hace…" ---- */
+.upd-bar { position: absolute; left: 0; right: 0; top: 0; height: 34px; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; background: var(--surface-2); color: var(--on-2); border-bottom: 1px solid var(--divider); white-space: nowrap; overflow: hidden; }
+.upd-bar svg.i { width: 16px; height: 16px; color: var(--primary); flex: none; }
+.upd-bar.fresh { background: #e6f4ea; color: #137333; }
+.upd-bar.fresh svg.i { color: #137333; }
+html.dark .upd-bar.fresh { background: #0f3d1f; color: #a8dab5; }
+html.dark .upd-bar.fresh svg.i { color: #a8dab5; }
+.doc-body.has-bar iframe { top: 34px; height: calc(100% - 34px); }
+.doc-body.has-bar .ro-chip { top: 44px; }
+
+/* ---- clientes: vencimientos y cobro ---- */
+.person.spent { opacity: .7; }
+.st-off { color: var(--danger); font-weight: 500; }
+.st-warn { color: #b06000; font-weight: 500; }
+html.dark .st-warn { color: #fdd663; }
+
+/* ---- servicio vencido ---- */
+.expired-page svg.big { color: var(--danger); display: block; margin: 0 auto 12px; }
+.expired-page .exp-main { font-size: 17px; color: var(--on); font-weight: 500; }
+.expired-page .pay-num { font-size: 20px; color: var(--on); letter-spacing: 1px; white-space: nowrap; }
+.expired-page .wa-btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; background: #1e8e3e; color: #fff; font-size: 16px; }
+.expired-page .wa-btn svg.i { width: 22px; height: 22px; }
+.expired-page .wa-link { display: block; margin-top: 10px; color: var(--primary); font-size: 14px; word-break: break-all; }

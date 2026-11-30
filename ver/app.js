@@ -51,6 +51,50 @@ function fmtDate(s) {
   return d.toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 function fmtFull(s) { return s ? new Date(s).toLocaleString('es', { dateStyle: 'long', timeStyle: 'short' }) : ''; }
+function fmtDay(s) { if (!s) return ''; const d = new Date(s); return d.toLocaleDateString('es', d.getFullYear() === new Date().getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }); }
+// "hace 5 minutos", "hace 2 horas"…
+function timeAgo(s) {
+  if (!s) return '';
+  const sec = Math.max(0, (Date.now() - new Date(s).getTime()) / 1000);
+  const n = (v, one, many) => (v === 1 ? `hace 1 ${one}` : `hace ${v} ${many}`);
+  if (sec < 60) return 'hace unos segundos';
+  const m = Math.floor(sec / 60); if (m < 60) return n(m, 'minuto', 'minutos');
+  const h = Math.floor(m / 60); if (h < 24) return n(h, 'hora', 'horas');
+  const d = Math.floor(h / 24); if (d < 30) return n(d, 'día', 'días');
+  const mo = Math.floor(d / 30); if (mo < 12) return n(mo, 'mes', 'meses');
+  return n(Math.max(1, Math.floor(d / 365)), 'año', 'años');
+}
+
+// ===================================================================== clientes y cobros
+const PAY_PHONE = '88449696';          // número donde pagan los clientes
+const PAY_WA = '505' + PAY_PHONE;     // mismo número para WhatsApp (Nicaragua +505)
+function normPhone(v) { let p = String(v || '').replace(/\D/g, ''); if (p.length === 8) p = '505' + p; return p.slice(0, 15); }
+function fmtPhone(p) {
+  p = String(p || ''); if (!p) return '';
+  const l = p.length === 11 && p.startsWith('505') ? p.slice(3) : '';
+  return l ? `${l.slice(0, 4)} ${l.slice(4)}` : '+' + p;
+}
+function waLink(phone, text) { return `https://wa.me/${phone}${text ? '?text=' + encodeURIComponent(text) : ''}`; }
+function openWa(phone, text) { Native.openExternal(waLink(phone, text)); }
+function addMonth(from) {
+  const base = from && new Date(from) > new Date() ? new Date(from) : new Date();
+  const d = new Date(base); d.setMonth(d.getMonth() + 1);
+  if (d.getDate() !== base.getDate()) d.setDate(0); // 31 ene → 28/29 feb
+  return d.toISOString();
+}
+function daysLeft(s) { return s ? Math.floor((new Date(s).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000) : null; }
+function dueText(s) {
+  const n = daysLeft(s);
+  if (n === null) return 'Sin fecha de vencimiento';
+  if (n < 0) return `Venció el ${fmtDay(s)}`;
+  if (n === 0) return 'Vence hoy';
+  if (n === 1) return 'Vence mañana';
+  return `Vence el ${fmtDay(s)}${n <= 5 ? ` (en ${n} días)` : ''}`;
+}
+function chargeMessage(name, title, expires) {
+  const venc = expires && daysLeft(expires) <= 0 ? ` el ${fmtDay(expires)}` : '';
+  return `${name ? `Hola ${name} 👋` : 'Hola 👋'}\n\nLe informamos que su servicio *${title}* ha vencido${venc}.\n\nSi desea renovar nuestro servicio puede pagar al número *${PAY_PHONE}*. Cuando pague, envíenos su comprobante por aquí. ¡Gracias por su preferencia!`;
+}
 function initial(nameOrEmail) { return (String(nameOrEmail || '?').trim()[0] || '?').toUpperCase(); }
 const AV_COLORS = ['#7b1fa2', '#1a73e8', '#188038', '#e8710a', '#c5221f', '#00897b', '#5e35b1', '#d81b60', '#3949ab', '#6d4c41'];
 function avColor(s) { let h = 0; for (const c of String(s || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AV_COLORS[h % AV_COLORS.length]; }
@@ -112,6 +156,10 @@ const P = {
   removeUser: 'M14 8c0-2.21-1.79-4-4-4S6 5.79 6 8s1.79 4 4 4 4-1.79 4-4zm3 2v2h6v-2h-6zM2 18v2h16v-2c0-2.66-5.33-4-8-4s-8 1.34-8 4z',
   play: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z',
   title: 'M5 4v3h5.5v12h3V7H19V4z',
+  chat: 'M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z',
+  phone: 'M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z',
+  money: 'M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z',
+  block: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9A7.902 7.902 0 0 1 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1A7.902 7.902 0 0 1 20 12c0 4.42-3.58 8-8 8z',
   moon: 'M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z',
   sun: 'M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0a.996.996 0 0 0 0-1.41l-1.06-1.06zm1.06-10.96a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z',
 };
@@ -560,6 +608,27 @@ function promptBox({ title, text, label, value = '', placeholder = '', ok = 'Ace
     setTimeout(() => { inp.focus(); if (!multiline) inp.select(); }, 60);
   });
 }
+// Pide nombre y celular del cliente. Devuelve { name, phone } o null si cancela.
+function clientBox({ title = 'Datos del cliente', text = '', name = '', phone = '', ok = 'Guardar', skip = '' } = {}) {
+  return new Promise((res) => {
+    let v = null;
+    const body = el(`<div>
+      <label class="field"><span>Nombre del cliente</span><input class="c-name" maxlength="80" autocomplete="off" placeholder="Ej. María López"></label>
+      <label class="field"><span>Celular (WhatsApp)</span><input class="c-phone" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="Ej. 8844 9696"></label>
+      <p class="form-err" style="margin-top:-6px"></p></div>`);
+    const nIn = $('.c-name', body), pIn = $('.c-phone', body), err = $('.form-err', body);
+    nIn.value = name; pIn.value = phone ? fmtPhone(phone) : '';
+    const submit = () => {
+      const p = normPhone(pIn.value);
+      if (p.length < 8) { err.textContent = 'Escribe el número de celular (8 dígitos).'; pIn.focus(); return false; }
+      v = { name: nIn.value.trim().slice(0, 80), phone: p }; return true;
+    };
+    const actions = [skip ? { label: skip, onClick: () => { v = { name: '', phone: '' }; } } : { label: 'Cancelar' }, { label: ok, primary: true, onClick: () => submit() }];
+    const L = dialog({ title, text, body, onClose: () => res(v), actions });
+    pIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (submit()) L.close(); } });
+    setTimeout(() => (name ? pIn : nIn).focus(), 60);
+  });
+}
 function progressBox(title) {
   const body = el(`<div><div class="progress"><div></div></div><p class="pct" style="margin:4px 0 0">0%</p></div>`);
   const L = dialog({ title, body, dismiss: false });
@@ -598,6 +667,7 @@ if (IS_WEB) {
 }
 window.hdResume = function () {
   if (state.screen === 'home') loadHome(true);
+  if (state.screen === 'doc') Doc.checkUpdate();
 };
 
 // ===================================================================== navegación
@@ -682,7 +752,7 @@ async function loadHome(quiet) {
   try {
     const [docs, shares, reqs] = await Promise.all([
       db.select('hd_documents', 'select=id,title,owner_id,owner_email,owner_name,updated_at,edited_by,code,created_at&order=updated_at.desc&limit=500'),
-      db.select('hd_shares', 'select=doc_id,email,role'),
+      db.select('hd_shares', 'select=doc_id,email,role&revoked_at=is.null'),
       db.select('hd_requests', 'select=id,doc_id,email,name,message,status,created_at&status=eq.pendiente&order=created_at.desc'),
     ]);
     state.docs = docs || [];
@@ -732,8 +802,8 @@ function renderList() {
   for (const d of list) {
     const own = d.owner_id === Auth.uid;
     const sub = own
-      ? `${state.sharedDocs.has(d.id) ? ic('people') : ''}<span>Modificado ${esc(fmtDate(d.updated_at))}</span>`
-      : `${ic(state.myShares[d.id] === 'editor' ? 'edit' : 'eye')}<span>De ${esc(d.owner_name || d.owner_email)} · ${esc(fmtDate(d.updated_at))}</span>`;
+      ? `${state.sharedDocs.has(d.id) ? ic('people') : ''}<span>Actualizado ${esc(timeAgo(d.updated_at))}</span>`
+      : `${ic(state.myShares[d.id] === 'editor' ? 'edit' : 'eye')}<span>De ${esc(d.owner_name || d.owner_email)} · actualizada ${esc(timeAgo(d.updated_at))}</span>`;
     const row = el(`<div class="doc-row" role="button"><div class="doc-ico">${docIcon()}</div><div class="doc-meta"><div class="doc-txt"><div class="doc-name">${esc(d.title || 'Documento sin título')}</div><div class="doc-sub">${sub}</div></div><button class="icon-btn small" aria-label="Opciones">${ic('more')}</button></div></div>`);
     row.addEventListener('click', (e) => { if (e.target.closest('.icon-btn')) return; Doc.open(d.id); });
     $('.icon-btn', row).addEventListener('click', (e) => { e.stopPropagation(); docMenu(d); });
@@ -973,19 +1043,63 @@ async function openCode(code) {
   const r = rows && rows[0];
   if (!r) { dialog({ title: 'No encontrado', text: 'No existe ningún documento con ese código. Revisa que esté bien escrito.', actions: [{ label: 'Aceptar', primary: true }] }); return; }
   if (r.my_role) { Doc.open(r.id); return; }
+  if (r.expired) { expiredPage(c); return; }
   requestAccessPage(c, r);
+}
+// Caja "¿Te enviaron una clave?" (la usan la página de pedir acceso y la de servicio vencido)
+function keyBoxHtml(title) {
+  return `<div class="key-box">
+      <div class="key-title">${ic('key')}${esc(title)}</div>
+      <input class="inp key-inp" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej. K7P2QX">
+      <p class="form-err key-err"></p>
+      <button class="btn-filled wide key-go">Entrar con la clave</button>
+    </div>`;
+}
+function wireKeyBox(node, code, L) {
+  const kin = $('.key-inp', node), kerr = $('.key-err', node), b = $('.key-go', node);
+  kin.addEventListener('input', () => { kin.value = kin.value.toUpperCase().replace(/[^0-9A-Z]/g, ''); kerr.textContent = ''; });
+  const redeem = async () => {
+    const key = kin.value.trim();
+    if (key.length < 6) { kerr.textContent = 'La clave tiene 6 letras o números.'; kin.focus(); return; }
+    b.disabled = true; b.textContent = 'Comprobando…';
+    try {
+      const res = await db.rpc('hd_redeem_invite', { p_code: code, p_key: key });
+      if (typeof res === 'string' && res.startsWith('ERR:')) { kerr.textContent = res.slice(4); return; }
+      L.close();
+      snack('¡Listo! Ya tienes acceso.');
+      Doc.open(res);
+    } catch (ex) { kerr.textContent = ex.message; }
+    finally { b.disabled = false; b.textContent = 'Entrar con la clave'; }
+  };
+  b.addEventListener('click', redeem);
+  kin.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); redeem(); } });
+}
+// Lo que ve un cliente al que se le quitó el acceso
+function expiredPage(code) {
+  if (state.screen === 'doc') { Doc.stopLive(); go('home'); }
+  const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('close')}</button><h2></h2></div><div class="full-body"><div class="access-page expired-page">
+    ${ic('block', 'big')}
+    <h2>Servicio vencido</h2>
+    <p class="exp-main">Su servicio está vencido por falta de pago.</p>
+    <p>Si desea renovar nuestro servicio puede pagar al número <b class="pay-num">${esc(fmtPhone(PAY_WA))}</b></p>
+    <button class="btn-filled wide wa-btn">${ic('chat')}Escribir por WhatsApp</button>
+    <a class="wa-link" href="${esc(waLink(PAY_WA))}">${esc(waLink(PAY_WA).replace('https://', ''))}</a>
+    ${code ? `<div class="or-sep"><span>¿Ya pagó?</span></div>${keyBoxHtml('Escriba la clave nueva que le enviamos')}` : ''}
+    <p style="margin-top:14px">Cuenta: <b>${esc(Auth.email)}</b></p>
+  </div></div></div>`);
+  const L = pushLayer(node);
+  $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
+  const wa = () => openWa(PAY_WA, `Hola, quiero renovar mi servicio. Mi correo es ${Auth.email}`);
+  $('.wa-btn', node).addEventListener('click', wa);
+  $('.wa-link', node).addEventListener('click', (e) => { e.preventDefault(); wa(); });
+  if (code) wireKeyBox(node, code, L);
 }
 function requestAccessPage(code, r) {
   const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('close')}</button><h2></h2></div><div class="full-body"><div class="access-page">
     ${ic('lock', 'big')}
     <h2>Necesitas acceso</h2>
     <p>Este documento es de <b>${esc(r.owner_name || r.owner_email)}</b>${r.owner_name ? ` (${esc(r.owner_email)})` : ''}. Solo lo pueden abrir las personas que apruebe.</p>
-    <div class="key-box">
-      <div class="key-title">${ic('key')}¿Te enviaron una clave de acceso?</div>
-      <input class="inp key-inp" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej. K7P2QX">
-      <p class="form-err key-err"></p>
-      <button class="btn-filled wide key-go">Entrar con la clave</button>
-    </div>
+    ${keyBoxHtml('¿Te enviaron una clave de acceso?')}
     <div class="or-sep"><span>o</span></div>
     <div class="st"></div>
     <label class="field" style="text-align:left"><span>Pedir acceso al propietario (mensaje opcional)</span><textarea maxlength="500" placeholder="Hola, soy… ¿me das acceso?"></textarea></label>
@@ -997,24 +1111,8 @@ function requestAccessPage(code, r) {
   const st = $('.st', node);
   if (r.request_status === 'pendiente') st.innerHTML = `<div class="note">${ic('info')}<div>Ya pediste acceso. Espera a que el propietario lo apruebe; luego aparecerá en «Compartidos conmigo».</div></div><br>`;
   if (r.request_status === 'rechazada') st.innerHTML = `<div class="note">${ic('info')}<div>El propietario rechazó tu solicitud anterior. Puedes volver a pedirla.</div></div><br>`;
-  const kin = $('.key-inp', node), kerr = $('.key-err', node);
-  kin.addEventListener('input', () => { kin.value = kin.value.toUpperCase().replace(/[^0-9A-Z]/g, ''); kerr.textContent = ''; });
-  const redeem = async () => {
-    const key = kin.value.trim();
-    if (key.length < 6) { kerr.textContent = 'La clave tiene 6 letras o números.'; kin.focus(); return; }
-    const b = $('.key-go', node); b.disabled = true; b.textContent = 'Comprobando…';
-    try {
-      const res = await db.rpc('hd_redeem_invite', { p_code: code, p_key: key });
-      if (typeof res === 'string' && res.startsWith('ERR:')) { kerr.textContent = res.slice(4); return; }
-      L.close();
-      snack('¡Listo! Ya tienes acceso.');
-      Doc.open(res);
-    } catch (ex) { kerr.textContent = ex.message; }
-    finally { b.disabled = false; b.textContent = 'Entrar con la clave'; }
-  };
-  $('.key-go', node).addEventListener('click', redeem);
-  kin.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); redeem(); } });
-  setTimeout(() => kin.focus(), 250);
+  wireKeyBox(node, code, L);
+  setTimeout(() => $('.key-inp', node).focus(), 250);
   $('.req-go', node).addEventListener('click', async (e) => {
     const b = e.currentTarget; b.disabled = true;
     try {
@@ -1067,7 +1165,8 @@ function shareLink(d) {
 }
 function inviteMessage(d, inv) {
   const uso = inv.max_uses === 1 ? 'sirve para una sola persona' : inv.max_uses > 1 ? `sirve para ${inv.max_uses} personas` : 'sirve para varias personas';
-  return `Te compartí el documento «${d.title}».\n\n1️⃣ Ábrelo aquí 👇\n${shareLink(d)}\n\n2️⃣ Tu clave de acceso: *${inv.key}*\n\n(La clave ${uso}. Crea tu cuenta en la app, escribe la clave y listo.)`;
+  const hola = inv.client_name ? `Hola ${inv.client_name} 👋\n\n` : '';
+  return `${hola}Te compartí el documento «${d.title}».\n\n1️⃣ Ábrelo aquí 👇\n${shareLink(d)}\n\n2️⃣ Tu clave de acceso: *${inv.key}*\n\n(La clave ${uso}. Crea tu cuenta en la app, escribe la clave y listo.)`;
 }
 function shareMessage(d, emails) {
   const who = emails && emails.length === 1 ? `\n\nEntra con tu correo ${emails[0]} (es el que aprobé).` : '';
@@ -1079,16 +1178,17 @@ function openShare(d, onChange) {
     <form class="share-add"><input class="inp" type="email" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="correo@ejemplo.com"><select class="inp"><option value="lector">Lector</option><option value="editor">Editor</option></select></form>
     <div style="padding:10px 20px 0;display:flex;justify-content:flex-end"><button class="btn-filled add-btn">Aprobar</button></div>
     <div class="sec-title">Claves de acceso</div>
-    <div style="padding:0 20px 4px;font-size:13px;color:var(--on-2)">Para compartir por WhatsApp sin saber el correo: quien tenga la clave entra y su correo queda aprobado.</div>
+    <div style="padding:0 20px 4px;font-size:13px;color:var(--on-2)">Para compartir por WhatsApp sin saber el correo: quien tenga la clave entra y su correo queda aprobado por 1 mes.</div>
     <div style="padding:8px 20px 0"><button class="btn-tonal new-key" style="display:flex;align-items:center;gap:8px">${ic('key')}Crear clave de acceso</button></div>
     <div class="keys"></div>
     <div class="reqs"></div>
     <div class="sec-title">Personas con acceso</div>
     <div class="people"></div>
+    <div class="expired-box"></div>
     <div class="sec-title">Enlace del documento</div>
     <div class="code-box"><div class="code-txt link-txt"><small>Solo lo abren los correos aprobados. Los demás pueden pedirte acceso.</small><span></span></div><button class="icon-btn small cp">${ic('copy')}</button><button class="icon-btn small sh">${ic('share')}</button></div>
     <div style="padding:6px 24px 0;font-size:13px;color:var(--on-2)">Código: <b style="letter-spacing:1px">${esc(d.code)}</b></div>
-    <div class="note">${ic('shield')}<div>Solo tú y los correos aprobados pueden abrir este documento. Los lectores no pueden editar, tomar capturas ni copiar el texto.</div></div>
+    <div class="note">${ic('shield')}<div>Solo tú y los correos aprobados pueden abrir este documento. A quien le quites el acceso le saldrá: «Su servicio está vencido por falta de pago» con tu número de pago ${esc(fmtPhone(PAY_WA))}.</div></div>
   </div></div>`);
   $('h2', node).textContent = `Compartir «${d.title}»`;
   const L = pushLayer(node, () => { onChange && onChange(); if (state.screen === 'home') renderList(); });
@@ -1096,20 +1196,99 @@ function openShare(d, onChange) {
   $('.link-txt span', node).textContent = shareLink(d);
   $('.cp', node).addEventListener('click', () => { Native.copyText(shareLink(d)); snack('Enlace copiado.'); });
   $('.sh', node).addEventListener('click', () => Native.shareText(shareMessage(d)));
-  const people = $('.people', node), reqBox = $('.reqs', node), keysBox = $('.keys', node);
+  const people = $('.people', node), reqBox = $('.reqs', node), keysBox = $('.keys', node), expBox = $('.expired-box', node);
   let shares = [], invites = [];
+  const shareOf = (email) => shares.find((s) => s.email === email);
+  const keyShares = (inv) => (inv.used_by || []).map(shareOf).filter(Boolean);
+
+  // ------------------------------------------------ enviar, cobrar, registrar cliente
+  const sendInvite = (inv) => {
+    if (inv.phone) openWa(inv.phone, inviteMessage(d, inv));
+    else Native.shareText(inviteMessage(d, inv));
+  };
+  const editClient = async (target, kind) => {
+    const r = await clientBox({ title: target.phone ? 'Editar cliente' : 'Registrar cliente', name: target.client_name, phone: target.phone });
+    if (!r) return null;
+    try {
+      if (kind === 'key') {
+        await db.update('hd_invites', `id=eq.${target.id}`, { client_name: r.name, phone: r.phone });
+        for (const s of keyShares(target)) {
+          await db.update('hd_shares', `doc_id=eq.${d.id}&email=eq.${encodeURIComponent(s.email)}`, { client_name: r.name, phone: r.phone });
+          s.client_name = r.name; s.phone = r.phone;
+        }
+      } else {
+        await db.update('hd_shares', `doc_id=eq.${d.id}&email=eq.${encodeURIComponent(target.email)}`, { client_name: r.name, phone: r.phone });
+      }
+      target.client_name = r.name; target.phone = r.phone;
+      renderKeys(); render(); snack('Cliente guardado.');
+      return target;
+    } catch (e) { snack(e.message); return null; }
+  };
+  // aviso de cobro por WhatsApp; si no tiene celular, primero lo pide
+  const charge = async (target, kind, expires) => {
+    if (!target.phone && !(await editClient(target, kind))) return;
+    openWa(target.phone, chargeMessage(target.client_name, d.title, expires));
+  };
+  const renew = async (s) => {
+    const exp = addMonth(s.revoked_at ? null : s.expires_at);
+    try {
+      await db.update('hd_shares', `doc_id=eq.${d.id}&email=eq.${encodeURIComponent(s.email)}`, { expires_at: exp, revoked_at: null });
+      const wasOff = !!s.revoked_at;
+      s.expires_at = exp; s.revoked_at = null; state.sharedDocs.add(d.id);
+      renderKeys(); render();
+      snack(`${wasOff ? 'Acceso devuelto' : 'Renovado'}: ${s.client_name || s.email} vence el ${fmtDay(exp)}.`, 4500);
+    } catch (e) { snack(e.message); }
+  };
+  // quitar acceso = servicio vencido (el cliente verá el aviso de pago)
+  const expire = async (list) => {
+    list = list.filter((s) => !s.revoked_at);
+    if (!list.length) return;
+    const who = list.length === 1 ? (list[0].client_name || list[0].email) : `${list.length} personas`;
+    if (!(await confirmBox('¿Quitar acceso?', `${who} ya no podrá abrir este documento. Cuando intente entrar verá: «Su servicio está vencido por falta de pago. Si desea renovar puede pagar al número ${PAY_PHONE}».`, 'Quitar acceso', true))) return;
+    const now = new Date().toISOString();
+    try {
+      for (const s of list) {
+        await db.update('hd_shares', `doc_id=eq.${d.id}&email=eq.${encodeURIComponent(s.email)}`, { revoked_at: now });
+        s.revoked_at = now;
+      }
+      if (!shares.some((s) => !s.revoked_at)) state.sharedDocs.delete(d.id);
+      renderKeys(); render(); snack('Acceso quitado: le saldrá «servicio vencido».', 4000);
+      const s = list[0];
+      if (list.length === 1 && s.phone && (await confirmBox('¿Avisarle por WhatsApp?', `Se abrirá WhatsApp con el mensaje de cobro para ${s.client_name || fmtPhone(s.phone)}.`, 'Enviar aviso'))) {
+        openWa(s.phone, chargeMessage(s.client_name, d.title, s.expires_at));
+      }
+    } catch (e) { snack(e.message); }
+  };
+
+  // ------------------------------------------------ claves
   const renderKeys = () => {
     keysBox.innerHTML = '';
     for (const inv of invites) {
       const used = inv.max_uses > 0 ? `${inv.uses}/${inv.max_uses} uso${inv.max_uses === 1 ? '' : 's'}` : `${inv.uses} usos`;
       const spent = inv.revoked || (inv.max_uses > 0 && inv.uses >= inv.max_uses);
-      const row = el(`<div class="key-row ${spent ? 'spent' : ''}"><div class="key-code">${esc(inv.key)}</div><div class="person-txt"><div>${inv.role === 'editor' ? 'Editor' : 'Lector'} · ${used}${inv.revoked ? ' · anulada' : spent ? ' · ya usada' : ''}</div><small>${inv.used_by.length ? 'Usada por ' + esc(inv.used_by.join(', ')) : 'Creada ' + esc(fmtDate(inv.created_at))}</small></div>${spent ? '' : `<button class="icon-btn small" data-k="send">${ic('share')}</button>`}<button class="icon-btn small" data-k="more">${ic('more')}</button></div>`);
-      const send = $('[data-k=send]', row); if (send) send.addEventListener('click', () => Native.shareText(inviteMessage(d, inv)));
+      const ks = keyShares(inv), active = ks.filter((s) => !s.revoked_at), off = ks.filter((s) => s.revoked_at);
+      const who = inv.client_name || (inv.phone ? fmtPhone(inv.phone) : '');
+      const line1 = `${who ? esc(who) + (inv.role === 'editor' ? ' · Editor' : '') : inv.role === 'editor' ? 'Editor' : 'Lector'} · ${used}${inv.revoked ? ' · anulada' : spent ? ' · ya usada' : ''}`;
+      let line2 = inv.phone && inv.client_name ? `${esc(fmtPhone(inv.phone))} · ` : '';
+      if (off.length && !active.length) line2 += '<b class="st-off">Sin acceso (vencido)</b>';
+      else if (active.length === 1) line2 += `<span class="${daysLeft(active[0].expires_at) < 0 ? 'st-off' : daysLeft(active[0].expires_at) <= 3 ? 'st-warn' : ''}">${esc(dueText(active[0].expires_at))}</span>`;
+      else if ((inv.used_by || []).length) line2 += 'Usada por ' + esc(inv.used_by.join(', '));
+      else line2 += 'Creada ' + esc(fmtDate(inv.created_at));
+      const row = el(`<div class="key-row ${spent && !active.length ? 'spent' : ''}"><div class="key-code">${esc(inv.key)}</div><div class="person-txt"><div>${line1}</div><small>${line2}</small></div>${spent ? (inv.phone ? `<button class="icon-btn small" data-k="charge" aria-label="Cobrar">${ic('money')}</button>` : '') : `<button class="icon-btn small" data-k="send">${ic('share')}</button>`}<button class="icon-btn small" data-k="more">${ic('more')}</button></div>`);
+      const send = $('[data-k=send]', row); if (send) send.addEventListener('click', () => sendInvite(inv));
+      const ch = $('[data-k=charge]', row); if (ch) ch.addEventListener('click', () => charge(inv, 'key', active[0] && active[0].expires_at));
       $('[data-k=more]', row).addEventListener('click', () => sheet({
         title: 'Clave ' + inv.key,
+        sub: who ? `Cliente: ${[inv.client_name, fmtPhone(inv.phone)].filter(Boolean).join(' · ')}` : '',
         items: [
-          !spent && { icon: 'share', label: 'Enviar enlace y clave', onClick: () => Native.shareText(inviteMessage(d, inv)) },
+          !spent && { icon: 'share', label: inv.phone ? 'Enviar enlace y clave por WhatsApp' : 'Enviar enlace y clave', onClick: () => sendInvite(inv) },
           !spent && { icon: 'copy', label: 'Copiar clave', onClick: () => { Native.copyText(inv.key); snack('Clave copiada.'); } },
+          { icon: 'money', label: 'Cobrar por WhatsApp', sub: inv.phone ? `Avisar a ${fmtPhone(inv.phone)} que su servicio venció` : 'Primero registra su celular', onClick: () => charge(inv, 'key', active[0] && active[0].expires_at) },
+          { icon: 'phone', label: inv.phone ? 'Editar cliente (nombre y celular)' : 'Registrar cliente (nombre y celular)', onClick: () => editClient(inv, 'key') },
+          active.length && { icon: 'refresh', label: 'Renovar 1 mes', sub: dueText(active[0].expires_at), onClick: () => active.forEach(renew) },
+          off.length && { icon: 'refresh', label: 'Devolver acceso por 1 mes', sub: 'Ya pagó', onClick: () => off.forEach(renew) },
+          '-',
+          active.length && { icon: 'block', label: 'Quitar acceso (servicio vencido)', sub: 'Le saldrá el aviso de pago al entrar', danger: true, onClick: () => expire(active) },
           !inv.revoked && { icon: 'close', label: 'Anular clave', sub: 'Ya no servirá (quienes la usaron siguen con acceso)', danger: true, onClick: () => revokeKey(inv) },
           { icon: 'delete', label: 'Borrar de la lista', danger: true, onClick: () => deleteKey(inv) },
         ],
@@ -1124,45 +1303,78 @@ function openShare(d, onChange) {
     try { await db.remove('hd_invites', `id=eq.${inv.id}`); invites = invites.filter((x) => x !== inv); renderKeys(); } catch (e) { snack(e.message); }
   };
   const createKey = (role, max) => async () => {
+    let client = { name: '', phone: '' };
+    if (max === 1) {
+      client = await clientBox({ title: 'Nuevo cliente', text: 'Registra al cliente para poder cobrarle por WhatsApp cuando venza (1 mes).', ok: 'Crear clave', skip: 'Sin registrar' });
+      if (!client) return;
+    }
     const stop = busy('Creando clave…');
     try {
-      const [inv] = await db.insert('hd_invites', { doc_id: d.id, role, max_uses: max });
+      const [inv] = await db.insert('hd_invites', { doc_id: d.id, role, max_uses: max, client_name: client.name, phone: client.phone });
       stop();
       invites.unshift(inv); renderKeys();
-      const body = el(`<div style="text-align:center"><div class="key-big">${esc(inv.key)}</div><p>${role === 'editor' ? 'Podrá ver y editar.' : 'Solo podrá ver.'} ${max === 1 ? 'Sirve para <b>una sola persona</b>.' : max > 1 ? `Sirve para <b>${max} personas</b>.` : 'Sirve para <b>todas las personas</b> que la tengan.'}</p></div>`);
+      const body = el(`<div style="text-align:center"><div class="key-big">${esc(inv.key)}</div><p>${inv.client_name ? `Para <b>${esc(inv.client_name)}</b>${inv.phone ? ` (${esc(fmtPhone(inv.phone))})` : ''}. ` : inv.phone ? `Para ${esc(fmtPhone(inv.phone))}. ` : ''}${role === 'editor' ? 'Podrá ver y editar.' : 'Solo podrá ver.'} ${max === 1 ? 'Sirve para <b>una sola persona</b>.' : max > 1 ? `Sirve para <b>${max} personas</b>.` : 'Sirve para <b>todas las personas</b> que la tengan.'}</p></div>`);
       dialog({ title: 'Clave de acceso', body, actions: [
         { label: 'Copiar', onClick: () => { Native.copyText(inv.key); snack('Clave copiada.'); return false; } },
-        { label: 'Enviar enlace y clave', primary: true, onClick: () => Native.shareText(inviteMessage(d, inv)) },
-      ] });
+        inv.phone && { label: 'Otra app', onClick: () => Native.shareText(inviteMessage(d, inv)) },
+        { label: inv.phone ? 'Enviar por WhatsApp' : 'Enviar enlace y clave', primary: true, onClick: () => sendInvite(inv) },
+      ].filter(Boolean) });
     } catch (e) { stop(); snack(e.message); }
   };
   $('.new-key', node).addEventListener('click', () => sheet({
     title: 'Nueva clave de acceso',
     sub: 'Elige quién y cuántos pueden usarla',
     items: [
-      { icon: 'eye', label: 'Una persona · solo ver', sub: 'Recomendado: si reenvían el mensaje, no le sirve a nadie más', onClick: createKey('lector', 1) },
+      { icon: 'eye', label: 'Una persona · solo ver', sub: 'Recomendado: registras su nombre y celular', onClick: createKey('lector', 1) },
       { icon: 'edit', label: 'Una persona · ver y editar', onClick: createKey('editor', 1) },
       { icon: 'people', label: 'Hasta 10 personas · solo ver', onClick: createKey('lector', 10) },
       { icon: 'people', label: 'Sin límite · solo ver', sub: 'Cualquiera que tenga la clave', onClick: createKey('lector', 0) },
     ],
   }));
+
+  // ------------------------------------------------ personas con acceso
+  const personRow = (s) => {
+    const off = !!s.revoked_at, n = daysLeft(s.expires_at);
+    const title = s.client_name || s.email;
+    const st = off ? '<b class="st-off">Vencido · sin acceso</b>'
+      : `<span class="${n !== null && n < 0 ? 'st-off' : n !== null && n <= 3 ? 'st-warn' : ''}">${esc(dueText(s.expires_at))}</span>`;
+    const sub = [s.client_name ? esc(s.email) : '', s.phone ? esc(fmtPhone(s.phone)) : ''].filter(Boolean).join(' · ');
+    const row = el(`<div class="person ${off ? 'spent' : ''}">${avatar(title, s.email)}<div class="person-txt"><div>${esc(title)}</div>${sub ? `<small>${sub}</small>` : ''}<small>${st}</small></div>${s.phone ? `<button class="icon-btn small" data-k="charge" aria-label="Cobrar">${ic('money')}</button>` : ''}<button class="role-btn">${off ? 'Vencido' : s.role === 'editor' ? 'Editor' : 'Lector'}${ic('drop')}</button></div>`);
+    const ch = $('[data-k=charge]', row); if (ch) ch.addEventListener('click', () => charge(s, 'share', s.expires_at));
+    $('.role-btn', row).addEventListener('click', () => sheet({
+      title, sub: s.client_name ? s.email : '',
+      items: off ? [
+        { icon: 'refresh', label: 'Devolver acceso por 1 mes', sub: 'Ya pagó', onClick: () => renew(s) },
+        { icon: 'money', label: 'Cobrar por WhatsApp', sub: s.phone ? `Enviar aviso a ${fmtPhone(s.phone)}` : 'Primero registra su celular', onClick: () => charge(s, 'share', s.expires_at) },
+        { icon: 'phone', label: s.phone ? 'Editar cliente (nombre y celular)' : 'Registrar cliente (nombre y celular)', onClick: () => editClient(s, 'share') },
+        '-',
+        { icon: 'delete', label: 'Borrar de la lista', sub: 'Ya no verá el aviso de pago, solo «Necesitas acceso»', danger: true, onClick: () => removeShare(s) },
+      ] : [
+        { icon: 'eye', label: 'Lector', sub: 'Solo puede ver', onClick: () => setRole(s, 'lector') },
+        { icon: 'edit', label: 'Editor', sub: 'Puede ver y modificar', onClick: () => setRole(s, 'editor') },
+        '-',
+        { icon: 'money', label: 'Cobrar por WhatsApp', sub: s.phone ? `Avisar a ${fmtPhone(s.phone)} que su servicio venció` : 'Primero registra su celular', onClick: () => charge(s, 'share', s.expires_at) },
+        { icon: 'refresh', label: 'Renovar 1 mes', sub: dueText(s.expires_at), onClick: () => renew(s) },
+        { icon: 'phone', label: s.phone ? 'Editar cliente (nombre y celular)' : 'Registrar cliente (nombre y celular)', onClick: () => editClient(s, 'share') },
+        '-',
+        { icon: 'block', label: 'Quitar acceso (servicio vencido)', sub: 'Le saldrá el aviso de pago al entrar', danger: true, onClick: () => expire([s]) },
+      ],
+    }));
+    return row;
+  };
   const render = () => {
     people.innerHTML = '';
     people.appendChild(el(`<div class="person">${avatar(Auth.name, Auth.email)}<div class="person-txt"><div>${esc(Auth.name)} (tú)</div><small>${esc(Auth.email)}</small></div><span class="role-btn">Propietario</span></div>`));
-    for (const s of shares) {
-      const row = el(`<div class="person">${avatar(s.email, s.email)}<div class="person-txt"><div>${esc(s.email)}</div><small>Aprobado ${esc(fmtDate(s.created_at))}</small></div><button class="role-btn">${s.role === 'editor' ? 'Editor' : 'Lector'}${ic('drop')}</button></div>`);
-      $('.role-btn', row).addEventListener('click', () => sheet({
-        title: s.email,
-        items: [
-          { icon: 'eye', label: 'Lector', sub: 'Solo puede ver', onClick: () => setRole(s, 'lector') },
-          { icon: 'edit', label: 'Editor', sub: 'Puede ver y modificar', onClick: () => setRole(s, 'editor') },
-          '-',
-          { icon: 'removeUser', label: 'Quitar acceso', danger: true, onClick: () => removeShare(s) },
-        ],
-      }));
-      people.appendChild(row);
+    const act = shares.filter((s) => !s.revoked_at), off = shares.filter((s) => s.revoked_at);
+    // primero los que vencen antes
+    act.sort((a, b) => (a.expires_at ? new Date(a.expires_at) : Infinity) - (b.expires_at ? new Date(b.expires_at) : Infinity));
+    for (const s of act) people.appendChild(personRow(s));
+    if (!act.length) people.appendChild(el(`<div class="person" style="color:var(--on-2);font-size:14px;min-height:0">Nadie más tiene acceso ahora.</div>`));
+    expBox.innerHTML = '';
+    if (off.length) {
+      expBox.appendChild(el(`<div class="sec-title">Vencidos (sin acceso) · ${off.length}</div>`));
+      for (const s of off) expBox.appendChild(personRow(s));
     }
-    if (!shares.length) people.appendChild(el(`<div class="person" style="color:var(--on-2);font-size:14px;min-height:0">Todavía no apruebas ningún correo.</div>`));
     const reqs = state.requests.filter((r) => r.doc_id === d.id);
     reqBox.innerHTML = '';
     if (reqs.length) {
@@ -1172,23 +1384,24 @@ function openShare(d, onChange) {
   };
   const load = async () => {
     try {
-      db.select('hd_invites', `doc_id=eq.${d.id}&select=*&order=created_at.desc`).then((x) => { invites = x || []; renderKeys(); }).catch(() => {});
-      const [sh, rq] = await Promise.all([
-        db.select('hd_shares', `doc_id=eq.${d.id}&select=email,role,created_at&order=created_at.asc`),
+      const pInv = db.select('hd_invites', `doc_id=eq.${d.id}&select=*&order=created_at.desc`).catch(() => invites);
+      const [sh, rq, inv] = await Promise.all([
+        db.select('hd_shares', `doc_id=eq.${d.id}&select=email,role,created_at,client_name,phone,expires_at,revoked_at&order=created_at.asc`),
         db.select('hd_requests', `doc_id=eq.${d.id}&status=eq.pendiente&select=id,doc_id,email,name,message,status,created_at&order=created_at.desc`),
+        pInv,
       ]);
-      shares = sh || [];
+      shares = sh || []; invites = inv || [];
       state.requests = state.requests.filter((r) => r.doc_id !== d.id).concat(rq || []);
-      if (shares.length) state.sharedDocs.add(d.id); else state.sharedDocs.delete(d.id);
+      if (shares.some((s) => !s.revoked_at)) state.sharedDocs.add(d.id); else state.sharedDocs.delete(d.id);
     } catch (e) { snack(e.message); }
-    render();
+    render(); renderKeys();
   };
   const setRole = async (s, role) => {
     try { await db.update('hd_shares', `doc_id=eq.${d.id}&email=eq.${encodeURIComponent(s.email)}`, { role }); s.role = role; render(); snack(`${s.email} ahora es ${role}.`); } catch (e) { snack(e.message); }
   };
   const removeShare = async (s) => {
-    if (!(await confirmBox('¿Quitar acceso?', `${s.email} ya no podrá abrir este documento.`, 'Quitar', true))) return;
-    try { await db.remove('hd_shares', `doc_id=eq.${d.id}&email=eq.${encodeURIComponent(s.email)}`); shares = shares.filter((x) => x !== s); if (!shares.length) state.sharedDocs.delete(d.id); render(); snack('Acceso quitado.'); } catch (e) { snack(e.message); }
+    if (!(await confirmBox('¿Borrar de la lista?', `${s.client_name || s.email} se borrará de este documento.`, 'Borrar', true))) return;
+    try { await db.remove('hd_shares', `doc_id=eq.${d.id}&email=eq.${encodeURIComponent(s.email)}`); shares = shares.filter((x) => x !== s); if (!shares.some((x) => !x.revoked_at)) state.sharedDocs.delete(d.id); render(); renderKeys(); snack('Borrado de la lista.'); } catch (e) { snack(e.message); }
   };
   const add = async () => {
     const inp = $('.share-add input', node), role = $('.share-add select', node).value;
@@ -1199,10 +1412,16 @@ function openShare(d, onChange) {
     if (emails.includes(Auth.email)) { snack('No necesitas aprobar tu propio correo.'); return; }
     const btn = $('.add-btn', node); btn.disabled = true;
     try {
-      await db.upsert('hd_shares', emails.map((email) => ({ doc_id: d.id, email, role })));
+      const exp = addMonth(null);
+      await db.upsert('hd_shares', emails.map((email) => ({ doc_id: d.id, email, role, expires_at: exp, revoked_at: null })));
       inp.value = '';
-      snack(emails.length === 1 ? `${emails[0]} aprobado como ${role}.` : `${emails.length} correos aprobados.`);
+      snack(emails.length === 1 ? `${emails[0]} aprobado como ${role} por 1 mes.` : `${emails.length} correos aprobados por 1 mes.`);
       await load();
+      if (emails.length === 1) {
+        const s = shareOf(emails[0]);
+        if (s && !s.phone) await editClient(s, 'share');
+        if (s && s.phone) { openWa(s.phone, shareMessage(d, emails)); return; }
+      }
       if (await confirmBox('¿Enviarle el enlace?', 'Mándale el enlace por WhatsApp, correo o mensaje. Debe entrar a Docs HTML con el correo que aprobaste.', 'Enviar enlace')) Native.shareText(shareMessage(d, emails));
     } catch (e) { snack(e.message); }
     finally { btn.disabled = false; }
@@ -1223,10 +1442,11 @@ const Doc = {
 
   async open(id, opt = {}) {
     const token = ++this.loadToken;
+    this.stopLive();
     go('doc');
     this.d = null; this.role = null; this.mode = 'view'; this.dirty = false; this.range = null;
     this.renderTop();
-    $('#doc-body').innerHTML = '<div class="spinner" style="margin-top:80px"></div>';
+    $('#doc-body').innerHTML = '<div class="spinner" style="margin-top:80px"></div>'; $('#doc-body').classList.remove('has-bar');
     $('#fab-edit').hidden = true; $('#fmt-bar').hidden = true;
     try {
       const [rows, role] = await Promise.all([
@@ -1235,7 +1455,11 @@ const Doc = {
       ]);
       if (token !== this.loadToken) return;
       if (!rows || !rows[0] || !role) {
+        let expired = false;
+        try { expired = await db.rpc('hd_is_expired', { p_doc: id }); } catch (e) {}
+        if (token !== this.loadToken) return;
         go('home');
+        if (expired === true) { expiredPage(null); return; }
         dialog({ title: 'Sin acceso', text: 'Este documento no existe o el propietario quitó tu acceso.', actions: [{ label: 'Aceptar', primary: true }] });
         return;
       }
@@ -1294,7 +1518,54 @@ const Doc = {
   back() {
     if (this.mode !== 'view') { this.stopEdit(); return; }
     this.loadToken++;
+    this.stopLive();
     go('home');
+  },
+
+  // ---------------------------------------------------------------- "Cuenta actualizada hace…"
+  updBar() {
+    const bar = $('#doc-body .upd-bar'); if (!bar || !this.d) return;
+    const recent = Date.now() - new Date(this.d.updated_at).getTime() < 24 * 3600 * 1000;
+    bar.classList.toggle('fresh', recent);
+    $('span', bar).textContent = `Cuenta actualizada ${timeAgo(this.d.updated_at)}`;
+    bar.title = fmtFull(this.d.updated_at);
+  },
+  startLive() {
+    this.stopLive();
+    let n = 0;
+    this.liveTimer = setInterval(() => {
+      if (document.hidden || state.screen !== 'doc' || this.mode !== 'view') return;
+      this.updBar();
+      if (++n % 2 === 0) this.checkUpdate(); // cada minuto revisa si cambió en el servidor
+    }, 30000);
+  },
+  stopLive() { clearInterval(this.liveTimer); this.liveTimer = 0; },
+  async checkUpdate() {
+    const d = this.d;
+    if (!d || this.mode !== 'view' || this.checking || state.screen !== 'doc') return;
+    this.checking = true;
+    try {
+      const token = this.loadToken;
+      let rows = await db.select('hd_documents', `id=eq.${d.id}&select=updated_at`);
+      if (token !== this.loadToken || this.mode !== 'view') return;
+      if (rows && rows[0] && rows[0].updated_at !== d.updated_at) rows = await db.select('hd_documents', `id=eq.${d.id}&select=*`);
+      if (token !== this.loadToken || this.mode !== 'view') return;
+      if (!rows || !rows[0]) {
+        // le quitaron el acceso mientras lo veía
+        let expired = false;
+        try { expired = await db.rpc('hd_is_expired', { p_doc: d.id }); } catch (e) {}
+        if (expired === true) expiredPage(null);
+        return;
+      }
+      if (rows[0].updated_at !== d.updated_at) {
+        const fresh = await loadContent(rows[0]);
+        if (token !== this.loadToken || this.mode !== 'view') return;
+        this.d = fresh;
+        await this.showView();
+        snack('La cuenta se acaba de actualizar.');
+      } else this.updBar();
+    } catch (e) { /* sin conexión: se intenta de nuevo luego */ }
+    finally { this.checking = false; }
   },
 
   moreMenu() {
@@ -1333,6 +1604,10 @@ const Doc = {
     const body = $('#doc-body');
     const html = await buildViewerHtml(this.d.content);
     body.innerHTML = '';
+    body.classList.add('has-bar');
+    body.appendChild(el(`<div class="upd-bar">${ic('refresh')}<span></span></div>`));
+    this.updBar();
+    this.startLive();
     const f = document.createElement('iframe');
     f.setAttribute('sandbox', 'allow-scripts allow-forms allow-presentation');
     f.setAttribute('allow', 'fullscreen; autoplay');
@@ -1352,6 +1627,7 @@ const Doc = {
   // ---------------------------------------------------------------- editar
   async startEdit(code) {
     if (!this.canEdit) return;
+    this.stopLive();
     this.mode = code ? 'code' : 'edit';
     $('#fab-edit').hidden = true;
     Bridge.sel(true);
@@ -1366,7 +1642,7 @@ const Doc = {
 
   async mountEditor(html) {
     const body = $('#doc-body');
-    body.innerHTML = '';
+    body.innerHTML = ''; body.classList.remove('has-bar');
     $('#fmt-bar').hidden = false;
     this.renderFmtBar();
     const d = parseHtml(html);
@@ -1393,7 +1669,7 @@ const Doc = {
 
   mountCode(html) {
     const body = $('#doc-body');
-    body.innerHTML = '';
+    body.innerHTML = ''; body.classList.remove('has-bar');
     $('#fmt-bar').hidden = true;
     const ta = document.createElement('textarea');
     ta.className = 'code'; ta.spellcheck = false;
