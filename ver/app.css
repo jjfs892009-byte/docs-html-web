@@ -327,3 +327,9 @@ html.dark .exp-banner svg.i { color: #f2b8b5; }
 .pp-frame { flex: 1; position: relative; min-height: 0; }
 .pp-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
 .exp-key { flex: none; margin: 6px auto 10px; }
+
+/* ---- actualización ---- */
+.upd-prog { margin-top: 12px; }
+.upd-bar-bg { height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+.upd-bar-bg i { display: block; height: 100%; width: 0; background: var(--primary); transition: width .2s; }
+.upd-prog small { display: block; margin-top: 8px; color: var(--on-2); font-size: 13px; }

@@ -688,7 +688,54 @@ if (IS_WEB) {
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) window.hdResume(); });
 }
+// ===================================================================== actualización automática de la app (APK)
+// La página web publica version.json; si hay una versión más nueva, la app la descarga y abre el instalador.
+const Updater = {
+  checking: false, open: null, last: 0,
+  async check(force) {
+    if (!window.Android || !window.Android.versionCode || !window.Android.installUpdate || !CFG.web) return;
+    if (this.checking || this.open || (!force && Date.now() - this.last < 10 * 60 * 1000)) return;
+    this.checking = true; this.last = Date.now();
+    try {
+      const r = await fetch(CFG.web + 'version.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return;
+      const v = await r.json();
+      const mine = Number(window.Android.versionCode()) || 0;
+      if (Number(v.version) > mine) this.show(v, mine < Number(v.minimo || 0));
+    } catch (e) { /* sin internet: se revisa luego */ } finally { this.checking = false; }
+  },
+  show(v, forced) {
+    const body = el(`<div><p class="upd-notes"></p><div class="upd-prog" hidden><div class="upd-bar-bg"><i></i></div><small></small></div></div>`);
+    $('.upd-notes', body).textContent = `Ya está la versión ${v.nombre || ''}. ${v.notas || ''}${forced ? ' Para seguir usando la app hay que actualizarla.' : ''}`.trim();
+    let btn = null;
+    const start = (b) => {
+      btn = b; b.disabled = true; b.textContent = 'Descargando…';
+      $('.upd-prog', body).hidden = false; this.state('descargando', 0);
+      window.Android.installUpdate(CFG.token || '', CFG.web + (v.apk || 'DocsHTML.apk'));
+      return false;
+    };
+    this.btn = () => btn;
+    this.body = body;
+    this.open = dialog({
+      title: 'Actualización disponible', body, dismiss: !forced,
+      onClose: () => { this.open = null; },
+      actions: (forced ? [] : [{ label: 'Después' }]).concat([{ label: 'Actualizar', primary: true, onClick: start }]),
+    });
+  },
+  state(st, p) {
+    if (!this.body) return;
+    const bar = $('.upd-bar-bg i', this.body), msg = $('.upd-prog small', this.body), b = this.btn && this.btn();
+    bar.style.width = (st === 'descargando' ? p : 100) + '%';
+    if (st === 'descargando') msg.textContent = `Descargando… ${p}%`;
+    if (st === 'listo') { msg.textContent = 'Listo. En la ventana de Android toca «Actualizar» o «Instalar».'; if (b) { b.disabled = false; b.textContent = 'Instalar otra vez'; } }
+    if (st === 'permiso') msg.textContent = 'Android pide permiso (solo la primera vez): activa «Permitir de esta fuente» para Docs HTML y vuelve con la flecha atrás.';
+    if (st === 'error') { msg.textContent = 'No se pudo descargar. Revisa tu internet e intenta de nuevo.'; bar.style.width = '0'; if (b) { b.disabled = false; b.textContent = 'Reintentar'; } }
+  },
+};
+window.hdUpdateState = (st, p) => Updater.state(st, p);
+
 window.hdResume = function () {
+  Updater.check();
   if (state.screen === 'home') loadHome(true);
   if (state.screen === 'doc') Doc.checkUpdate();
 };
@@ -2226,5 +2273,6 @@ function init() {
   if (IS_WEB) {
     const dl = $('#web-app-link'); if (dl) dl.hidden = false;
   }
+  setTimeout(() => Updater.check(true), 1500);
 }
 init();
