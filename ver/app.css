@@ -302,3 +302,28 @@ html.dark .st-warn { color: #fdd663; }
 .expired-page .wa-link { display: block; margin-top: 10px; color: var(--primary); font-size: 14px; word-break: break-all; }
 .sheet-sub { white-space: pre-line; }
 .key-row .key-code { cursor: pointer; }
+
+/* ---- pegar número ---- */
+.phone-row { display: flex; gap: 8px; align-items: stretch; }
+.phone-row input { flex: 1; min-width: 0; }
+.paste-btn { display: flex; align-items: center; gap: 6px; padding: 0 14px; flex: none; }
+.paste-btn svg.i { width: 18px; height: 18px; }
+
+/* ---- página de pago ---- */
+.pp-opt { min-height: 64px; padding: 6px 20px; }
+.pp-opt small, .pp-cur small { display: block; color: var(--on-2); font-size: 13px; margin-top: 2px; }
+.pp-cur { display: flex; gap: 14px; align-items: center; margin: 0 20px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); font-size: 15px; }
+.pp-cur svg.i { color: var(--primary); flex: none; }
+.pp-html .btn-tonal { display: flex; align-items: center; gap: 6px; }
+.pp-code { display: block; width: calc(100% - 40px); margin: 10px 20px 0; min-height: 260px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.4; resize: vertical; box-sizing: border-box; }
+.exp-banner { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 16px; background: #fce8e6; color: #8c1d18; flex: none; }
+.exp-banner svg.i { color: #b3261e; flex: none; }
+.exp-banner div { flex: 1; min-width: 0; font-size: 14px; }
+.exp-banner small { display: block; font-size: 13px; }
+html.dark .exp-banner { background: #410e0b; color: #f9dedc; }
+html.dark .exp-banner svg.i { color: #f2b8b5; }
+.wa-mini { display: flex; align-items: center; gap: 6px; background: #1e8e3e; color: #fff; padding: 0 14px; height: 40px; flex: none; }
+.wa-mini svg.i { width: 18px; height: 18px; color: #fff !important; }
+.pp-frame { flex: 1; position: relative; min-height: 0; }
+.pp-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+.exp-key { flex: none; margin: 6px auto 10px; }

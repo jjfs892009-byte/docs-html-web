@@ -76,6 +76,18 @@ function fmtPhone(p) {
 }
 function waLink(phone, text) { return `https://wa.me/${phone}${text ? '?text=' + encodeURIComponent(text) : ''}`; }
 function openWa(phone, text) { Native.openExternal(waLink(phone, text)); }
+async function readClip() {
+  try { if (window.Android && window.Android.readClipboard) return window.Android.readClipboard(CFG.token || '') || ''; } catch (e) {}
+  try { if (navigator.clipboard && navigator.clipboard.readText) return (await navigator.clipboard.readText()) || ''; } catch (e) {}
+  return '';
+}
+// saca un celular de un texto copiado ("+505 8844-9696", "Juan: 88449696"…)
+function phoneFrom(text) {
+  const t = String(text || '').trim();
+  if (/^\+(?!\s*505)/.test(t)) { const g = t.replace(/\D/g, ''); return g.length >= 8 && g.length <= 15 ? g : ''; }
+  const m = t.match(/(?:\+?\s*505[\s.-]*)?\d{4}[\s.-]?\d{4}/);
+  return m ? normPhone(m[0]) : '';
+}
 function addMonth(from) {
   const base = from && new Date(from) > new Date() ? new Date(from) : new Date();
   const d = new Date(base); d.setMonth(d.getMonth() + 1);
@@ -164,6 +176,7 @@ const P = {
   chat: 'M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z',
   phone: 'M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z',
   money: 'M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z',
+  paste: 'M19 2h-4.18C14.4.84 13.3 0 12 0c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm7 18H5V4h2v3h10V4h2v16z',
   block: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9A7.902 7.902 0 0 1 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1A7.902 7.902 0 0 1 20 12c0 4.42-3.58 8-8 8z',
   moon: 'M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z',
   sun: 'M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0a.996.996 0 0 0 0-1.41l-1.06-1.06zm1.06-10.96a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z',
@@ -619,10 +632,15 @@ function clientBox({ title = 'Datos del cliente', text = '', name = '', phone = 
     let v = null;
     const body = el(`<div>
       <label class="field"><span>Nombre del cliente</span><input class="c-name" maxlength="80" autocomplete="off" placeholder="Ej. María López"></label>
-      <label class="field"><span>Celular (WhatsApp)</span><input class="c-phone" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="Ej. 8844 9696"></label>
+      <div class="field"><span>Celular (WhatsApp)</span><div class="phone-row"><input class="c-phone" type="tel" inputmode="tel" maxlength="25" autocomplete="off" placeholder="Ej. 8844 9696"><button type="button" class="btn-tonal paste-btn">${ic('paste')}Pegar</button></div></div>
       <p class="form-err" style="margin-top:-6px"></p></div>`);
     const nIn = $('.c-name', body), pIn = $('.c-phone', body), err = $('.form-err', body);
     nIn.value = name; pIn.value = phone ? fmtPhone(phone) : '';
+    $('.paste-btn', body).addEventListener('click', async () => {
+      const t = await readClip(), p = phoneFrom(t);
+      if (p) { pIn.value = fmtPhone(p); err.textContent = ''; snack('Número pegado.'); }
+      else err.textContent = t.trim() ? 'Lo copiado no parece un número de celular.' : 'No hay ningún número copiado. Cópialo en WhatsApp y vuelve a tocar Pegar.';
+    });
     const submit = () => {
       const p = normPhone(pIn.value);
       if (p.length < 8) { err.textContent = 'Escribe el número de celular (8 dígitos).'; pIn.focus(); return false; }
@@ -1048,7 +1066,7 @@ async function openCode(code) {
   const r = rows && rows[0];
   if (!r) { dialog({ title: 'No encontrado', text: 'No existe ningún documento con ese código. Revisa que esté bien escrito.', actions: [{ label: 'Aceptar', primary: true }] }); return; }
   if (r.my_role) { Doc.open(r.id); return; }
-  if (r.expired) { expiredPage(c); return; }
+  if (r.expired) { expiredPage(c, r.id); return; }
   requestAccessPage(c, r);
 }
 // Caja "¿Te enviaron una clave?" (la usan la página de pedir acceso y la de servicio vencido)
@@ -1079,9 +1097,44 @@ function wireKeyBox(node, code, L) {
   b.addEventListener('click', redeem);
   kin.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); redeem(); } });
 }
-// Lo que ve un cliente al que se le quitó el acceso
-function expiredPage(code) {
-  if (state.screen === 'doc') { Doc.stopLive(); go('home'); }
+// Lo que ve un cliente al que se le quitó el acceso.
+// Si el dueño tiene "página de pago", se muestra esa página (combos, precios, WhatsApp).
+async function expiredPage(code, docId, previewHtml) {
+  if (state.screen === 'doc' && previewHtml === undefined) { Doc.stopLive(); go('home'); }
+  let html = previewHtml || '';
+  if (previewHtml === undefined && docId) { try { html = (await db.rpc('hd_expired_page', { p_doc: docId })) || ''; } catch (e) { html = ''; } }
+  if (typeof html !== 'string') html = '';
+  const wa = () => openWa(PAY_WA, previewHtml !== undefined ? 'Hola, quiero renovar mi servicio.' : `Hola, quiero renovar mi servicio. Mi correo es ${Auth.email}`);
+
+  if (html.trim()) {
+    const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('close')}</button><h2>${previewHtml !== undefined ? 'Vista previa · ' : ''}Servicio vencido</h2></div>
+      <div class="exp-banner">${ic('block')}<div><b>Su servicio está vencido por falta de pago.</b><small>Puede pagar al número ${esc(fmtPhone(PAY_WA))}</small></div><button class="btn-filled wa-mini">${ic('chat')}WhatsApp</button></div>
+      <div class="pp-frame"><div class="spinner" style="margin-top:60px"></div></div>
+      ${code ? '<button class="btn-text exp-key">¿Ya pagó? Escriba la clave nueva que le enviamos</button>' : ''}</div>`);
+    const L = pushLayer(node);
+    $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
+    $('.wa-mini', node).addEventListener('click', wa);
+    if (code) $('.exp-key', node).addEventListener('click', () => {
+      const body = el(`<div>${keyBoxHtml('Clave de acceso')}</div>`);
+      const D = dialog({ title: 'Entrar con clave nueva', body, actions: [{ label: 'Cerrar' }] });
+      wireKeyBox(body, code, { close: () => { D.close(); L.close(); } });
+      setTimeout(() => $('.key-inp', body).focus(), 80);
+    });
+    try {
+      const d = parseHtml(html);
+      for (const n of $$('[data-hd-src],[data-hd-poster]', d)) { n.removeAttribute('data-hd-src'); n.removeAttribute('data-hd-poster'); }
+      const page = await buildViewerHtml(serialize(d));
+      const box = $('.pp-frame', node); box.innerHTML = '';
+      const f = document.createElement('iframe');
+      f.setAttribute('sandbox', 'allow-scripts allow-forms allow-presentation');
+      f.setAttribute('allow', 'fullscreen; autoplay');
+      docDark.frame(f);
+      f.srcdoc = page;
+      box.appendChild(f);
+    } catch (e) { $('.pp-frame', node).innerHTML = `<p style="padding:20px;text-align:center">${esc(e.message)}</p>`; }
+    return;
+  }
+
   const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('close')}</button><h2></h2></div><div class="full-body"><div class="access-page expired-page">
     ${ic('block', 'big')}
     <h2>Servicio vencido</h2>
@@ -1094,10 +1147,171 @@ function expiredPage(code) {
   </div></div></div>`);
   const L = pushLayer(node);
   $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
-  const wa = () => openWa(PAY_WA, `Hola, quiero renovar mi servicio. Mi correo es ${Auth.email}`);
   $('.wa-btn', node).addEventListener('click', wa);
   $('.wa-link', node).addEventListener('click', (e) => { e.preventDefault(); wa(); });
   if (code) wireKeyBox(node, code, L);
+}
+
+// ===================================================================== página de pago (para clientes vencidos)
+const PayPage = {
+  row: null,
+  async load() { const r = await db.select('hd_pay_pages', `owner_id=eq.${Auth.uid}&select=*`); this.row = (r && r[0]) || null; return this.row; },
+  has() { return !!(this.row && (this.row.doc_id || (this.row.html || '').trim())); },
+  async save(fields) {
+    const [r] = await db.upsert('hd_pay_pages', { owner_id: Auth.uid, html: '', doc_id: null, ...fields, updated_at: new Date().toISOString() });
+    this.row = r || { owner_id: Auth.uid, html: '', doc_id: null, ...fields };
+  },
+  async clear() { await db.remove('hd_pay_pages', `owner_id=eq.${Auth.uid}`); this.row = null; },
+  async html() {
+    if (!this.row) return '';
+    if (this.row.doc_id) {
+      try { const [d] = await db.select('hd_documents', `id=eq.${this.row.doc_id}&select=*`); if (d) return (await loadContent(d)).content || ''; } catch (e) {}
+    }
+    return this.row.html || '';
+  },
+};
+
+function payTemplate() {
+  const wa = (t) => esc(waLink(PAY_WA, t));
+  const combo = (name, price, items, color) => `
+  <div class="card" style="border-top:6px solid ${color}">
+    <h2>${name}</h2>
+    <p class="price" style="color:${color}">${price}</p>
+    <ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul>
+    <a class="btn" href="${wa(`Hola, quiero renovar con el ${name}`)}">Pedir ${name} por WhatsApp</a>
+  </div>`;
+  return `<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Renueve su servicio</title>
+<style>
+  body{margin:0;font-family:Roboto,Arial,sans-serif;background:#f3f5fb;color:#1f1f1f}
+  .hero{background:linear-gradient(135deg,#b3261e,#e8710a);color:#fff;text-align:center;padding:28px 20px 30px}
+  .hero h1{margin:6px 0 8px;font-size:26px}
+  .hero p{margin:0;font-size:16px;opacity:.95}
+  .ico{font-size:44px}
+  .sec{margin:22px 18px 4px;font-size:20px}
+  .card{background:#fff;margin:14px 16px;padding:16px 18px 18px;border-radius:16px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+  .card h2{margin:0;font-size:22px}
+  .price{margin:4px 0 8px;font-size:28px;font-weight:700}
+  .card ul{margin:0 0 14px;padding-left:20px;line-height:1.6}
+  .btn{display:block;text-align:center;background:#1e8e3e;color:#fff !important;text-decoration:none;font-weight:700;padding:14px;border-radius:30px;font-size:16px}
+  .pay{background:#fff;margin:20px 16px 30px;padding:18px;border-radius:16px;text-align:center;border:2px dashed #1e8e3e}
+  .pay h2{margin:0 0 6px}
+  .num{font-size:30px;font-weight:700;letter-spacing:1px;margin:6px 0 14px}
+</style></head>
+<body>
+  <div class="hero">
+    <div class="ico">⚠️</div>
+    <h1>Su servicio está vencido</h1>
+    <p>Por falta de pago ya no puede ver su cuenta.<br>¡Renueve hoy y siga disfrutando!</p>
+  </div>
+
+  <h2 class="sec">Nuestros combos</h2>
+  <!-- Cambia aquí los precios y lo que incluye cada combo -->
+  ${combo('Combo 180', 'C$ 180 al mes', ['Netflix', 'Escriba aquí lo que incluye'], '#1a73e8')}
+  ${combo('Combo 380', 'C$ 380 al mes', ['Netflix', 'Escriba aquí lo que incluye', 'Escriba aquí otra plataforma'], '#8430ce')}
+
+  <div class="card" style="border-top:6px solid #e8710a">
+    <h2>Otras plataformas</h2>
+    <p>Pregúntenos por las demás plataformas que tenemos disponibles.</p>
+    <a class="btn" href="${wa('Hola, ¿qué otras plataformas tienen?')}">Preguntar por WhatsApp</a>
+  </div>
+
+  <div class="pay">
+    <h2>¿Cómo pagar?</h2>
+    <p>Pague al número</p>
+    <div class="num">${esc(fmtPhone(PAY_WA))}</div>
+    <p>y envíenos su comprobante por WhatsApp. Le activamos su cuenta al momento.</p>
+    <a class="btn" href="${wa('Hola, quiero renovar mi servicio. Aquí le envío mi comprobante.')}">Enviar comprobante por WhatsApp</a>
+  </div>
+</body></html>`;
+}
+
+async function openPayPage() {
+  const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Página de pago (vencidos)</h2></div><div class="full-body">
+    <div class="note" style="margin-top:4px">${ic('money')}<div>La ven los clientes a los que les quitas el acceso, en vez del mensaje normal: pon tus combos, precios y botones de WhatsApp al ${esc(fmtPhone(PAY_WA))}. Sirve para todos tus documentos.</div></div>
+    <div class="sec-title">Ahora se muestra</div>
+    <div class="pp-now"><div class="spinner"></div></div>
+    <div class="sec-title">Cambiar</div>
+    <div class="pp-opts"></div>
+    <div class="pp-html" hidden>
+      <div class="sec-title">Tu HTML</div>
+      <div style="padding:0 20px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn-tonal pp-file">${ic('upload')}Importar .html</button><button class="btn-tonal pp-paste">${ic('paste')}Pegar</button></div>
+      <textarea class="inp pp-code" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="<!DOCTYPE html> …"></textarea>
+      <div style="padding:8px 20px 20px;display:flex;justify-content:flex-end;gap:8px"><button class="btn-text pp-prev">Vista previa</button><button class="btn-filled pp-save">Guardar HTML</button></div>
+    </div>
+  </div></div>`);
+  const L = pushLayer(node);
+  $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
+  const now = $('.pp-now', node), opts = $('.pp-opts', node), box = $('.pp-html', node), code = $('.pp-code', node);
+  const myDocs = () => state.docs.filter((d) => d.owner_id === Auth.uid);
+  const opt = (icon, label, sub, fn, danger) => {
+    const b = el(`<button class="sheet-item pp-opt ${danger ? 'danger' : ''}">${ic(icon)}<div>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</div></button>`);
+    b.addEventListener('click', fn); opts.appendChild(b);
+  };
+  const render = () => {
+    const r = PayPage.row;
+    const doc = r && r.doc_id ? myDocs().find((d) => d.id === r.doc_id) : null;
+    if (r && r.doc_id) now.innerHTML = `<div class="pp-cur">${ic('list')}<div><b>Documento: «${esc(doc ? doc.title : 'documento')}»</b><small>Cuando lo edites, los clientes vencidos verán los cambios.</small></div></div>`;
+    else if (r && (r.html || '').trim()) now.innerHTML = `<div class="pp-cur">${ic('code')}<div><b>HTML pegado (${Math.ceil(r.html.length / 1024)} KB)</b><small>Actualizado ${esc(timeAgo(r.updated_at))}</small></div></div>`;
+    else now.innerHTML = `<div class="pp-cur">${ic('block')}<div><b>Ninguna</b><small>Los vencidos ven el mensaje normal con tu número ${esc(fmtPhone(PAY_WA))}.</small></div></div>`;
+    opts.innerHTML = '';
+    opt('add', 'Crear con plantilla (recomendado)', 'Crea un documento con combos y botones de WhatsApp. Lo editas como cualquier documento.', fromTemplate);
+    opt('list', 'Usar uno de mis documentos', 'Elige un documento que ya hiciste', pickDoc);
+    opt('code', 'Pegar o importar HTML', 'Si ya tienes tu página en HTML', () => { box.hidden = false; if (!code.value && r && r.html) code.value = r.html; code.focus(); });
+    if (PayPage.has()) {
+      if (doc) opt('edit', 'Editar el documento', `«${doc.title}»`, () => { L.close(); Doc.open(doc.id); });
+      opt('eye', 'Vista previa', 'Así lo ve un cliente vencido', async () => expiredPage(null, null, await PayPage.html()));
+      opt('delete', 'Quitar página de pago', 'Volver al mensaje normal', async () => {
+        if (!(await confirmBox('¿Quitar página de pago?', 'Los clientes vencidos verán el mensaje normal con tu número.', 'Quitar', true))) return;
+        try { await PayPage.clear(); render(); snack('Página de pago quitada.'); } catch (e) { snack(e.message); }
+      }, true);
+    }
+  };
+  const fromTemplate = async () => {
+    const stop = busy('Creando página…');
+    try {
+      const title = 'Página de pago · servicio vencido';
+      const [row] = await db.insert('hd_documents', { title, content: payTemplate() });
+      await PayPage.save({ doc_id: row.id });
+      stop();
+      state.docs.unshift(row);
+      L.close();
+      Doc.open(row.id, { edit: true, fresh: row });
+      snack('Cambia precios y combos y toca Guardar: eso verán los clientes vencidos.', 6000);
+    } catch (e) { stop(); snack(e.message); }
+  };
+  const pickDoc = () => {
+    const list = myDocs();
+    if (!list.length) { snack('Aún no tienes documentos.'); return; }
+    sheet({
+      title: 'Elige el documento', sub: 'Los clientes vencidos lo verán (aunque no tengan acceso a él)',
+      items: list.slice(0, 40).map((d) => ({ icon: 'list', label: d.title, sub: 'Actualizado ' + timeAgo(d.updated_at), onClick: async () => {
+        if (d.content_path && !d.content) { snack('Ese documento es muy grande. Usa uno más liviano (sin videos pesados).', 5000); return; }
+        try { await PayPage.save({ doc_id: d.id }); render(); snack(`Listo: los vencidos verán «${d.title}».`); } catch (e) { snack(e.message); }
+      } })),
+    });
+  };
+  $('.pp-file', node).addEventListener('click', async () => {
+    const f = await pickFile('text/html,.html,.htm');
+    if (!f) return;
+    if (f.size > BIG_HTML) { snack('El archivo pesa más de 3 MB. Usa uno más liviano.'); return; }
+    code.value = await f.text();
+  });
+  $('.pp-paste', node).addEventListener('click', async () => {
+    const t = await readClip();
+    if (!t.trim()) { snack('No hay nada copiado.'); return; }
+    code.value = t;
+  });
+  $('.pp-prev', node).addEventListener('click', () => { if (code.value.trim()) expiredPage(null, null, code.value); });
+  $('.pp-save', node).addEventListener('click', async () => {
+    const html = code.value;
+    if (!html.trim()) { snack('Escribe o pega tu HTML.'); return; }
+    if (html.length > BIG_HTML) { snack('El HTML pasa de 3 MB. Usa uno más liviano.'); return; }
+    const stop = busy('Guardando…');
+    try { await PayPage.save({ html }); stop(); box.hidden = true; render(); snack('Página de pago guardada.'); } catch (e) { stop(); snack(e.message); }
+  });
+  try { await PayPage.load(); } catch (e) { snack(e.message); }
+  render();
 }
 function requestAccessPage(code, r) {
   const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('close')}</button><h2></h2></div><div class="full-body"><div class="access-page">
@@ -1190,6 +1404,7 @@ function openShare(d, onChange) {
     <div class="sec-title">Personas con acceso</div>
     <div class="people"></div>
     <div class="expired-box"></div>
+    <div style="padding:10px 20px 0"><button class="btn-tonal pay-page-btn" style="display:flex;align-items:center;gap:8px">${ic('money')}Página de pago para vencidos (HTML)</button></div>
     <div class="sec-title">Enlace del documento</div>
     <div class="code-box"><div class="code-txt link-txt"><small>Solo lo abren los correos aprobados. Los demás pueden pedirte acceso.</small><span></span></div><button class="icon-btn small cp">${ic('copy')}</button><button class="icon-btn small sh">${ic('share')}</button></div>
     <div style="padding:6px 24px 0;font-size:13px;color:var(--on-2)">Código: <b style="letter-spacing:1px">${esc(d.code)}</b></div>
@@ -1249,7 +1464,22 @@ function openShare(d, onChange) {
     list = list.filter((s) => !s.revoked_at);
     if (!list.length) return;
     const who = list.length === 1 ? (list[0].client_name || list[0].email) : `${list.length} personas`;
-    if (!(await confirmBox('¿Quitar acceso?', `${who} ya no podrá abrir este documento. Cuando intente entrar verá: «Su servicio está vencido por falta de pago. Si desea renovar puede pagar al número ${PAY_PHONE}».`, 'Quitar acceso', true))) return;
+    try { await PayPage.load(); } catch (e) {}
+    const hasPage = PayPage.has();
+    const ok = await new Promise((res) => {
+      let v = false;
+      dialog({
+        title: '¿Quitar acceso?',
+        text: `${who} ya no podrá abrir este documento. Cuando intente entrar verá: «Su servicio está vencido por falta de pago. Si desea renovar puede pagar al número ${PAY_PHONE}»${hasPage ? ' y tu página de pago con los combos.' : '.'}`,
+        onClose: () => res(v),
+        actions: [
+          { label: hasPage ? 'Ver página de pago' : 'Agregar HTML de pago', onClick: () => { setTimeout(openPayPage, 0); } },
+          { label: 'Cancelar' },
+          { label: 'Quitar acceso', danger: true, onClick: () => { v = true; } },
+        ],
+      });
+    });
+    if (!ok) return;
     const now = new Date().toISOString();
     try {
       for (const s of list) {
@@ -1327,6 +1557,7 @@ function openShare(d, onChange) {
       ].filter(Boolean) });
     } catch (e) { stop(); snack(e.message); }
   };
+  $('.pay-page-btn', node).addEventListener('click', openPayPage);
   $('.new-key', node).addEventListener('click', () => sheet({
     title: 'Nueva clave de acceso',
     sub: 'Elige quién y cuántos pueden usarla',
@@ -1465,7 +1696,7 @@ const Doc = {
         try { expired = await db.rpc('hd_is_expired', { p_doc: id }); } catch (e) {}
         if (token !== this.loadToken) return;
         go('home');
-        if (expired === true) { expiredPage(null); return; }
+        if (expired === true) { expiredPage(null, id); return; }
         dialog({ title: 'Sin acceso', text: 'Este documento no existe o el propietario quitó tu acceso.', actions: [{ label: 'Aceptar', primary: true }] });
         return;
       }
@@ -1560,7 +1791,7 @@ const Doc = {
         // le quitaron el acceso mientras lo veía
         let expired = false;
         try { expired = await db.rpc('hd_is_expired', { p_doc: d.id }); } catch (e) {}
-        if (expired === true) expiredPage(null);
+        if (expired === true) expiredPage(null, d.id);
         return;
       }
       if (rows[0].updated_at !== d.updated_at) {
@@ -1980,6 +2211,7 @@ window.addEventListener('message', async (e) => {
   const own = internalCode(url);
   if (own) { openCode(own); return; }
   if (!/^(https?:|mailto:|tel:)/i.test(url)) return;
+  if (/^https:\/\/(wa\.me|api\.whatsapp\.com|chat\.whatsapp\.com)\//i.test(url)) { Native.openExternal(url); return; }
   if (await confirmBox('¿Abrir enlace?', url, 'Abrir')) Native.openExternal(url);
 });
 
