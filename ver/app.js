@@ -82,6 +82,11 @@ function addMonth(from) {
   if (d.getDate() !== base.getDate()) d.setDate(0); // 31 ene → 28/29 feb
   return d.toISOString();
 }
+function plusMonth(from) { const b = new Date(from), d = new Date(b); d.setMonth(d.getMonth() + 1); if (d.getDate() !== b.getDate()) d.setDate(0); return d.toISOString(); }
+// vencimiento: el guardado o, si no tiene (clientes de antes), 1 mes desde que entró
+function dueOf(s) { return s ? (s.expires_at || (s.created_at ? plusMonth(s.created_at) : null)) : null; }
+function dueCls(d) { const n = daysLeft(d); return n === null ? '' : n < 0 ? 'st-off' : n <= 3 ? 'st-warn' : ''; }
+function dueShort(d) { const n = daysLeft(d); return n === null ? '' : n < 0 ? `Venció ${fmtDay(d)}` : n === 0 ? 'Vence hoy' : n === 1 ? 'Vence mañana' : `Vence ${fmtDay(d)}`; }
 function daysLeft(s) { return s ? Math.floor((new Date(s).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000) : null; }
 function dueText(s) {
   const n = daysLeft(s);
@@ -1230,7 +1235,7 @@ function openShare(d, onChange) {
     openWa(target.phone, chargeMessage(target.client_name, d.title, expires));
   };
   const renew = async (s) => {
-    const exp = addMonth(s.revoked_at ? null : s.expires_at);
+    const exp = addMonth(s.revoked_at ? null : dueOf(s));
     try {
       await db.update('hd_shares', `doc_id=eq.${d.id}&email=eq.${encodeURIComponent(s.email)}`, { expires_at: exp, revoked_at: null });
       const wasOff = !!s.revoked_at;
@@ -1255,7 +1260,7 @@ function openShare(d, onChange) {
       renderKeys(); render(); snack('Acceso quitado: le saldrá «servicio vencido».', 4000);
       const s = list[0];
       if (list.length === 1 && s.phone && (await confirmBox('¿Avisarle por WhatsApp?', `Se abrirá WhatsApp con el mensaje de cobro para ${s.client_name || fmtPhone(s.phone)}.`, 'Enviar aviso'))) {
-        openWa(s.phone, chargeMessage(s.client_name, d.title, s.expires_at));
+        openWa(s.phone, chargeMessage(s.client_name, d.title, dueOf(s)));
       }
     } catch (e) { snack(e.message); }
   };
@@ -1268,24 +1273,25 @@ function openShare(d, onChange) {
       const spent = inv.revoked || (inv.max_uses > 0 && inv.uses >= inv.max_uses);
       const ks = keyShares(inv), active = ks.filter((s) => !s.revoked_at), off = ks.filter((s) => s.revoked_at);
       const who = inv.client_name || (inv.phone ? fmtPhone(inv.phone) : '');
-      const line1 = `${who ? esc(who) + (inv.role === 'editor' ? ' · Editor' : '') : inv.role === 'editor' ? 'Editor' : 'Lector'} · ${used}${inv.revoked ? ' · anulada' : spent ? ' · ya usada' : ''}`;
-      let line2 = inv.phone && inv.client_name ? `${esc(fmtPhone(inv.phone))} · ` : '';
-      if (off.length && !active.length) line2 += '<b class="st-off">Sin acceso (vencido)</b>';
-      else if (active.length === 1) line2 += `<span class="${daysLeft(active[0].expires_at) < 0 ? 'st-off' : daysLeft(active[0].expires_at) <= 3 ? 'st-warn' : ''}">${esc(dueText(active[0].expires_at))}</span>`;
-      else if ((inv.used_by || []).length) line2 += 'Usada por ' + esc(inv.used_by.join(', '));
-      else line2 += 'Creada ' + esc(fmtDate(inv.created_at));
-      const row = el(`<div class="key-row ${spent && !active.length ? 'spent' : ''}"><div class="key-code">${esc(inv.key)}</div><div class="person-txt"><div>${line1}</div><small>${line2}</small></div>${spent ? (inv.phone ? `<button class="icon-btn small" data-k="charge" aria-label="Cobrar">${ic('money')}</button>` : '') : `<button class="icon-btn small" data-k="send">${ic('share')}</button>`}<button class="icon-btn small" data-k="more">${ic('more')}</button></div>`);
+      const line1 = `${who ? esc(who) + (inv.role === 'editor' ? ' · Editor' : '') : inv.role === 'editor' ? 'Editor' : 'Lector'} · ${used}${inv.revoked ? ' · anulada' : ''}`;
+      const due = active.length ? dueOf(active[0]) : null;
+      const line2 = 'Creada ' + esc(fmtDay(inv.created_at));
+      const line3 = off.length && !active.length ? '<b class="st-off">Vencido · sin acceso</b>'
+        : due ? `<span class="${dueCls(due)}">${esc(dueText(due))}</span>` : '';
+      const row = el(`<div class="key-row ${spent && !active.length ? 'spent' : ''}"><div class="key-code">${esc(inv.key)}</div><div class="person-txt"><div>${line1}</div><small>${line2}</small>${line3 ? `<small>${line3}</small>` : ''}</div>${spent ? `<button class="icon-btn small" data-k="copy" aria-label="Copiar clave">${ic('copy')}</button>` : `<button class="icon-btn small" data-k="send">${ic('share')}</button>`}<button class="icon-btn small" data-k="more">${ic('more')}</button></div>`);
       const send = $('[data-k=send]', row); if (send) send.addEventListener('click', () => sendInvite(inv));
-      const ch = $('[data-k=charge]', row); if (ch) ch.addEventListener('click', () => charge(inv, 'key', active[0] && active[0].expires_at));
+      const copyKey = () => { Native.copyText(inv.key); snack(`Clave ${inv.key} copiada. Búscala en tus chats de WhatsApp.`, 3500); };
+      const cp = $('[data-k=copy]', row); if (cp) cp.addEventListener('click', copyKey);
+      $('.key-code', row).addEventListener('click', copyKey);
       $('[data-k=more]', row).addEventListener('click', () => sheet({
         title: 'Clave ' + inv.key,
-        sub: who ? `Cliente: ${[inv.client_name, fmtPhone(inv.phone)].filter(Boolean).join(' · ')}` : '',
+        sub: [who ? `Cliente: ${[inv.client_name, fmtPhone(inv.phone)].filter(Boolean).join(' · ')}` : '', `Creada ${fmtFull(inv.created_at)}`, active[0] ? `Entró ${fmtFull(active[0].created_at)} · ${dueText(due)}` : ''].filter(Boolean).join('\n'),
         items: [
           !spent && { icon: 'share', label: inv.phone ? 'Enviar enlace y clave por WhatsApp' : 'Enviar enlace y clave', onClick: () => sendInvite(inv) },
-          !spent && { icon: 'copy', label: 'Copiar clave', onClick: () => { Native.copyText(inv.key); snack('Clave copiada.'); } },
-          { icon: 'money', label: 'Cobrar por WhatsApp', sub: inv.phone ? `Avisar a ${fmtPhone(inv.phone)} que su servicio venció` : 'Primero registra su celular', onClick: () => charge(inv, 'key', active[0] && active[0].expires_at) },
+          { icon: 'copy', label: 'Copiar clave', sub: 'Para buscar al cliente en WhatsApp', onClick: copyKey },
+          { icon: 'money', label: 'Cobrar por WhatsApp', sub: inv.phone ? `Avisar a ${fmtPhone(inv.phone)} que su servicio venció` : 'Primero registra su celular', onClick: () => charge(inv, 'key', due) },
           { icon: 'phone', label: inv.phone ? 'Editar cliente (nombre y celular)' : 'Registrar cliente (nombre y celular)', onClick: () => editClient(inv, 'key') },
-          active.length && { icon: 'refresh', label: 'Renovar 1 mes', sub: dueText(active[0].expires_at), onClick: () => active.forEach(renew) },
+          active.length && { icon: 'refresh', label: 'Renovar 1 mes', sub: dueText(due), onClick: () => active.forEach(renew) },
           off.length && { icon: 'refresh', label: 'Devolver acceso por 1 mes', sub: 'Ya pagó', onClick: () => off.forEach(renew) },
           '-',
           active.length && { icon: 'block', label: 'Quitar acceso (servicio vencido)', sub: 'Le saldrá el aviso de pago al entrar', danger: true, onClick: () => expire(active) },
@@ -1334,18 +1340,18 @@ function openShare(d, onChange) {
 
   // ------------------------------------------------ personas con acceso
   const personRow = (s) => {
-    const off = !!s.revoked_at, n = daysLeft(s.expires_at);
+    const off = !!s.revoked_at, due = dueOf(s);
     const title = s.client_name || s.email;
     const st = off ? '<b class="st-off">Vencido · sin acceso</b>'
-      : `<span class="${n !== null && n < 0 ? 'st-off' : n !== null && n <= 3 ? 'st-warn' : ''}">${esc(dueText(s.expires_at))}</span>`;
+      : `Desde ${esc(fmtDay(s.created_at))}${due ? ` · <span class="${dueCls(due)}">${esc(dueShort(due))}</span>` : ''}`;
     const sub = [s.client_name ? esc(s.email) : '', s.phone ? esc(fmtPhone(s.phone)) : ''].filter(Boolean).join(' · ');
     const row = el(`<div class="person ${off ? 'spent' : ''}">${avatar(title, s.email)}<div class="person-txt"><div>${esc(title)}</div>${sub ? `<small>${sub}</small>` : ''}<small>${st}</small></div>${s.phone ? `<button class="icon-btn small" data-k="charge" aria-label="Cobrar">${ic('money')}</button>` : ''}<button class="role-btn">${off ? 'Vencido' : s.role === 'editor' ? 'Editor' : 'Lector'}${ic('drop')}</button></div>`);
-    const ch = $('[data-k=charge]', row); if (ch) ch.addEventListener('click', () => charge(s, 'share', s.expires_at));
+    const ch = $('[data-k=charge]', row); if (ch) ch.addEventListener('click', () => charge(s, 'share', due));
     $('.role-btn', row).addEventListener('click', () => sheet({
       title, sub: s.client_name ? s.email : '',
       items: off ? [
         { icon: 'refresh', label: 'Devolver acceso por 1 mes', sub: 'Ya pagó', onClick: () => renew(s) },
-        { icon: 'money', label: 'Cobrar por WhatsApp', sub: s.phone ? `Enviar aviso a ${fmtPhone(s.phone)}` : 'Primero registra su celular', onClick: () => charge(s, 'share', s.expires_at) },
+        { icon: 'money', label: 'Cobrar por WhatsApp', sub: s.phone ? `Enviar aviso a ${fmtPhone(s.phone)}` : 'Primero registra su celular', onClick: () => charge(s, 'share', due) },
         { icon: 'phone', label: s.phone ? 'Editar cliente (nombre y celular)' : 'Registrar cliente (nombre y celular)', onClick: () => editClient(s, 'share') },
         '-',
         { icon: 'delete', label: 'Borrar de la lista', sub: 'Ya no verá el aviso de pago, solo «Necesitas acceso»', danger: true, onClick: () => removeShare(s) },
@@ -1353,8 +1359,8 @@ function openShare(d, onChange) {
         { icon: 'eye', label: 'Lector', sub: 'Solo puede ver', onClick: () => setRole(s, 'lector') },
         { icon: 'edit', label: 'Editor', sub: 'Puede ver y modificar', onClick: () => setRole(s, 'editor') },
         '-',
-        { icon: 'money', label: 'Cobrar por WhatsApp', sub: s.phone ? `Avisar a ${fmtPhone(s.phone)} que su servicio venció` : 'Primero registra su celular', onClick: () => charge(s, 'share', s.expires_at) },
-        { icon: 'refresh', label: 'Renovar 1 mes', sub: dueText(s.expires_at), onClick: () => renew(s) },
+        { icon: 'money', label: 'Cobrar por WhatsApp', sub: s.phone ? `Avisar a ${fmtPhone(s.phone)} que su servicio venció` : 'Primero registra su celular', onClick: () => charge(s, 'share', due) },
+        { icon: 'refresh', label: 'Renovar 1 mes', sub: dueText(due), onClick: () => renew(s) },
         { icon: 'phone', label: s.phone ? 'Editar cliente (nombre y celular)' : 'Registrar cliente (nombre y celular)', onClick: () => editClient(s, 'share') },
         '-',
         { icon: 'block', label: 'Quitar acceso (servicio vencido)', sub: 'Le saldrá el aviso de pago al entrar', danger: true, onClick: () => expire([s]) },
@@ -1367,7 +1373,7 @@ function openShare(d, onChange) {
     people.appendChild(el(`<div class="person">${avatar(Auth.name, Auth.email)}<div class="person-txt"><div>${esc(Auth.name)} (tú)</div><small>${esc(Auth.email)}</small></div><span class="role-btn">Propietario</span></div>`));
     const act = shares.filter((s) => !s.revoked_at), off = shares.filter((s) => s.revoked_at);
     // primero los que vencen antes
-    act.sort((a, b) => (a.expires_at ? new Date(a.expires_at) : Infinity) - (b.expires_at ? new Date(b.expires_at) : Infinity));
+    act.sort((a, b) => (dueOf(a) ? new Date(dueOf(a)) : Infinity) - (dueOf(b) ? new Date(dueOf(b)) : Infinity));
     for (const s of act) people.appendChild(personRow(s));
     if (!act.length) people.appendChild(el(`<div class="person" style="color:var(--on-2);font-size:14px;min-height:0">Nadie más tiene acceso ahora.</div>`));
     expBox.innerHTML = '';
