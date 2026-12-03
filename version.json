@@ -1,7 +1,7 @@
 {
-  "version": 12,
-  "nombre": "1.0.12",
-  "minimo": 12,
+  "version": 13,
+  "nombre": "1.0.13",
+  "minimo": 13,
   "apk": "DocsHTML.apk",
-  "notas": "Ahora la app se actualiza sola cuando hay una versión nueva."
+  "notas": "Trae avisos de vencimiento y mejoras para WhatsApp."
 }

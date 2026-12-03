@@ -333,3 +333,4 @@ html.dark .exp-banner svg.i { color: #f2b8b5; }
 .upd-bar-bg { height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
 .upd-bar-bg i { display: block; height: 100%; width: 0; background: var(--primary); transition: width .2s; }
 .upd-prog small { display: block; margin-top: 8px; color: var(--on-2); font-size: 13px; }
+.drawer-sub { margin-left: auto; font-size: 12px; color: var(--on-2); }

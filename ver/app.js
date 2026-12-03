@@ -75,7 +75,31 @@ function fmtPhone(p) {
   return l ? `${l.slice(0, 4)} ${l.slice(4)}` : '+' + p;
 }
 function waLink(phone, text) { return `https://wa.me/${phone}${text ? '?text=' + encodeURIComponent(text) : ''}`; }
-function openWa(phone, text) { Native.openExternal(waLink(phone, text)); }
+// ¿El acceso está vencido? (quitado a mano o pasó su fecha)
+function isOff(s) { return !!(s.revoked_at || (s.expires_at && new Date(s.expires_at).getTime() <= Date.now())); }
+const WA_APPS = { 'com.whatsapp.w4b': 'WhatsApp Business', 'com.whatsapp': 'WhatsApp' };
+function waApps() { try { return String((window.Android && window.Android.whatsAppApps && window.Android.whatsAppApps()) || '').split(',').filter((x) => WA_APPS[x]); } catch (e) { return []; } }
+function chooseWaApp(then) {
+  const apps = waApps();
+  sheet({
+    title: '¿Con cuál WhatsApp enviar?', sub: 'Se recordará. Puedes cambiarlo en el menú ☰ → WhatsApp para enviar.',
+    items: (apps.length ? apps : Object.keys(WA_APPS)).map((pkg) => ({ icon: 'chat', label: WA_APPS[pkg], sub: store.get('hd_wa_app', '') === pkg ? 'Elegido ahora' : '', onClick: () => { store.set('hd_wa_app', pkg); if (then) then(pkg); else snack(`Los mensajes se abrirán en ${WA_APPS[pkg]}.`); } })),
+  });
+}
+function openWa(phone, text) {
+  const A = window.Android;
+  if (A && A.openWhatsApp) {
+    const apps = waApps();
+    if (apps.length) {
+      const go = (pkg) => A.openWhatsApp(CFG.token || '', pkg, phone, text || '');
+      const pick = store.get('hd_wa_app', '');
+      if (apps.includes(pick)) return go(pick);
+      if (apps.length === 1) return go(apps[0]);
+      return chooseWaApp(go);
+    }
+  }
+  Native.openExternal(waLink(phone, text));
+}
 async function readClip() {
   try { if (window.Android && window.Android.readClipboard) return window.Android.readClipboard(CFG.token || '') || ''; } catch (e) {}
   try { if (navigator.clipboard && navigator.clipboard.readText) return (await navigator.clipboard.readText()) || ''; } catch (e) {}
@@ -815,6 +839,33 @@ function initHome() {
   initPullToRefresh();
 }
 let homeLoading = false;
+// ===================================================================== avisos de cobro (para los clientes)
+const Cobros = {
+  lastShown: 0,
+  update(active, expired) {
+    this.schedule(active);
+    // pantalla de cobro sola: si tiene un servicio vencido, se le muestra al abrir la app
+    if (expired.length && !layers.length && state.screen === 'home' && Date.now() - this.lastShown > 15 * 60 * 1000) {
+      this.lastShown = Date.now();
+      expiredPage(null, expired[0].doc_id);
+    }
+  },
+  schedule(active) {
+    const A = window.Android;
+    if (!A || !A.scheduleReminders) return;
+    const items = [], now = Date.now(), day = 86400000;
+    for (const s of active) {
+      if (!s.expires_at) continue;
+      const at = new Date(s.expires_at).getTime();
+      const d = state.docs.find((x) => x.id === s.doc_id);
+      const t = d ? d.title : 'su servicio';
+      if (at - day > now) items.push({ id: s.doc_id + ':antes', at: at - day, title: 'Su servicio vence mañana', text: `«${t}» vence mañana. Para renovar puede pagar al número ${PAY_PHONE}.` });
+      if (at > now) items.push({ id: s.doc_id + ':vencio', at: at + 60000, title: 'Servicio vencido', text: `Su servicio «${t}» está vencido por falta de pago. Si desea renovar puede pagar al número ${PAY_PHONE}. Toque aquí.` });
+    }
+    try { A.scheduleReminders(CFG.token || '', JSON.stringify(items)); } catch (e) {}
+  },
+};
+
 async function loadHome(quiet) {
   if (homeLoading) return;
   homeLoading = true;
@@ -822,16 +873,22 @@ async function loadHome(quiet) {
   try {
     const [docs, shares, reqs] = await Promise.all([
       db.select('hd_documents', 'select=id,title,owner_id,owner_email,owner_name,updated_at,edited_by,code,created_at&order=updated_at.desc&limit=500'),
-      db.select('hd_shares', 'select=doc_id,email,role&revoked_at=is.null'),
+      db.select('hd_shares', 'select=doc_id,email,role,expires_at,revoked_at'),
       db.select('hd_requests', 'select=id,doc_id,email,name,message,status,created_at&status=eq.pendiente&order=created_at.desc'),
     ]);
     state.docs = docs || [];
     const mine = new Set(state.docs.filter((d) => d.owner_id === Auth.uid).map((d) => d.id));
     state.myShares = {}; state.sharedDocs = new Set();
+    const myActive = [], myExpired = [];
+    const visible = new Set(state.docs.map((d) => d.id));
     for (const s of shares || []) {
-      if (s.email === Auth.email && !mine.has(s.doc_id)) state.myShares[s.doc_id] = s.role;
-      if (mine.has(s.doc_id)) state.sharedDocs.add(s.doc_id);
+      if (s.email === Auth.email && !mine.has(s.doc_id)) {
+        if (!isOff(s)) { state.myShares[s.doc_id] = s.role; myActive.push(s); }
+        else if (!visible.has(s.doc_id)) myExpired.push(s);
+      }
+      if (mine.has(s.doc_id) && !isOff(s)) state.sharedDocs.add(s.doc_id);
     }
+    Cobros.update(myActive, myExpired);
     state.requests = (reqs || []).filter((r) => mine.has(r.doc_id));
     store.set('hd_cache_' + Auth.uid, { docs: state.docs, myShares: state.myShares, shared: [...state.sharedDocs] });
   } catch (e) {
@@ -1055,6 +1112,7 @@ function openDrawer() {
     <button class="drawer-item" data-a="req">${ic('inbox')}Solicitudes de acceso${n ? `<span class="badge">${n}</span>` : ''}</button>
     <button class="drawer-item" data-a="refresh">${ic('refresh')}Actualizar</button>
     <button class="drawer-item" data-a="sec">${ic('shield')}Seguridad</button>
+    ${window.Android && window.Android.openWhatsApp ? `<button class="drawer-item" data-a="wa">${ic('chat')}WhatsApp para enviar${store.get('hd_wa_app', '') ? `<span class="drawer-sub">${esc(WA_APPS[store.get('hd_wa_app', '')] || '')}</span>` : ''}</button>` : ''}
     <button class="drawer-item" data-a="out">${ic('logout')}Cerrar sesión</button>
     <div class="drawer-foot">Docs HTML ${esc(Native.version())}<br>${esc(Auth.email)}</div>
   </nav></div>`);
@@ -1067,6 +1125,7 @@ function openDrawer() {
     if (a === 'req') openRequests();
     if (a === 'refresh') loadHome();
     if (a === 'sec') openSecurity();
+    if (a === 'wa') chooseWaApp();
     if (a === 'out') signOut();
   }));
 }
@@ -1497,10 +1556,10 @@ function openShare(d, onChange) {
     openWa(target.phone, chargeMessage(target.client_name, d.title, expires));
   };
   const renew = async (s) => {
-    const exp = addMonth(s.revoked_at ? null : dueOf(s));
+    const exp = addMonth(isOff(s) ? null : dueOf(s));
     try {
       await db.update('hd_shares', `doc_id=eq.${d.id}&email=eq.${encodeURIComponent(s.email)}`, { expires_at: exp, revoked_at: null });
-      const wasOff = !!s.revoked_at;
+      const wasOff = isOff(s);
       s.expires_at = exp; s.revoked_at = null; state.sharedDocs.add(d.id);
       renderKeys(); render();
       snack(`${wasOff ? 'Acceso devuelto' : 'Renovado'}: ${s.client_name || s.email} vence el ${fmtDay(exp)}.`, 4500);
@@ -1508,7 +1567,7 @@ function openShare(d, onChange) {
   };
   // quitar acceso = servicio vencido (el cliente verá el aviso de pago)
   const expire = async (list) => {
-    list = list.filter((s) => !s.revoked_at);
+    list = list.filter((s) => !isOff(s));
     if (!list.length) return;
     const who = list.length === 1 ? (list[0].client_name || list[0].email) : `${list.length} personas`;
     try { await PayPage.load(); } catch (e) {}
@@ -1533,7 +1592,7 @@ function openShare(d, onChange) {
         await db.update('hd_shares', `doc_id=eq.${d.id}&email=eq.${encodeURIComponent(s.email)}`, { revoked_at: now });
         s.revoked_at = now;
       }
-      if (!shares.some((s) => !s.revoked_at)) state.sharedDocs.delete(d.id);
+      if (!shares.some((s) => !isOff(s))) state.sharedDocs.delete(d.id);
       renderKeys(); render(); snack('Acceso quitado: le saldrá «servicio vencido».', 4000);
       const s = list[0];
       if (list.length === 1 && s.phone && (await confirmBox('¿Avisarle por WhatsApp?', `Se abrirá WhatsApp con el mensaje de cobro para ${s.client_name || fmtPhone(s.phone)}.`, 'Enviar aviso'))) {
@@ -1548,12 +1607,12 @@ function openShare(d, onChange) {
     for (const inv of invites) {
       const used = inv.max_uses > 0 ? `${inv.uses}/${inv.max_uses} uso${inv.max_uses === 1 ? '' : 's'}` : `${inv.uses} usos`;
       const spent = inv.revoked || (inv.max_uses > 0 && inv.uses >= inv.max_uses);
-      const ks = keyShares(inv), active = ks.filter((s) => !s.revoked_at), off = ks.filter((s) => s.revoked_at);
+      const ks = keyShares(inv), active = ks.filter((s) => !isOff(s)), off = ks.filter(isOff);
       const who = inv.client_name || (inv.phone ? fmtPhone(inv.phone) : '');
       const line1 = `${who ? esc(who) + (inv.role === 'editor' ? ' · Editor' : '') : inv.role === 'editor' ? 'Editor' : 'Lector'} · ${used}${inv.revoked ? ' · anulada' : ''}`;
       const due = active.length ? dueOf(active[0]) : null;
       const line2 = 'Creada ' + esc(fmtDay(inv.created_at));
-      const line3 = off.length && !active.length ? '<b class="st-off">Vencido · sin acceso</b>'
+      const line3 = off.length && !active.length ? `<b class="st-off">${off[0].revoked_at ? 'Acceso quitado' : esc(dueShort(dueOf(off[0])))} · sin acceso</b>`
         : due ? `<span class="${dueCls(due)}">${esc(dueText(due))}</span>` : '';
       const row = el(`<div class="key-row ${spent && !active.length ? 'spent' : ''}"><div class="key-code">${esc(inv.key)}</div><div class="person-txt"><div>${line1}</div><small>${line2}</small>${line3 ? `<small>${line3}</small>` : ''}</div>${spent ? `<button class="icon-btn small" data-k="copy" aria-label="Copiar clave">${ic('copy')}</button>` : `<button class="icon-btn small" data-k="send">${ic('share')}</button>`}<button class="icon-btn small" data-k="more">${ic('more')}</button></div>`);
       const send = $('[data-k=send]', row); if (send) send.addEventListener('click', () => sendInvite(inv));
@@ -1618,9 +1677,9 @@ function openShare(d, onChange) {
 
   // ------------------------------------------------ personas con acceso
   const personRow = (s) => {
-    const off = !!s.revoked_at, due = dueOf(s);
+    const off = isOff(s), due = dueOf(s);
     const title = s.client_name || s.email;
-    const st = off ? '<b class="st-off">Vencido · sin acceso</b>'
+    const st = off ? `<b class="st-off">${s.revoked_at ? 'Acceso quitado' : esc(dueShort(due))} · sin acceso</b>`
       : `Desde ${esc(fmtDay(s.created_at))}${due ? ` · <span class="${dueCls(due)}">${esc(dueShort(due))}</span>` : ''}`;
     const sub = [s.client_name ? esc(s.email) : '', s.phone ? esc(fmtPhone(s.phone)) : ''].filter(Boolean).join(' · ');
     const row = el(`<div class="person ${off ? 'spent' : ''}">${avatar(title, s.email)}<div class="person-txt"><div>${esc(title)}</div>${sub ? `<small>${sub}</small>` : ''}<small>${st}</small></div>${s.phone ? `<button class="icon-btn small" data-k="charge" aria-label="Cobrar">${ic('money')}</button>` : ''}<button class="role-btn">${off ? 'Vencido' : s.role === 'editor' ? 'Editor' : 'Lector'}${ic('drop')}</button></div>`);
@@ -1649,7 +1708,7 @@ function openShare(d, onChange) {
   const render = () => {
     people.innerHTML = '';
     people.appendChild(el(`<div class="person">${avatar(Auth.name, Auth.email)}<div class="person-txt"><div>${esc(Auth.name)} (tú)</div><small>${esc(Auth.email)}</small></div><span class="role-btn">Propietario</span></div>`));
-    const act = shares.filter((s) => !s.revoked_at), off = shares.filter((s) => s.revoked_at);
+    const act = shares.filter((s) => !isOff(s)), off = shares.filter(isOff);
     // primero los que vencen antes
     act.sort((a, b) => (dueOf(a) ? new Date(dueOf(a)) : Infinity) - (dueOf(b) ? new Date(dueOf(b)) : Infinity));
     for (const s of act) people.appendChild(personRow(s));
@@ -1676,7 +1735,7 @@ function openShare(d, onChange) {
       ]);
       shares = sh || []; invites = inv || [];
       state.requests = state.requests.filter((r) => r.doc_id !== d.id).concat(rq || []);
-      if (shares.some((s) => !s.revoked_at)) state.sharedDocs.add(d.id); else state.sharedDocs.delete(d.id);
+      if (shares.some((s) => !isOff(s))) state.sharedDocs.add(d.id); else state.sharedDocs.delete(d.id);
     } catch (e) { snack(e.message); }
     render(); renderKeys();
   };
@@ -1685,7 +1744,7 @@ function openShare(d, onChange) {
   };
   const removeShare = async (s) => {
     if (!(await confirmBox('¿Borrar de la lista?', `${s.client_name || s.email} se borrará de este documento.`, 'Borrar', true))) return;
-    try { await db.remove('hd_shares', `doc_id=eq.${d.id}&email=eq.${encodeURIComponent(s.email)}`); shares = shares.filter((x) => x !== s); if (!shares.some((x) => !x.revoked_at)) state.sharedDocs.delete(d.id); render(); renderKeys(); snack('Borrado de la lista.'); } catch (e) { snack(e.message); }
+    try { await db.remove('hd_shares', `doc_id=eq.${d.id}&email=eq.${encodeURIComponent(s.email)}`); shares = shares.filter((x) => x !== s); if (!shares.some((x) => !isOff(x))) state.sharedDocs.delete(d.id); render(); renderKeys(); snack('Borrado de la lista.'); } catch (e) { snack(e.message); }
   };
   const add = async () => {
     const inp = $('.share-add input', node), role = $('.share-add select', node).value;
