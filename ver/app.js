@@ -971,6 +971,7 @@ function docMenu(d) {
       own && { icon: 'personAdd', label: 'Compartir', onClick: () => openShare(d) },
       own && { icon: 'link', label: 'Copiar enlace', onClick: () => { Native.copyText(shareLink(d)); snack('Enlace copiado.'); } },
       (own || role === 'editor') && { icon: 'rename', label: 'Cambiar nombre', onClick: () => renameDoc(d) },
+      (own || role === 'editor') && { icon: 'upload', label: 'Reemplazar con archivo .html', sub: 'Cambia los datos, mismo enlace', onClick: () => replaceDocFile(d) },
       own && { icon: 'download', label: 'Descargar archivo HTML', onClick: () => downloadDoc(d.id) },
       own && { icon: 'info', label: 'Detalles', onClick: () => openDetails(d) },
       '-',
@@ -1047,6 +1048,32 @@ async function importHtml() {
     if (row) { files.removeFolder(row.id); db.remove('hd_documents', `id=eq.${row.id}`).catch(() => {}); }
     snack(e.message, 5000);
   }
+}
+// Cambia todo el contenido del documento por un archivo .html (mismo enlace, mismos accesos).
+async function replaceDocFile(d, after) {
+  const f = await pickFile('text/html,.html,.htm');
+  if (!f) return;
+  if (f.size > MAX_IMPORT) { dialog({ title: 'Archivo muy grande', text: `Pesa ${(f.size / 1048576).toFixed(1)} MB y el máximo es 40 MB.`, actions: [{ label: 'Aceptar', primary: true }] }); return; }
+  if (!(await confirmBox('¿Reemplazar el contenido?', `Todo lo de «${d.title}» se cambiará por el archivo «${f.name}». Tus clientes verán los datos nuevos al momento, con el mismo enlace y sus mismos accesos.`, 'Reemplazar'))) return;
+  const pb = progressBox('Reemplazando contenido…');
+  try {
+    const text = await f.text();
+    if (!/<(html|body|div|p|h1|h2|section|article|table)\b/i.test(text)) throw new Error('Ese archivo no parece una página HTML.');
+    const [row] = await db.select('hd_documents', `id=eq.${d.id}&select=id,title,content_path,updated_at`);
+    if (!row) throw new Error('No se encontró el documento.');
+    const doc = parseHtml(ensureDoc(text, row.title));
+    setTitleTag(doc, row.title);
+    stripMedia(doc); // quita los enlaces temporales de fotos/videos que trae un archivo descargado
+    const res = await extractEmbedded(doc, row.id, (p) => pb.set(p * 0.85));
+    const html = serialize(doc);
+    const rows = await persistContent(row, html, `id=eq.${row.id}`, (p) => pb.set(0.85 + p * 0.15));
+    pb.close();
+    if (!rows || !rows.length) throw new Error('No se pudo guardar. Intenta de nuevo.');
+    d.updated_at = rows[0].updated_at;
+    const cached = state.docs.find((x) => x.id === d.id); if (cached) cached.updated_at = d.updated_at;
+    snack(res && res.skipped ? `Reemplazado, pero ${res.skipped} archivo(s) incrustado(s) no se pudieron subir.` : 'Listo: contenido reemplazado. Tus clientes ya ven los datos nuevos.', 5000);
+    if (after) after(); else if (state.screen === 'home') renderList();
+  } catch (e) { pb.close(); snack(e.message, 5000); }
 }
 async function renameDoc(d, after) {
   const t = await promptBox({ title: 'Cambiar nombre', value: d.title, ok: 'Guardar', validate: (v) => (v ? '' : 'Escribe un nombre.') });
@@ -1870,7 +1897,7 @@ const Doc = {
     const bar = $('#doc-body .upd-bar'); if (!bar || !this.d) return;
     const recent = Date.now() - new Date(this.d.updated_at).getTime() < 24 * 3600 * 1000;
     bar.classList.toggle('fresh', recent);
-    $('span', bar).textContent = `Cuenta actualizada ${timeAgo(this.d.updated_at)}`;
+    $('.upd-txt', bar).textContent = `Cuenta actualizada ${timeAgo(this.d.updated_at)}`;
     bar.title = fmtFull(this.d.updated_at);
   },
   startLive() {
@@ -1918,6 +1945,7 @@ const Doc = {
       this.canEdit && { icon: 'code', label: 'Editar código HTML', onClick: () => this.startEdit(true) },
       this.isOwner && { icon: 'personAdd', label: 'Compartir', onClick: () => openShare(d) },
       this.canEdit && { icon: 'rename', label: 'Cambiar nombre', onClick: () => renameDoc(d, () => this.renderTop()) },
+      this.canEdit && { icon: 'upload', label: 'Reemplazar con archivo .html', sub: 'Cambia los datos, mismo enlace', onClick: () => replaceDocFile(d, () => this.open(d.id)) },
       this.isOwner && { icon: 'link', label: 'Copiar enlace', onClick: () => { Native.copyText(shareLink(d)); snack('Enlace copiado.'); } },
       this.isOwner && { icon: 'download', label: 'Descargar archivo HTML', onClick: () => downloadDoc(d.id) },
       { icon: docDark.on ? 'sun' : 'moon', label: docDark.on ? 'Ver documento en claro' : 'Ver documento en oscuro', onClick: () => this.toggleDark() },
@@ -1948,7 +1976,7 @@ const Doc = {
     const html = await buildViewerHtml(this.d.content);
     body.innerHTML = '';
     body.classList.add('has-bar');
-    body.appendChild(el(`<div class="upd-bar">${ic('refresh')}<span></span></div>`));
+    body.appendChild(el(`<div class="upd-bar"><span class="upd-face" aria-hidden="true">😊</span><span class="upd-txt"></span></div>`));
     this.updBar();
     this.startLive();
     const f = document.createElement('iframe');

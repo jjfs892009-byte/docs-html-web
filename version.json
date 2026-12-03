@@ -1,7 +1,7 @@
 {
-  "version": 13,
-  "nombre": "1.0.13",
-  "minimo": 13,
+  "version": 14,
+  "nombre": "1.0.14",
+  "minimo": 14,
   "apk": "DocsHTML.apk",
-  "notas": "Trae avisos de vencimiento y mejoras para WhatsApp."
+  "notas": "Nueva opción para reemplazar un documento con un archivo .html."
 }
