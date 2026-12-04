@@ -1,0 +1,344 @@
+'use strict';
+/* Docs HTML — pagos con comprobante: el cliente sube la foto de su transferencia,
+   el servidor la revisa y suma el mes; lo dudoso queda "En revisión" para el dueño. */
+
+P.receipt = 'M18 17H6v-2h12v2zm0-4H6v-2h12v2zm0-4H6V7h12v2zM3 22l1.5-1.5L6 22l1.5-1.5L9 22l1.5-1.5L12 22l1.5-1.5L15 22l1.5-1.5L18 22l1.5-1.5L21 22V2l-1.5 1.5L18 2l-1.5 1.5L15 2l-1.5 1.5L12 2l-1.5 1.5L9 2 7.5 3.5 6 2 4.5 3.5 3 2v20z';
+P.search = 'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z';
+P.send = 'M2.01 21 23 12 2.01 3 2 10l15 2-15 2z';
+P.camera = 'M12 15.2A3.2 3.2 0 1 0 12 8.8a3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z';
+
+const PAGOS_FN = SB_URL + '/functions/v1/hd-pagos';
+const PAGOS_BUCKET = 'hd-pagos';
+const PAY_ST = { aprobado: ['Aprobado', 'ok'], revision: ['En revisión', 'warn'], rechazado: ['Rechazado', 'bad'] };
+const money = (v, cur) => (v == null ? '—' : `${cur === 'USD' ? '$' : 'C$'}${Number(v).toLocaleString('es', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`);
+const stChip = (s) => `<span class="pay-st ${(PAY_ST[s] || ['', ''])[1]}">${esc((PAY_ST[s] || [s])[0])}</span>`;
+function copyVal(v) { try { Native.copyText(v); } catch (e) {} snack('Copiado: ' + v); }
+
+// ---------------------------------------------------------------- lector de comprobantes (en el teléfono)
+const OCR = {
+  lib: null,
+  load() {
+    if (!this.lib) {
+      this.lib = new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+        s.onload = () => (window.Tesseract ? res(window.Tesseract) : rej(new Error('lector no disponible')));
+        s.onerror = () => { this.lib = null; rej(new Error('No se pudo cargar el lector.')); };
+        document.head.appendChild(s);
+      });
+    }
+    return this.lib;
+  },
+  async prep(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('No se pudo abrir la foto.')); i.src = url; });
+      const w0 = im.naturalWidth, h0 = im.naturalHeight;
+      const sc = w0 < 1100 ? 1100 / w0 : w0 > 2200 ? 2200 / w0 : 1;
+      const c = document.createElement('canvas');
+      c.width = Math.round(w0 * sc); c.height = Math.round(h0 * sc);
+      const x = c.getContext('2d');
+      x.filter = 'grayscale(1) contrast(1.25)';
+      x.drawImage(im, 0, 0, c.width, c.height);
+      return c;
+    } finally { URL.revokeObjectURL(url); }
+  },
+  async read(file, onProg) {
+    const T = await this.load();
+    const img = await this.prep(file);
+    const worker = await T.createWorker('spa', 1, { logger: (m) => { if (m.status === 'recognizing text' && onProg) onProg(m.progress || 0); } });
+    try { const r = await worker.recognize(img); return (r && r.data && r.data.text) || ''; }
+    finally { try { await worker.terminate(); } catch (e) {} }
+  },
+};
+
+const Pagos = {
+  owner: false, badgeOwner: 0, badgeClient: 0, accLabels: {}, combos: [],
+
+  async fn(body, retry = true) {
+    const t = await Auth.token();
+    let r;
+    try { r = await fetch(PAGOS_FN, { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+    catch (e) { throw new Error('Sin conexión a Internet.'); }
+    const d = await r.json().catch(() => ({}));
+    if (r.status === 401 && retry) { await Auth.refresh(); return this.fn(body, false); }
+    if (!r.ok || d.error) throw new Error(d.error || d.message || ('Error ' + r.status));
+    return d;
+  },
+  upload(path, file, onProgress) {
+    return Auth.token().then((t) => new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest();
+      x.open('POST', `${SB_URL}/storage/v1/object/${PAGOS_BUCKET}/${encPath(path)}`);
+      x.setRequestHeader('apikey', SB_KEY);
+      x.setRequestHeader('Authorization', 'Bearer ' + t);
+      x.setRequestHeader('Content-Type', file.type || 'image/jpeg');
+      x.setRequestHeader('x-upsert', 'false');
+      x.upload.onprogress = (e) => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
+      x.onload = () => { if (x.status >= 200 && x.status < 300) resolve(path); else { let d = null; try { d = JSON.parse(x.responseText); } catch (e) {} reject(new Error(errText(d, x.status))); } };
+      x.onerror = () => reject(new Error('Sin conexión a Internet.'));
+      x.send(file);
+    }));
+  },
+  async imgUrl(path) {
+    const r = await api(`/storage/v1/object/sign/${PAGOS_BUCKET}`, { method: 'POST', body: { expiresIn: 3600, paths: [path] } });
+    const s = r && r[0] && r[0].signedURL;
+    return s ? SB_URL + '/storage/v1' + (s.startsWith('/') ? '' : '/') + s : '';
+  },
+  docName(id) {
+    const c = this.combos.find((x) => x.doc_id === id); if (c) return c.name;
+    const d = (state.docs || []).find((x) => x.id === id); return d ? d.title : 'Combo';
+  },
+
+  // avisos (contadores) para el menú y la lista
+  async refresh() {
+    try {
+      const [cfg, rows] = await Promise.all([
+        db.select('hd_pay_config', 'select=owner_id,accounts'),
+        db.select('hd_payments', 'select=id,owner_id,user_id,status,unread_owner,unread_client&order=created_at.desc&limit=500'),
+      ]);
+      this.owner = !!(cfg && cfg.length);
+      if (this.owner) for (const a of cfg[0].accounts || []) this.accLabels[a.id] = a.label;
+      this.badgeOwner = (rows || []).filter((r) => r.owner_id === Auth.uid && (r.status === 'revision' || r.unread_owner > 0)).length;
+      this.badgeClient = (rows || []).filter((r) => r.user_id === Auth.uid && r.unread_client > 0).length;
+      this.banner();
+    } catch (e) { /* sin tablas o sin red: no pasa nada */ }
+  },
+  banner() {
+    let b = $('#pay-banner');
+    const n = this.owner ? this.badgeOwner : this.badgeClient;
+    if (!n) { if (b) b.remove(); return; }
+    if (!b) {
+      b = document.createElement('button'); b.id = 'pay-banner'; b.className = 'req-banner pay-banner';
+      const ref = $('#req-banner'); if (ref && ref.parentNode) ref.parentNode.insertBefore(b, ref.nextSibling); else return;
+      b.addEventListener('click', () => (this.owner ? this.openAdmin() : this.openMine()));
+    }
+    b.innerHTML = `${ic('receipt')}<div>${this.owner ? `<b>${n} pago${n === 1 ? '' : 's'}</b> por revisar o con mensajes nuevos` : `<b>Tiene ${n} respuesta${n === 1 ? '' : 's'}</b> sobre sus pagos`}</div>`;
+  },
+
+  // ================================================================ CLIENTE: renovar
+  async openPay(docId) {
+    const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Renovar servicio</h2><button class="btn-text pay-mine">Mis pagos</button></div><div class="full-body"><div class="spinner"></div></div></div>`);
+    const L = pushLayer(node);
+    $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
+    $('.pay-mine', node).addEventListener('click', () => this.openMine());
+    const body = $('.full-body', node);
+    try { this.combos = (await this.fn({ action: 'combos' })).combos || []; }
+    catch (e) { body.innerHTML = `<div class="empty"><h3>No se pudo cargar</h3><p>${esc(e.message)}</p></div>`; return; }
+    if (!this.combos.length) {
+      body.innerHTML = `<div class="empty"><h3>Sin combos para pagar aquí</h3><p>Escríbanos por WhatsApp y le ayudamos a renovar.</p><button class="btn-filled wa">${ic('chat')} WhatsApp</button></div>`;
+      $('.wa', body).addEventListener('click', () => openWa(PAY_WA, 'Hola, quiero renovar mi servicio.'));
+      return;
+    }
+    const st = { combo: this.combos.find((c) => c.doc_id === docId) || this.combos[0], acc: null, file: null };
+    const draw = () => {
+      const c = st.combo;
+      body.innerHTML = `
+        <div class="pay-sec">1. Su combo</div>
+        <div class="pay-opts combos">${this.combos.map((x) => `<button class="pay-opt ${x.doc_id === c.doc_id ? 'on' : ''}" data-doc="${esc(x.doc_id)}"><b>${esc(x.name)}</b><span>${money(x.price)} al mes</span><small class="${x.expired ? 'st-off' : dueCls(x.expires_at)}">${esc(x.expired ? 'Vencido' : dueText(x.expires_at))}</small></button>`).join('')}</div>
+        <div class="pay-sec">2. Pague ${money(c.price)} a una de estas cuentas</div>
+        <div class="pay-accs">${c.accounts.map((a) => `<div class="pay-acc ${st.acc === a.id ? 'on' : ''}" data-acc="${esc(a.id)}">
+            <div class="pay-acc-top"><b>${esc(a.label)}</b>${a.review || a.currency !== 'NIO' ? '<small>lo revisa el vendedor</small>' : ''}</div>
+            <div class="pay-acc-num"><span>${esc(a.number)}</span><button class="icon-btn small cp" aria-label="Copiar">${ic('copy')}</button></div>
+            <small>${esc(a.holder || c.holder || '')}</small></div>`).join('')}</div>
+        <p class="pay-hint">Toque la cuenta a la que pagó.</p>
+        <div class="pay-sec">3. Sus datos</div>
+        <div style="padding:0 20px"><label class="field"><span>Su número de celular</span><input class="ph" type="tel" inputmode="tel" placeholder="8888 8888" autocomplete="tel"></label>
+        <label class="field"><span>Su nombre (opcional)</span><input class="nm" type="text" autocomplete="name"></label></div>
+        <div class="pay-sec">4. Foto del comprobante</div>
+        <div style="padding:0 20px"><label class="pay-pick">${ic('camera')}<span>${st.file ? 'Cambiar foto' : 'Elegir foto o captura'}</span><input type="file" accept="image/*" hidden></label>
+        <div class="pay-prev"></div>
+        <p class="pay-hint" style="padding:0">La captura debe verse completa: <b>monto, fecha, cuenta destino y número de referencia</b>.</p>
+        <p class="form-err"></p>
+        <button class="btn-filled wide pay-send">${ic('send')} Enviar comprobante</button></div>`;
+      const ph = $('.ph', body), nm = $('.nm', body);
+      ph.value = st.phone != null ? st.phone : fmtPhone(normPhone(c.phone)) || '';
+      nm.value = st.name != null ? st.name : c.client_name || Auth.name || '';
+      ph.addEventListener('input', () => { st.phone = ph.value; });
+      nm.addEventListener('input', () => { st.name = nm.value; });
+      $$('.pay-opt', body).forEach((b) => b.addEventListener('click', () => { st.combo = this.combos.find((x) => x.doc_id === b.dataset.doc); draw(); }));
+      $$('.pay-acc', body).forEach((b) => b.addEventListener('click', (e) => {
+        const a = c.accounts.find((x) => x.id === b.dataset.acc);
+        if (e.target.closest('.cp')) { copyVal(a.number); return; }
+        st.acc = a.id; $$('.pay-acc', body).forEach((x) => x.classList.toggle('on', x === b));
+      }));
+      const inp = $('input[type=file]', body);
+      inp.addEventListener('change', () => { if (inp.files && inp.files[0]) { st.file = inp.files[0]; draw(); } });
+      if (st.file) { const u = URL.createObjectURL(st.file); $('.pay-prev', body).innerHTML = `<img src="${u}" alt="Comprobante">`; }
+      $('.pay-send', body).addEventListener('click', () => this.send(st, body, L));
+    };
+    draw();
+  },
+
+  async send(st, body, L) {
+    const err = $('.form-err', body); err.textContent = '';
+    const phone = String(st.phone != null ? st.phone : $('.ph', body).value).replace(/\D/g, '').replace(/^505(?=\d{8}$)/, '');
+    if (!st.acc) { err.textContent = 'Toque la cuenta a la que pagó.'; return; }
+    if (phone.length < 8) { err.textContent = 'Escriba su número de celular.'; return; }
+    if (!st.file) { err.textContent = 'Elija la foto del comprobante.'; return; }
+    if (st.file.size > 10 * 1024 * 1024) { err.textContent = 'La foto pesa demasiado (máximo 10 MB).'; return; }
+    const pb = el(`<div><p class="pg-txt">Subiendo foto…</p><div class="progress"><div></div></div></div>`);
+    const D = dialog({ title: 'Enviando comprobante', body: pb, dismiss: false, actions: [] });
+    const setP = (t, v) => { $('.pg-txt', pb).textContent = t; $('.progress div', pb).style.width = Math.round(v * 100) + '%'; };
+    try {
+      const ext = ((st.file.type || '').split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '').slice(0, 5) || 'jpg';
+      const path = `${Auth.uid}/${Date.now()}-${rid().slice(0, 8)}.${ext}`;
+      await this.upload(path, st.file, (p) => setP('Subiendo foto…', p * 0.3));
+      let text = '';
+      try { setP('Leyendo el comprobante… (puede tardar un poco)', 0.3); text = await OCR.read(st.file, (p) => setP('Leyendo el comprobante… (puede tardar un poco)', 0.3 + p * 0.6)); } catch (e) { text = ''; }
+      setP('Verificando el pago…', 0.95);
+      const name = String(st.name != null ? st.name : $('.nm', body).value).trim();
+      const r = await this.fn({ action: 'submit', doc_id: st.combo.doc_id, method: st.acc, image_path: path, ocr_text: text, phone, client_name: name });
+      D.close();
+      const p = r.payment;
+      if (p.status === 'aprobado') {
+        dialog({ title: '¡Pago aprobado! ✅', text: `Se sumó 1 mes a su ${this.docName(p.doc_id)}. Ahora vence el ${fmtDay(p.new_expires)}.`, dismiss: false, actions: [{ label: 'Listo', primary: true, onClick: () => { L.close(); loadHome(); } }] });
+      } else {
+        dialog({ title: 'Comprobante recibido', text: 'El vendedor lo revisará pronto y le avisaremos aquí, en «Mis pagos». Si hay algún problema puede escribirle desde ahí.', dismiss: false, actions: [{ label: 'Ver mis pagos', onClick: () => { L.close(); this.openMine(); } }, { label: 'Listo', primary: true, onClick: () => L.close() }] });
+      }
+      this.refresh();
+    } catch (e) { D.close(); err.textContent = e.message; }
+  },
+
+  // ================================================================ CLIENTE: mis pagos
+  async openMine() {
+    const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Mis pagos</h2><button class="btn-text pay-new">Pagar</button></div><div class="full-body"><div class="spinner"></div></div></div>`);
+    const L = pushLayer(node);
+    $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
+    $('.pay-new', node).addEventListener('click', () => { L.close(); this.openPay(); });
+    const body = $('.full-body', node);
+    const load = async () => {
+      let rows;
+      try {
+        if (!this.combos.length) { try { this.combos = (await this.fn({ action: 'combos' })).combos || []; } catch (e) {} }
+        rows = await db.select('hd_payments', `user_id=eq.${Auth.uid}&select=id,doc_id,method,amount,currency,status,created_at,new_expires,months,review_note,unread_client&order=created_at.desc&limit=100`);
+      } catch (e) { body.innerHTML = `<div class="empty"><p>${esc(e.message)}</p></div>`; return; }
+      if (!rows.length) { body.innerHTML = `<div class="empty"><h3>Aún no ha enviado pagos</h3><p>Toque «Pagar» para subir su comprobante.</p></div>`; return; }
+      const labels = {}; for (const c of this.combos) for (const a of c.accounts) labels[a.id] = a.label;
+      body.innerHTML = rows.map((p) => `<button class="pay-row" data-id="${p.id}">
+        <div class="pay-row-txt"><div>${esc(this.docName(p.doc_id))} · ${money(p.amount, p.currency)}</div>
+        <small>${esc(labels[p.method] || p.method)} · ${esc(timeAgo(p.created_at))}${p.status === 'aprobado' && p.new_expires ? ' · vence ' + esc(fmtDay(p.new_expires)) : ''}</small></div>
+        ${p.unread_client ? '<span class="pay-dot"></span>' : ''}${stChip(p.status)}</button>`).join('');
+      $$('.pay-row', body).forEach((b) => b.addEventListener('click', () => this.openPayment(+b.dataset.id, false, load)));
+    };
+    load();
+  },
+
+  // ================================================================ DUEÑO: bandeja de pagos
+  async openAdmin(phoneFilter) {
+    const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Pagos de clientes</h2><button class="icon-btn rf">${ic('refresh')}</button></div>
+      <div class="pay-tools"><div class="searchbar">${ic('search')}<input type="search" placeholder="Buscar teléfono, nombre, correo o referencia"></div>
+      <div class="chips"><button class="chip active" data-f="revision">En revisión</button><button class="chip" data-f="todos">Todos</button><button class="chip" data-f="aprobado">Aprobados</button><button class="chip" data-f="rechazado">Rechazados</button><button class="chip" data-f="tel">Por teléfono</button></div></div>
+      <div class="full-body"><div class="spinner"></div></div></div>`);
+    const L = pushLayer(node);
+    $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
+    const body = $('.full-body', node), q = $('input', node);
+    let rows = [], f = phoneFilter ? 'todos' : 'revision';
+    if (phoneFilter) { q.value = phoneFilter; }
+    $$('.chip', node).forEach((c) => { c.classList.toggle('active', c.dataset.f === f); c.addEventListener('click', () => { f = c.dataset.f; $$('.chip', node).forEach((x) => x.classList.toggle('active', x === c)); draw(); }); });
+    q.addEventListener('input', () => draw());
+    const draw = () => {
+      const s = q.value.trim().toLowerCase(), sd = s.replace(/\D/g, '');
+      let list = rows.filter((p) => !s || (sd.length >= 3 && String(p.phone).includes(sd)) || [p.client_name, p.email, p.ref].some((v) => String(v || '').toLowerCase().includes(s)));
+      if (f === 'tel') {
+        const g = new Map();
+        for (const p of list) { const k = p.phone || '(sin teléfono)'; if (!g.has(k)) g.set(k, []); g.get(k).push(p); }
+        body.innerHTML = g.size ? [...g].map(([k, ps]) => `<button class="pay-row" data-ph="${esc(k)}"><div class="pay-row-txt"><div>${esc(k.length === 8 ? fmtPhone('505' + k) : k)} · ${esc(ps[0].client_name || ps[0].email)}</div><small>${ps.length} comprobante${ps.length === 1 ? '' : 's'} · último ${esc(timeAgo(ps[0].created_at))}</small></div>${stChip(ps[0].status)}</button>`).join('') : '<div class="empty"><p>No hay pagos.</p></div>';
+        $$('.pay-row', body).forEach((b) => b.addEventListener('click', () => { q.value = b.dataset.ph; f = 'todos'; $$('.chip', node).forEach((x) => x.classList.toggle('active', x.dataset.f === 'todos')); draw(); }));
+        return;
+      }
+      if (f !== 'todos') list = list.filter((p) => p.status === f);
+      body.innerHTML = list.length ? list.map((p) => `<button class="pay-row" data-id="${p.id}">
+        <div class="pay-row-txt"><div>${esc(p.client_name || p.email)} · ${money(p.amount, p.currency)}</div>
+        <small>${esc(p.phone ? fmtPhone('505' + p.phone) : 'sin teléfono')} · ${esc(this.docName(p.doc_id))} · ${esc(this.accLabels[p.method] || p.method)} · ${esc(timeAgo(p.created_at))}${p.auto ? ' · automático' : ''}</small></div>
+        ${p.unread_owner ? '<span class="pay-dot"></span>' : ''}${stChip(p.status)}</button>`).join('') : `<div class="empty"><p>${f === 'revision' ? 'No hay pagos por revisar. 👍' : 'No hay pagos.'}</p></div>`;
+      $$('.pay-row', body).forEach((b) => b.addEventListener('click', () => this.openPayment(+b.dataset.id, true, load)));
+    };
+    const load = async () => {
+      try {
+        if (!Object.keys(this.accLabels).length) await this.refresh();
+        rows = await db.select('hd_payments', `owner_id=eq.${Auth.uid}&select=id,doc_id,email,phone,client_name,method,amount,currency,status,auto,ref,created_at,unread_owner&order=created_at.desc&limit=1000`);
+        draw();
+      } catch (e) { body.innerHTML = `<div class="empty"><p>${esc(e.message)}</p></div>`; }
+    };
+    $('.rf', node).addEventListener('click', load);
+    load();
+  },
+
+  // ================================================================ detalle (cliente o dueño)
+  async openPayment(id, asOwner, onChange) {
+    const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Pago #${id}</h2></div><div class="full-body"><div class="spinner"></div></div>
+      <div class="pay-chat-bar"><input class="inp" placeholder="${asOwner ? 'Escribir al cliente…' : 'Escribir al vendedor…'}" maxlength="2000"><button class="icon-btn snd">${ic('send')}</button></div></div>`);
+    let timer = 0;
+    const L = pushLayer(node, () => { clearInterval(timer); if (onChange) onChange(); this.refresh(); });
+    $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
+    const body = $('.full-body', node);
+    const render = async () => {
+      let p, msgs, url = '';
+      try {
+        [[p], msgs] = await Promise.all([
+          db.select('hd_payments', `id=eq.${id}&select=*`),
+          db.select('hd_payment_msgs', `payment_id=eq.${id}&select=*&order=created_at.asc`),
+        ]);
+        if (!p) throw new Error('No encontrado.');
+        url = await this.imgUrl(p.image_path).catch(() => '');
+        db.rpc('hd_pay_mark_read', { p_id: id }).catch(() => {});
+      } catch (e) { body.innerHTML = `<div class="empty"><p>${esc(e.message)}</p></div>`; return; }
+      const label = this.accLabels[p.method] || ((this.combos.find((c) => c.doc_id === p.doc_id) || { accounts: [] }).accounts.find((a) => a.id === p.method) || {}).label || p.method;
+      const stTxt = p.status === 'aprobado' ? `Se ${p.months > 1 ? `sumaron ${p.months} meses` : 'sumó 1 mes'}${p.auto ? ' automáticamente' : ''}. Vence el ${fmtDay(p.new_expires)}.`
+        : p.status === 'rechazado' ? (p.review_note ? 'Motivo: ' + p.review_note : 'El pago no fue aceptado.') : asOwner ? 'Revisa la foto y decide.' : 'El vendedor revisará su comprobante pronto.';
+      const row = (k, v) => (v ? `<div class="info-row"><small>${esc(k)}</small><div>${v}</div></div>` : '');
+      body.innerHTML = `
+        <div class="pay-head">${stChip(p.status)}<p>${esc(stTxt)}</p>${p.review_note && p.status === 'aprobado' ? `<p>Nota: ${esc(p.review_note)}</p>` : ''}</div>
+        ${url ? `<a class="pay-img" href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Comprobante"></a>` : ''}
+        ${asOwner && p.reasons && p.reasons.length ? `<div class="pay-reasons"><b>Por qué está en revisión:</b><ul>${p.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}
+        ${asOwner ? `<div class="pay-actions"></div>` : ''}
+        ${asOwner ? row('Cliente', esc(p.client_name || '—') + '<br><small>' + esc(p.email) + '</small>') : ''}
+        ${asOwner ? row('Celular', p.phone ? `${esc(fmtPhone('505' + p.phone))} <button class="btn-text wa-c">${ic('chat')}WhatsApp</button> <button class="btn-text all-c">Ver sus pagos</button>` : '—') : ''}
+        ${row('Combo', esc(this.docName(p.doc_id)))}
+        ${row('Cuenta donde pagó', esc(label))}
+        ${row('Monto leído', esc(money(p.amount, p.currency)))}
+        ${row('Fecha del pago', esc(p.pay_date ? fmtDay(p.pay_date + 'T12:00:00') : '—'))}
+        ${row('Referencia', esc(p.ref || '—'))}
+        ${row('Enviado', esc(fmtFull(p.created_at)))}
+        ${asOwner && p.status === 'aprobado' ? row('Vencimiento', `${esc(p.prev_expires ? fmtDay(p.prev_expires) : 'sin fecha')} → <b>${esc(fmtDay(p.new_expires))}</b>`) : ''}
+        ${asOwner ? `<details class="pay-ocr"><summary>Texto leído de la foto</summary><pre>${esc(p.ocr_text || '(no se pudo leer)')}</pre></details>` : ''}
+        <div class="sec-title">Mensajes</div>
+        <div class="pay-msgs">${msgs.length ? msgs.map((m) => `<div class="pay-msg ${(m.sender === 'dueno') === asOwner ? 'me' : ''}"><div>${esc(m.text)}</div><small>${esc(m.sender === 'dueno' ? 'Vendedor' : 'Cliente')} · ${esc(timeAgo(m.created_at))}</small></div>`).join('') : `<p class="pay-hint">${asOwner ? 'Sin mensajes.' : '¿Algún problema con su pago? Escríbale al vendedor aquí abajo.'}</p>`}</div>`;
+      if (asOwner) {
+        const box = $('.pay-actions', body);
+        const btn = (t, cls, fn) => { const b = el(`<button class="${cls}">${t}</button>`); b.addEventListener('click', fn); box.appendChild(b); };
+        if (p.status !== 'aprobado') btn(p.status === 'rechazado' ? 'Aprobar de todos modos' : 'Aprobar', 'btn-filled', () => this.approve(p, render));
+        if (p.status === 'revision') btn('Rechazar', 'btn-text danger', () => this.reject(p, render, false));
+        if (p.status === 'aprobado') btn('Anular (quitar el tiempo dado)', 'btn-text danger', () => this.reject(p, render, true));
+        const wa = $('.wa-c', body); if (wa) wa.addEventListener('click', () => openWa('505' + p.phone, `Hola${p.client_name ? ' ' + p.client_name : ''}, le escribo por su pago #${p.id}.`));
+        const all = $('.all-c', body); if (all) all.addEventListener('click', () => { L.close(); this.openAdmin(p.phone); });
+      }
+      const ms = $('.pay-msgs', body); if (ms && msgs.length) setTimeout(() => ms.lastElementChild && ms.lastElementChild.scrollIntoView({ block: 'end' }), 50);
+    };
+    const inp = $('.pay-chat-bar input', node);
+    const send = async () => {
+      const t = inp.value.trim(); if (!t) return;
+      inp.value = '';
+      try { await db.insert('hd_payment_msgs', { payment_id: id, sender: asOwner ? 'dueno' : 'cliente', text: t }); render(); }
+      catch (e) { inp.value = t; snack(e.message); }
+    };
+    $('.snd', node).addEventListener('click', send);
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+    await render();
+    timer = setInterval(() => { if (document.activeElement !== inp || !inp.value) render(); }, 20000);
+  },
+
+  approve(p, done) {
+    sheet({
+      title: 'Aprobar pago', sub: `${p.client_name || p.email} · ${this.docName(p.doc_id)}`,
+      items: [1, 2, 3].map((n) => ({ icon: 'check', label: `Sumar ${n} mes${n === 1 ? '' : 'es'}`, sub: n === 1 ? 'Se suma al tiempo que le quede' : '', onClick: async () => {
+        try { await this.fn({ action: 'review', payment_id: p.id, approve: true, months: n }); snack('Pago aprobado.'); done(); } catch (e) { snack(e.message); }
+      } })),
+    });
+  },
+  async reject(p, done, wasApproved) {
+    const note = await promptBox({ title: wasApproved ? 'Anular pago' : 'Rechazar pago', text: wasApproved ? 'Se le quitará el tiempo que se le sumó con este pago.' : 'El cliente verá este motivo.', label: 'Motivo', placeholder: 'Ej.: la referencia no aparece en mi cuenta', ok: wasApproved ? 'Anular' : 'Rechazar' });
+    if (note === null) return;
+    try { await this.fn({ action: 'review', payment_id: p.id, approve: false, note }); snack(wasApproved ? 'Pago anulado.' : 'Pago rechazado.'); done(); } catch (e) { snack(e.message); }
+  },
+};

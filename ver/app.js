@@ -890,6 +890,7 @@ async function loadHome(quiet) {
       if (mine.has(s.doc_id) && !isOff(s)) state.sharedDocs.add(s.doc_id);
     }
     Cobros.update(myActive, myExpired);
+    if (typeof Pagos !== 'undefined') Pagos.refresh();
     state.requests = (reqs || []).filter((r) => mine.has(r.doc_id));
     store.set('hd_cache_' + Auth.uid, { docs: state.docs, myShares: state.myShares, shared: [...state.sharedDocs] });
   } catch (e) {
@@ -1138,6 +1139,8 @@ function openDrawer() {
     <button class="drawer-item active" data-a="docs">${ic('doc')}Documentos</button>
     <button class="drawer-item" data-a="code">${ic('key')}Abrir con código</button>
     <button class="drawer-item" data-a="req">${ic('inbox')}Solicitudes de acceso${n ? `<span class="badge">${n}</span>` : ''}</button>
+    ${typeof Pagos !== 'undefined' && Pagos.owner ? `<button class="drawer-item" data-a="pagos">${ic('receipt')}Pagos de clientes${Pagos.badgeOwner ? `<span class="badge">${Pagos.badgeOwner}</span>` : ''}</button>` : ''}
+    ${typeof Pagos !== 'undefined' ? `<button class="drawer-item" data-a="pagar">${ic('money')}Pagar / renovar</button><button class="drawer-item" data-a="mispagos">${ic('receipt')}Mis pagos${Pagos.badgeClient ? `<span class="badge">${Pagos.badgeClient}</span>` : ''}</button>` : ''}
     <button class="drawer-item" data-a="refresh">${ic('refresh')}Actualizar</button>
     <button class="drawer-item" data-a="sec">${ic('shield')}Seguridad</button>
     ${window.Android && window.Android.openWhatsApp ? `<button class="drawer-item" data-a="wa">${ic('chat')}WhatsApp para enviar${store.get('hd_wa_app', '') ? `<span class="drawer-sub">${esc(WA_APPS[store.get('hd_wa_app', '')] || '')}</span>` : ''}</button>` : ''}
@@ -1151,6 +1154,9 @@ function openDrawer() {
     const a = b.dataset.a;
     if (a === 'code') openByCode();
     if (a === 'req') openRequests();
+    if (a === 'pagos') Pagos.openAdmin();
+    if (a === 'pagar') Pagos.openPay();
+    if (a === 'mispagos') Pagos.openMine();
     if (a === 'refresh') loadHome();
     if (a === 'sec') openSecurity();
     if (a === 'wa') chooseWaApp();
@@ -1243,11 +1249,13 @@ async function expiredPage(code, docId, previewHtml) {
   if (html.trim()) {
     const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('close')}</button><h2>${previewHtml !== undefined ? 'Vista previa · ' : ''}Servicio vencido</h2></div>
       <div class="exp-banner">${ic('block')}<div><b>Su servicio está vencido por falta de pago.</b><small>Puede pagar al número ${esc(fmtPhone(PAY_WA))}</small></div><button class="btn-filled wa-mini">${ic('chat')}WhatsApp</button></div>
+      ${typeof Pagos !== 'undefined' && previewHtml === undefined ? `<button class="btn-filled pay-now" style="margin:8px 16px 0;height:48px">${ic('upload')} Ya pagué: subir comprobante</button>` : ''}
       <div class="pp-frame"><div class="spinner" style="margin-top:60px"></div></div>
       ${code ? '<button class="btn-text exp-key">¿Ya pagó? Escriba la clave nueva que le enviamos</button>' : ''}</div>`);
     const L = pushLayer(node);
     $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
     $('.wa-mini', node).addEventListener('click', wa);
+    const pn = $('.pay-now', node); if (pn) pn.addEventListener('click', () => Pagos.openPay(docId));
     if (code) $('.exp-key', node).addEventListener('click', () => {
       const body = el(`<div>${keyBoxHtml('Clave de acceso')}</div>`);
       const D = dialog({ title: 'Entrar con clave nueva', body, actions: [{ label: 'Cerrar' }] });
@@ -1274,7 +1282,8 @@ async function expiredPage(code, docId, previewHtml) {
     <h2>Servicio vencido</h2>
     <p class="exp-main">Su servicio está vencido por falta de pago.</p>
     <p>Si desea renovar nuestro servicio puede pagar al número <b class="pay-num">${esc(fmtPhone(PAY_WA))}</b></p>
-    <button class="btn-filled wide wa-btn">${ic('chat')}Escribir por WhatsApp</button>
+    ${typeof Pagos !== 'undefined' ? `<button class="btn-filled wide pay-now" style="margin-bottom:10px">${ic('upload')} Ya pagué: subir comprobante</button>` : ''}
+    <button class="${typeof Pagos !== 'undefined' ? 'btn-tonal' : 'btn-filled'} wide wa-btn">${ic('chat')}Escribir por WhatsApp</button>
     <a class="wa-link" href="${esc(waLink(PAY_WA))}">${esc(waLink(PAY_WA).replace('https://', ''))}</a>
     ${code ? `<div class="or-sep"><span>¿Ya pagó?</span></div>${keyBoxHtml('Escriba la clave nueva que le enviamos')}` : ''}
     <p style="margin-top:14px">Cuenta: <b>${esc(Auth.email)}</b></p>
@@ -1282,6 +1291,7 @@ async function expiredPage(code, docId, previewHtml) {
   const L = pushLayer(node);
   $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
   $('.wa-btn', node).addEventListener('click', wa);
+  const pn = $('.pay-now', node); if (pn) pn.addEventListener('click', () => Pagos.openPay(docId));
   $('.wa-link', node).addEventListener('click', (e) => { e.preventDefault(); wa(); });
   if (code) wireKeyBox(node, code, L);
 }
@@ -1954,6 +1964,7 @@ const Doc = {
       { icon: 'info', label: 'Detalles', onClick: () => openDetails(d) },
       '-',
       this.isOwner && { icon: 'delete', label: 'Eliminar', danger: true, onClick: () => deleteDoc(d, () => go('home')) },
+      !this.isOwner && typeof Pagos !== 'undefined' && { icon: 'money', label: 'Renovar / pagar', onClick: () => Pagos.openPay(d.id) },
       !this.isOwner && { icon: 'removeUser', label: 'Quitar de mi lista', danger: true, onClick: () => leaveDoc(d, () => go('home')) },
     ] : [
       this.mode === 'edit' ? { icon: 'code', label: 'Ver código HTML', onClick: () => this.switchMode('code') } : { icon: 'edit', label: 'Editor visual', onClick: () => this.switchMode('edit') },
