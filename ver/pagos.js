@@ -184,7 +184,14 @@ const Pagos = {
       const path = `${Auth.uid}/${Date.now()}-${rid().slice(0, 8)}.${ext}`;
       await this.upload(path, st.file, (p) => setP('Subiendo foto…', p * 0.3));
       let text = '';
-      try { setP('Leyendo el comprobante… (puede tardar un poco)', 0.3); text = await OCR.read(st.file, (p) => setP('Leyendo el comprobante… (puede tardar un poco)', 0.3 + p * 0.6)); } catch (e) { text = ''; }
+      try {
+        setP('Leyendo el comprobante… (puede tardar hasta 1 minuto)', 0.3);
+        // si el teléfono o el Internet son lentos, no se espera más de 90 s: el pago queda en revisión
+        text = await Promise.race([
+          OCR.read(st.file, (p) => setP('Leyendo el comprobante… (puede tardar hasta 1 minuto)', 0.3 + p * 0.6)),
+          new Promise((res) => setTimeout(() => res(''), 90000)),
+        ]);
+      } catch (e) { text = ''; }
       setP('Verificando el pago…', 0.95);
       const name = String(st.name != null ? st.name : $('.nm', body).value).trim();
       const r = await this.fn({ action: 'submit', doc_id: st.combo.doc_id, method: st.acc, image_path: path, ocr_text: text, phone, client_name: name });
