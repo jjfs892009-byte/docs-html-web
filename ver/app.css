@@ -53,7 +53,7 @@ html.dark {
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--on); }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--on); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   font-family: Roboto, "Google Sans", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
   font-size: 16px; line-height: 1.4; overflow: hidden;
@@ -198,7 +198,7 @@ svg.i { width: 24px; height: 24px; fill: currentColor; flex: none; display: bloc
 .dialog { position: relative; background: var(--sheet); border-radius: 28px; padding: 24px 24px 16px; width: 100%; max-width: 400px; max-height: 90%; overflow-y: auto; animation: pop .18s ease-out; }
 @keyframes pop { from { transform: scale(.94); opacity: 0; } }
 .dialog h2 { margin: 0 0 14px; font-size: 22px; font-weight: 400; }
-.dialog p { margin: 0 0 14px; color: var(--on-2); font-size: 14px; }
+.dialog p { margin: 0 0 14px; color: var(--on-2); font-size: 14px; overflow-wrap: anywhere; word-break: break-word; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
 .progress { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; margin: 10px 0 6px; }
 .progress div { height: 100%; width: 0; background: var(--primary); transition: width .2s; }

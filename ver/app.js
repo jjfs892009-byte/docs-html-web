@@ -16,6 +16,7 @@ const Native = window.Android || {
   version: () => 'web',
 };
 const IS_WEB = !window.Android;
+const IS_IOS = IS_WEB && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 const CFG = (() => { try { return JSON.parse(Native.config() || '{}'); } catch (e) { return {}; } })();
 if (IS_WEB && CFG.dark === undefined) CFG.dark = !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
 const SB_URL = String(CFG.url || '').replace(/\/+$/, '');
@@ -2345,9 +2346,23 @@ window.addEventListener('message', async (e) => {
   const own = internalCode(url);
   if (own) { openCode(own); return; }
   if (!/^(https?:|mailto:|tel:)/i.test(url)) return;
-  if (/^https:\/\/(wa\.me|api\.whatsapp\.com|chat\.whatsapp\.com)\//i.test(url)) { Native.openExternal(url); return; }
+  const wa = /^https:\/\/(wa\.me|api\.whatsapp\.com|chat\.whatsapp\.com)\//i.test(url);
+  // iPhone/iPad: Safari bloquea las ventanas que no abre un toque directo, así que el enlace se abre con un botón real.
+  if (IS_IOS) { openLinkIOS(url, wa); return; }
+  if (wa) { Native.openExternal(url); return; }
   if (await confirmBox('¿Abrir enlace?', url, 'Abrir')) Native.openExternal(url);
 });
+function openLinkIOS(url, wa) {
+  const L = dialog({ title: wa ? 'Abrir WhatsApp' : '¿Abrir enlace?', text: url, actions: [{ label: 'Cancelar' }] });
+  const a = document.createElement('a');
+  a.className = 'btn-filled';
+  a.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;text-decoration:none';
+  a.href = url;
+  if (/^https?:/i.test(url)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+  a.textContent = 'Abrir';
+  a.addEventListener('click', () => setTimeout(() => L.close(), 80));
+  const row = $('.dialog-actions', L.node); if (row) row.appendChild(a);
+}
 
 // ===================================================================== arranque
 function init() {
