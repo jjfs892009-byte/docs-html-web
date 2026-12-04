@@ -1,7 +1,7 @@
 {
-  "version": 14,
-  "nombre": "1.0.14",
+  "version": 15,
+  "nombre": "1.0.15",
   "minimo": 14,
   "apk": "DocsHTML.apk",
-  "notas": "Nueva opción para reemplazar un documento con un archivo .html."
+  "notas": "Ahora puede pagar y subir su comprobante desde la app (menú ☰ → Pagar / renovar). Arreglos para iPhone."
 }
