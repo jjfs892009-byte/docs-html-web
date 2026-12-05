@@ -134,7 +134,7 @@ const Pagos = {
     }
     let ced = null;
     try { ced = (await db.select('hd_client_ids', `user_id=eq.${Auth.uid}&select=*`))[0] || null; } catch (e) {}
-    const st = { combo: this.combos.find((c) => c.doc_id === docId) || this.combos[0], acc: null, file: null, ced, cedF: null, cedB: null, cedEdit: !ced };
+    const st = { combo: this.combos.find((c) => c.doc_id === docId) || this.combos[0], acc: null, file: null, ced, cedF: null, cedB: null, cedEdit: !ced || !ced.back_path };
     const draw = () => {
       const c = st.combo;
       const priceOf = (x, cur) => (x.prices && x.prices[cur]) || (cur === 'NIO' ? x.price : null);
@@ -169,10 +169,10 @@ const Pagos = {
         <label class="field" style="margin-bottom:0"><span>Su nombre completo</span><input class="nm" type="text" autocomplete="name"></label></div>
         ${step('Su cédula de identidad')}
         <div class="pay-card">${st.cedEdit ? `
-          <p class="pay-hint" style="padding:0;margin-top:0">Se pide una sola vez para registrarse como cliente. Solo la ve el vendedor.</p>
+          <p class="pay-hint" style="padding:0;margin-top:0">Se pide una sola vez para registrarse como cliente: <b>frente y parte de atrás</b>. Solo la ve el vendedor.</p>
           <div class="pay-ced">
             <label class="pay-tile ${st.cedF ? 'done' : ''}">${ic(st.cedF ? 'check' : 'camera')}<b>Frente</b><small>${st.cedF ? 'Lista' : 'Obligatorio'}</small><input type="file" accept="image/*" class="ced-f" hidden></label>
-            <label class="pay-tile ${st.cedB ? 'done' : ''}">${ic(st.cedB ? 'check' : 'camera')}<b>Reverso</b><small>${st.cedB ? 'Lista' : 'Opcional'}</small><input type="file" accept="image/*" class="ced-b" hidden></label>
+            <label class="pay-tile ${st.cedB ? 'done' : ''}">${ic(st.cedB ? 'check' : 'camera')}<b>Reverso</b><small>${st.cedB ? 'Lista' : 'Obligatorio'}</small><input type="file" accept="image/*" class="ced-b" hidden></label>
           </div><div class="pay-prev ced-prev"></div>`
         : `<div class="pay-ced-ok">${ic('shield')}<span>Cédula registrada</span><button class="btn-text ced-change">Cambiar</button></div>`}</div>
         ${step('Foto del comprobante')}
@@ -214,6 +214,7 @@ const Pagos = {
     if (!st.acc) { err.textContent = 'Toque la cuenta a la que pagó.'; return; }
     if (phone.length < 8) { err.textContent = 'Escriba su número de celular.'; return; }
     if (st.cedEdit && !st.cedF) { err.textContent = 'Suba la foto del frente de su cédula.'; return; }
+    if (st.cedEdit && !st.cedB) { err.textContent = 'Suba la foto de la parte de atrás de su cédula.'; return; }
     if (!st.file) { err.textContent = 'Elija la foto del comprobante.'; return; }
     if ([st.file, st.cedF, st.cedB].some((f) => f && f.size > 10 * 1024 * 1024)) { err.textContent = 'Una foto pesa demasiado (máximo 10 MB).'; return; }
     const pb = el(`<div><p class="pg-txt">Subiendo foto…</p><div class="progress"><div></div></div></div>`);
