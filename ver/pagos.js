@@ -129,7 +129,9 @@ const Pagos = {
       $('.wa', body).addEventListener('click', () => openWa(PAY_WA, 'Hola, quiero renovar mi servicio.'));
       return;
     }
-    const st = { combo: this.combos.find((c) => c.doc_id === docId) || this.combos[0], acc: null, file: null };
+    let ced = null;
+    try { ced = (await db.select('hd_client_ids', `user_id=eq.${Auth.uid}&select=*`))[0] || null; } catch (e) {}
+    const st = { combo: this.combos.find((c) => c.doc_id === docId) || this.combos[0], acc: null, file: null, ced, cedF: null, cedB: null, cedEdit: !ced };
     const draw = () => {
       const c = st.combo;
       body.innerHTML = `
@@ -144,8 +146,16 @@ const Pagos = {
         <div class="pay-sec">3. Sus datos</div>
         <div style="padding:0 20px"><label class="field"><span>Su número de celular</span><input class="ph" type="tel" inputmode="tel" placeholder="8888 8888" autocomplete="tel"></label>
         <label class="field"><span>Su nombre (opcional)</span><input class="nm" type="text" autocomplete="name"></label></div>
-        <div class="pay-sec">4. Foto del comprobante</div>
-        <div style="padding:0 20px"><label class="pay-pick">${ic('camera')}<span>${st.file ? 'Cambiar foto' : 'Elegir foto o captura'}</span><input type="file" accept="image/*" hidden></label>
+        <div class="pay-sec">4. Su cédula de identidad</div>
+        <div style="padding:0 20px">${st.cedEdit ? `
+          <p class="pay-hint" style="padding:0">Para registrarse como cliente suba una foto clara de su cédula. Solo la ve el vendedor.</p>
+          <div class="pay-ced">
+            <label class="pay-pick small">${ic('camera')}<span>${st.cedF ? 'Frente ✓' : 'Frente (obligatorio)'}</span><input type="file" accept="image/*" class="ced-f" hidden></label>
+            <label class="pay-pick small">${ic('camera')}<span>${st.cedB ? 'Reverso ✓' : 'Reverso'}</span><input type="file" accept="image/*" class="ced-b" hidden></label>
+          </div><div class="pay-prev ced-prev"></div>`
+        : `<div class="pay-ced-ok">${ic('check')}<span>Cédula registrada</span><button class="btn-text ced-change">Cambiar</button></div>`}</div>
+        <div class="pay-sec">5. Foto del comprobante</div>
+        <div style="padding:0 20px"><label class="pay-pick">${ic('camera')}<span>${st.file ? 'Cambiar foto' : 'Elegir foto o captura'}</span><input type="file" accept="image/*" class="vou" hidden></label>
         <div class="pay-prev"></div>
         <p class="pay-hint" style="padding:0">La captura debe verse completa: <b>monto, fecha, cuenta destino y número de referencia</b>.</p>
         <p class="form-err"></p>
@@ -161,9 +171,15 @@ const Pagos = {
         if (e.target.closest('.cp')) { copyVal(a.number); return; }
         st.acc = a.id; $$('.pay-acc', body).forEach((x) => x.classList.toggle('on', x === b));
       }));
-      const inp = $('input[type=file]', body);
+      const inp = $('input.vou', body);
       inp.addEventListener('change', () => { if (inp.files && inp.files[0]) { st.file = inp.files[0]; draw(); } });
-      if (st.file) { const u = URL.createObjectURL(st.file); $('.pay-prev', body).innerHTML = `<img src="${u}" alt="Comprobante">`; }
+      if (st.file) { const u = URL.createObjectURL(st.file); $('.pay-prev:not(.ced-prev)', body).innerHTML = `<img src="${u}" alt="Comprobante">`; }
+      const cf = $('input.ced-f', body), cb = $('input.ced-b', body), cc = $('.ced-change', body);
+      if (cf) cf.addEventListener('change', () => { if (cf.files && cf.files[0]) { st.cedF = cf.files[0]; draw(); } });
+      if (cb) cb.addEventListener('change', () => { if (cb.files && cb.files[0]) { st.cedB = cb.files[0]; draw(); } });
+      if (cc) cc.addEventListener('click', () => { st.cedEdit = true; draw(); });
+      const cp = $('.ced-prev', body);
+      if (cp) cp.innerHTML = [st.cedF, st.cedB].filter(Boolean).map((f) => `<img src="${URL.createObjectURL(f)}" alt="Cédula">`).join('');
       $('.pay-send', body).addEventListener('click', () => this.send(st, body, L));
     };
     draw();
@@ -174,15 +190,28 @@ const Pagos = {
     const phone = String(st.phone != null ? st.phone : $('.ph', body).value).replace(/\D/g, '').replace(/^505(?=\d{8}$)/, '');
     if (!st.acc) { err.textContent = 'Toque la cuenta a la que pagó.'; return; }
     if (phone.length < 8) { err.textContent = 'Escriba su número de celular.'; return; }
+    if (st.cedEdit && !st.cedF) { err.textContent = 'Suba la foto del frente de su cédula.'; return; }
     if (!st.file) { err.textContent = 'Elija la foto del comprobante.'; return; }
-    if (st.file.size > 10 * 1024 * 1024) { err.textContent = 'La foto pesa demasiado (máximo 10 MB).'; return; }
+    if ([st.file, st.cedF, st.cedB].some((f) => f && f.size > 10 * 1024 * 1024)) { err.textContent = 'Una foto pesa demasiado (máximo 10 MB).'; return; }
     const pb = el(`<div><p class="pg-txt">Subiendo foto…</p><div class="progress"><div></div></div></div>`);
     const D = dialog({ title: 'Enviando comprobante', body: pb, dismiss: false, actions: [] });
     const setP = (t, v) => { $('.pg-txt', pb).textContent = t; $('.progress div', pb).style.width = Math.round(v * 100) + '%'; };
+    const extOf = (f) => ((f.type || '').split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '').slice(0, 5) || 'jpg';
     try {
-      const ext = ((st.file.type || '').split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '').slice(0, 5) || 'jpg';
-      const path = `${Auth.uid}/${Date.now()}-${rid().slice(0, 8)}.${ext}`;
-      await this.upload(path, st.file, (p) => setP('Subiendo foto…', p * 0.3));
+      // 1) cédula (registro del cliente), si la está subiendo o cambiando
+      if (st.cedEdit && st.cedF) {
+        setP('Subiendo cédula…', 0.02);
+        const fp = `${Auth.uid}/cedula-frente-${Date.now()}.${extOf(st.cedF)}`;
+        await this.upload(fp, st.cedF);
+        let bp = '';
+        if (st.cedB) { bp = `${Auth.uid}/cedula-reverso-${Date.now()}.${extOf(st.cedB)}`; await this.upload(bp, st.cedB); }
+        const nm = String(st.name != null ? st.name : $('.nm', body).value).trim();
+        const [row] = await db.upsert('hd_client_ids', { user_id: Auth.uid, email: String(Auth.email || '').toLowerCase(), full_name: nm, front_path: fp, back_path: bp, updated_at: new Date().toISOString() });
+        st.ced = row || st.ced; st.cedEdit = false; st.cedF = null; st.cedB = null;
+      }
+      // 2) comprobante
+      const path = `${Auth.uid}/${Date.now()}-${rid().slice(0, 8)}.${extOf(st.file)}`;
+      await this.upload(path, st.file, (p) => setP('Subiendo comprobante…', 0.05 + p * 0.25));
       let text = '';
       try {
         setP('Leyendo el comprobante… (puede tardar hasta 1 minuto)', 0.3);
@@ -298,7 +327,7 @@ const Pagos = {
         <div class="pay-head">${stChip(p.status)}<p>${esc(stTxt)}</p>${p.review_note && p.status === 'aprobado' ? `<p>Nota: ${esc(p.review_note)}</p>` : ''}</div>
         ${url ? `<a class="pay-img" href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Comprobante"></a>` : ''}
         ${asOwner && p.reasons && p.reasons.length ? `<div class="pay-reasons"><b>Por qué está en revisión:</b><ul>${p.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}
-        ${asOwner ? `<div class="pay-actions"></div>` : ''}
+        ${asOwner ? `<div class="pay-actions"></div><div class="sec-title">Cédula del cliente</div><div class="pay-ced-view"><p class="pay-hint">Cargando…</p></div>` : ''}
         ${asOwner ? row('Cliente', esc(p.client_name || '—') + '<br><small>' + esc(p.email) + '</small>') : ''}
         ${asOwner ? row('Celular', p.phone ? `${esc(fmtPhone('505' + p.phone))} <button class="btn-text wa-c">${ic('chat')}WhatsApp</button> <button class="btn-text all-c">Ver sus pagos</button>` : '—') : ''}
         ${row('Combo', esc(this.docName(p.doc_id)))}
@@ -319,6 +348,15 @@ const Pagos = {
         if (p.status === 'aprobado') btn('Anular (quitar el tiempo dado)', 'btn-text danger', () => this.reject(p, render, true));
         const wa = $('.wa-c', body); if (wa) wa.addEventListener('click', () => openWa('505' + p.phone, `Hola${p.client_name ? ' ' + p.client_name : ''}, le escribo por su pago #${p.id}.`));
         const all = $('.all-c', body); if (all) all.addEventListener('click', () => { L.close(); this.openAdmin(p.phone); });
+        const cv = $('.pay-ced-view', body);
+        (async () => {
+          try {
+            const [c] = await db.select('hd_client_ids', `user_id=eq.${p.user_id}&select=*`);
+            if (!c) { cv.innerHTML = '<p class="pay-hint">Este cliente no ha subido su cédula.</p>'; return; }
+            const urls = await Promise.all([c.front_path, c.back_path].filter(Boolean).map((x) => this.imgUrl(x).catch(() => '')));
+            cv.innerHTML = `<div class="pay-ced-imgs">${urls.filter(Boolean).map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Cédula"></a>`).join('')}</div>${c.full_name ? `<p class="pay-hint">Nombre que escribió: ${esc(c.full_name)} · subida ${esc(fmtDay(c.updated_at))}</p>` : ''}`;
+          } catch (e) { cv.innerHTML = `<p class="pay-hint">${esc(e.message)}</p>`; }
+        })();
       }
       const ms = $('.pay-msgs', body); if (ms && msgs.length) setTimeout(() => ms.lastElementChild && ms.lastElementChild.scrollIntoView({ block: 'end' }), 50);
     };

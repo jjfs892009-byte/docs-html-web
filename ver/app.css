@@ -383,3 +383,15 @@ html.dark .pay-reasons { background: #3d2f00; color: #ffe8a3; }
 .pay-chat-bar .inp { flex: 1; height: 46px; border-radius: 23px; }
 .pay-banner { width: calc(100% - 32px); text-align: left; }
 .drawer-item .badge, .pay-badge { margin-left: auto; background: var(--primary); color: var(--on-primary); border-radius: 100px; font-size: 12px; padding: 1px 8px; }
+.pay-ced { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pay-pick.small { height: 52px; font-size: 14px; margin-bottom: 8px; }
+.ced-prev { display: flex; gap: 8px; }
+.ced-prev img { flex: 1; min-width: 0; max-height: 160px; object-fit: cover; }
+.pay-ced-ok { display: flex; align-items: center; gap: 8px; padding: 10px 6px 10px 14px; border-radius: 14px; background: #c4eed0; color: #0d652d; font-weight: 500; }
+html.dark .pay-ced-ok { background: #0d652d; color: #c4eed0; }
+.pay-ced-ok span { flex: 1; }
+.pay-ced-ok .btn-text { color: inherit; }
+.pay-ced-view { padding: 0 20px 6px; }
+.pay-ced-imgs { display: flex; gap: 10px; }
+.pay-ced-imgs a { flex: 1; min-width: 0; }
+.pay-ced-imgs img { display: block; width: 100%; max-height: 200px; object-fit: contain; border-radius: 10px; border: 1px solid var(--divider); background: var(--surface-2); }
