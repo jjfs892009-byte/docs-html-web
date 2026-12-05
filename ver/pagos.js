@@ -5,6 +5,7 @@
 P.receipt = 'M18 17H6v-2h12v2zm0-4H6v-2h12v2zm0-4H6V7h12v2zM3 22l1.5-1.5L6 22l1.5-1.5L9 22l1.5-1.5L12 22l1.5-1.5L15 22l1.5-1.5L18 22l1.5-1.5L21 22V2l-1.5 1.5L18 2l-1.5 1.5L15 2l-1.5 1.5L12 2l-1.5 1.5L9 2 7.5 3.5 6 2 4.5 3.5 3 2v20z';
 P.search = 'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z';
 P.send = 'M2.01 21 23 12 2.01 3 2 10l15 2-15 2z';
+P.bolt = 'M7 2v11h3v9l7-12h-4l4-8z';
 P.camera = 'M12 15.2A3.2 3.2 0 1 0 12 8.8a3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z';
 
 const PAGOS_FN = SB_URL + '/functions/v1/hd-pagos';
@@ -95,11 +96,11 @@ const Pagos = {
   async refresh() {
     try {
       const [cfg, rows] = await Promise.all([
-        db.select('hd_pay_config', 'select=owner_id,accounts'),
+        db.select('hd_pay_config', 'select=owner_id,accounts,prices,holder_name'),
         db.select('hd_payments', 'select=id,owner_id,user_id,status,unread_owner,unread_client&order=created_at.desc&limit=500'),
       ]);
       this.owner = !!(cfg && cfg.length);
-      if (this.owner) { this.accounts = cfg[0].accounts || []; for (const a of this.accounts) this.accLabels[a.id] = a.label; }
+      if (this.owner) { this.accounts = cfg[0].accounts || []; this.prices = cfg[0].prices || {}; this.holder = cfg[0].holder_name || ''; for (const a of this.accounts) this.accLabels[a.id] = a.label; this.watch(); }
       this.accLabels.manual = 'Registrado a mano';
       this.badgeOwner = (rows || []).filter((r) => r.owner_id === Auth.uid && (r.status === 'revision' || r.unread_owner > 0)).length;
       this.badgeClient = (rows || []).filter((r) => r.user_id === Auth.uid && r.unread_client > 0).length;
@@ -134,7 +135,7 @@ const Pagos = {
     }
     let ced = null;
     try { ced = (await db.select('hd_client_ids', `user_id=eq.${Auth.uid}&select=*`))[0] || null; } catch (e) {}
-    const st = { combo: this.combos.find((c) => c.doc_id === docId) || this.combos[0], acc: null, file: null, ced, cedF: null, cedB: null, cedEdit: !ced || !ced.back_path };
+    const st = { more: {}, combo: this.combos.find((c) => c.doc_id === docId) || this.combos[0], acc: null, file: null, ced, cedF: null, cedB: null, cedEdit: !ced || !ced.back_path };
     const draw = () => {
       const c = st.combo;
       const priceOf = (x, cur) => (x.prices && x.prices[cur]) || (cur === 'NIO' ? x.price : null);
@@ -148,21 +149,10 @@ const Pagos = {
           <div class="pay-hero-price"><b>${money(priceOf(c, 'NIO'), 'NIO')}</b>${usd ? `<span>ó ${money(usd, 'USD')}</span>` : ''}<small>al mes</small></div>
           <div class="pay-hero-due ${c.expired ? 'off' : ''}">${ic(c.expired ? 'block' : 'check')}<span>${esc(c.expired ? 'Servicio vencido' : dueText(c.expires_at))}</span></div>
         </div>
-        ${this.combos.length > 1 ? `${step('Elija el combo que va a pagar')}
-        <div class="pay-opts">${this.combos.map((x) => `<button class="pay-opt ${x.doc_id === c.doc_id ? 'on' : ''}" data-doc="${esc(x.doc_id)}"><b>${esc(x.name)}</b><span>${money(priceOf(x, 'NIO'), 'NIO')}${priceOf(x, 'USD') ? ' · ' + money(priceOf(x, 'USD'), 'USD') : ''}</span><small class="${x.expired ? 'st-off' : dueCls(x.expires_at)}">${esc(x.expired ? 'Vencido' : dueText(x.expires_at))}</small></button>`).join('')}</div>` : ''}
+        ${step(this.combos.length > 1 ? 'Elija el combo que va a pagar' : 'Lo que incluye su combo')}
+        <div class="pay-opts">${this.combos.map((x) => this.comboCard(x, { on: x.doc_id === c.doc_id, more: st.more[x.doc_id], pick: this.combos.length > 1 })).join('')}</div>
         ${step('Pague a una de estas cuentas')}
-        <div class="pay-accs">${c.accounts.map((a, i) => {
-          const grp = i === 0 || c.accounts[i - 1].currency !== a.currency ? `<div class="pay-grp">${a.currency === 'USD' ? `En dólares${usd ? ' · ' + money(usd, 'USD') : ''}` : `En córdobas · ${money(priceOf(c, 'NIO'), 'NIO')}`}</div>` : '';
-          const bk = bankOf(a), pr = priceOf(c, a.currency);
-          return `${grp}<div class="pay-acc ${st.acc === a.id ? 'on' : ''}" data-acc="${esc(a.id)}" style="--bk:${bk.color}">
-            <div class="pay-acc-logo">${esc(bk.short)}</div>
-            <div class="pay-acc-main">
-              <div class="pay-acc-top"><b>${esc(a.label)}</b>${pr ? `<span class="pay-amt">${money(pr, a.currency)}</span>` : ''}</div>
-              <div class="pay-acc-num"><span class="${String(a.number).includes('@') ? 'mail' : ''}">${esc(a.number)}</span><button class="icon-btn small cp" aria-label="Copiar">${ic('copy')}</button></div>
-              <small>${esc(a.holder || c.holder || '')}</small>
-            </div>
-            <div class="pay-acc-check">${ic('check')}</div></div>`;
-        }).join('')}</div>
+        <div class="pay-accs">${this.accList(c, st.acc)}</div>
         <p class="pay-hint">Después de pagar, <b>toque la cuenta que usó</b>. Pague el monto exacto en la moneda de esa cuenta.</p>
         ${step('Sus datos')}
         <div class="pay-card"><label class="field"><span>Su número de celular</span><input class="ph" type="tel" inputmode="tel" placeholder="8888 8888" autocomplete="tel"></label>
@@ -188,7 +178,11 @@ const Pagos = {
       nm.value = st.name != null ? st.name : c.client_name || Auth.name || '';
       ph.addEventListener('input', () => { st.phone = ph.value; });
       nm.addEventListener('input', () => { st.name = nm.value; });
-      $$('.pay-opt', body).forEach((b) => b.addEventListener('click', () => { st.combo = this.combos.find((x) => x.doc_id === b.dataset.doc); draw(); }));
+      $$('.pay-opt', body).forEach((b) => b.addEventListener('click', (e) => {
+        if (e.target.closest('.po-more')) { st.more[b.dataset.doc] = !st.more[b.dataset.doc]; draw(); return; }
+        if (b.dataset.doc === st.combo.doc_id) return;
+        st.combo = this.combos.find((x) => x.doc_id === b.dataset.doc); st.acc = null; draw();
+      }));
       $$('.pay-acc', body).forEach((b) => b.addEventListener('click', (e) => {
         const a = c.accounts.find((x) => x.id === b.dataset.acc);
         if (e.target.closest('.cp')) { copyVal(a.number); return; }
@@ -206,6 +200,91 @@ const Pagos = {
       $('.pay-send', body).addEventListener('click', () => this.send(st, body, L));
     };
     draw();
+  },
+
+  // tarjeta bonita de un combo: nombre, precio y lo que incluye
+  comboCard(x, o = {}) {
+    const pr = (cur) => (x.prices && x.prices[cur]) || (cur === 'NIO' ? x.price : null);
+    const inc = x.includes || [];
+    const lim = 8, list = o.more || inc.length <= lim + 1 ? inc : inc.slice(0, lim);
+    const th = x.theme || (pr('NIO') >= 300 ? 'gold' : 'purple');
+    return `<div class="pay-opt th-${esc(th)} ${o.on ? 'on' : ''} ${o.pick ? 'pick' : ''}" data-doc="${esc(x.doc_id)}" role="button" tabindex="0">
+      <div class="po-top"><b>${esc(x.name)}</b>${x.tag ? `<span class="po-tag">${esc(x.tag)}</span>` : ''}${o.pick ? `<span class="po-check">${ic('check')}</span>` : ''}</div>
+      <div class="po-price"><b>${money(pr('NIO'), 'NIO')}</b>${pr('USD') ? `<span>ó ${money(pr('USD'), 'USD')}</span>` : ''}<small>al mes</small></div>
+      ${inc.length ? `<div class="po-chips">${list.map((n) => `<span>${esc(n)}</span>`).join('')}${list.length < inc.length ? `<span class="po-more">+${inc.length - list.length} más</span>` : o.more && inc.length > lim + 1 ? '<span class="po-more">Ver menos</span>' : ''}</div>` : ''}
+      ${x.expires_at !== undefined ? `<div class="po-due ${x.expired ? 'off' : dueCls(x.expires_at)}">${ic(x.expired ? 'block' : 'check')}<span>${esc(x.expired ? 'Vencido' : dueText(x.expires_at))}</span></div>` : ''}
+    </div>`;
+  },
+  // lista de cuentas de pago (agrupadas por moneda, con el precio en esa moneda)
+  accList(c, sel) {
+    const priceOf = (cur) => (c.prices && c.prices[cur]) || (cur === 'NIO' ? c.price : null);
+    return (c.accounts || []).map((a, i) => {
+      const grp = i === 0 || c.accounts[i - 1].currency !== a.currency ? `<div class="pay-grp">${a.currency === 'USD' ? `En dólares${priceOf('USD') ? ' · ' + money(priceOf('USD'), 'USD') : ''}` : `En córdobas · ${money(priceOf('NIO'), 'NIO')}`}</div>` : '';
+      const bk = bankOf(a), pr = priceOf(a.currency);
+      return `${grp}<div class="pay-acc ${sel === a.id ? 'on' : ''}" data-acc="${esc(a.id)}" style="--bk:${bk.color}">
+        <div class="pay-acc-logo">${esc(bk.short)}</div>
+        <div class="pay-acc-main">
+          <div class="pay-acc-top"><b>${esc(a.label)}</b>${pr ? `<span class="pay-amt">${money(pr, a.currency)}</span>` : ''}</div>
+          <div class="pay-acc-num"><span class="${String(a.number).includes('@') ? 'mail' : ''}">${esc(a.number)}</span><button class="icon-btn small cp" aria-label="Copiar">${ic('copy')}</button></div>
+          <small>${esc(a.holder || c.holder || '')}</small>
+        </div>
+        <div class="pay-acc-check">${ic('check')}</div></div>`;
+    }).join('');
+  },
+  // caja "Formas de pago" para la pantalla de servicio vencido
+  payBox(docId, preview) {
+    const box = el(`<div class="pay-box"><div class="pay-box-head">${ic('money')}<b>Formas de pago</b><button class="btn-text pb-toggle">Ocultar</button></div><div class="pay-box-body"><div class="spinner" style="margin:20px auto"></div></div></div>`);
+    const bodyEl = $('.pay-box-body', box);
+    $('.pb-toggle', box).addEventListener('click', () => { const h = box.classList.toggle('closed'); $('.pb-toggle', box).textContent = h ? 'Ver' : 'Ocultar'; });
+    (async () => {
+      let combos = [];
+      try {
+        if (preview) combos = this.ownerCombos(docId);
+        else { combos = (await this.fn({ action: 'combos' })).combos || []; this.combos = combos; }
+      } catch (e) { combos = []; }
+      const c = combos.find((x) => x.doc_id === docId) || combos[0];
+      if (!c) { box.remove(); return; }
+      const more = {};
+      const draw = () => {
+        bodyEl.innerHTML = `<div class="pay-opts">${this.comboCard(c, { on: true, more: more[c.doc_id] })}</div>
+          <p class="pay-hint" style="margin-top:12px">Pague el monto exacto a una de estas cuentas:</p>
+          <div class="pay-accs">${this.accList(c, null)}</div>
+          <button class="pay-send pb-go">${ic('upload')}<span>Ya pagué: subir comprobante</span></button>
+          <p class="pay-safe">${ic('bolt')}Si todo está bien, se le activa 1 mes al instante.</p>`;
+        $$('.pay-acc', bodyEl).forEach((b) => b.addEventListener('click', (e) => { const a = c.accounts.find((x) => x.id === b.dataset.acc); if (a) copyVal(a.number); }));
+        const po = $('.pay-opt', bodyEl); if (po) po.addEventListener('click', (e) => { if (e.target.closest('.po-more')) { more[c.doc_id] = !more[c.doc_id]; draw(); } });
+        $('.pb-go', bodyEl).addEventListener('click', () => (preview ? snack('Así le aparece al cliente vencido.') : this.openPay(c.doc_id)));
+      };
+      draw();
+    })();
+    return box;
+  },
+  // combos armados con la configuración del dueño (para vistas previas)
+  ownerCombos(docId) {
+    const out = [];
+    for (const [id, pr] of Object.entries(this.prices || {})) {
+      const d = (state.docs || []).find((x) => x.id === id);
+      out.push({ doc_id: id, title: d ? d.title : '', name: pr.name || (d ? d.title : 'Combo'), tag: pr.tag || '', theme: pr.theme || '', includes: pr.includes || [], price: pr.NIO || null, prices: { NIO: pr.NIO || null, USD: pr.USD || null }, holder: this.holder, accounts: this.accounts || [] });
+    }
+    return out.sort((a, b) => (a.doc_id === docId ? -1 : b.doc_id === docId ? 1 : 0));
+  },
+  // texto de las formas de pago para el mensaje de cobro por WhatsApp (dueño)
+  payText(docId) {
+    const pr = (this.prices || {})[docId];
+    if (!pr || !(this.accounts || []).length) return '';
+    const lines = this.accounts.map((a) => `• ${a.label}: ${a.number}${a.holder ? ` (${a.holder})` : ''}${pr[a.currency] ? ` — ${money(pr[a.currency], a.currency)}` : ''}`);
+    return `💳 *Formas de pago* (${money(pr.NIO, 'NIO')}${pr.USD ? ` ó ${money(pr.USD, 'USD')}` : ''} al mes)\n${lines.join('\n')}${this.holder ? `\nTitular: ${this.holder}` : ''}`;
+  },
+  // vendedor: notificaciones en el celular cuando llega un pago por revisar
+  async watch() {
+    const A = window.Android;
+    if (this.watching || !this.owner || !A || !A.watchPayments || typeof CFG === 'undefined' || !CFG.token) return;
+    this.watching = true;
+    try {
+      let old = ''; try { old = localStorage.getItem('hd_notify_tok') || ''; } catch (e) {}
+      const r = await this.fn({ action: 'notify_token', old });
+      if (r.token) { try { localStorage.setItem('hd_notify_tok', r.token); } catch (e) {} A.watchPayments(CFG.token, PAGOS_FN, r.token); }
+    } catch (e) { this.watching = false; }
   },
 
   async send(st, body, L) {
@@ -481,3 +560,5 @@ const Pagos = {
     try { await this.fn({ action: 'review', payment_id: p.id, approve: false, note }); snack(wasApproved ? 'Pago anulado.' : 'Pago rechazado.'); done(); } catch (e) { snack(e.message); }
   },
 };
+
+window.hdOpenPagos = () => { try { if (Pagos.owner) Pagos.openAdmin(); else Pagos.openMine(); } catch (e) {} };

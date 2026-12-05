@@ -133,8 +133,10 @@ function dueText(s) {
   if (n === 1) return 'Vence mañana';
   return `Vence el ${fmtDay(s)}${n <= 5 ? ` (en ${n} días)` : ''}`;
 }
-function chargeMessage(name, title, expires) {
+function chargeMessage(name, title, expires, docId) {
   const venc = expires && daysLeft(expires) <= 0 ? ` el ${fmtDay(expires)}` : '';
+  const pay = typeof Pagos !== 'undefined' && docId ? Pagos.payText(docId) : '';
+  if (pay) return `${name ? `Hola ${name} 👋` : 'Hola 👋'}\n\nLe informamos que su servicio *${title}* ha vencido${venc}.\n\n${pay}\n\nCuando pague, abra su documento y toque *«Agregar más días a mi plan»* para subir su comprobante: si todo está bien se activa al instante. También puede enviárnoslo por aquí. ¡Gracias por su preferencia!`;
   return `${name ? `Hola ${name} 👋` : 'Hola 👋'}\n\nLe informamos que su servicio *${title}* ha vencido${venc}.\n\nSi desea renovar nuestro servicio puede pagar al número *${PAY_PHONE}*. Cuando pague, envíenos su comprobante por aquí. ¡Gracias por su preferencia!`;
 }
 function initial(nameOrEmail) { return (String(nameOrEmail || '?').trim()[0] || '?').toUpperCase(); }
@@ -866,8 +868,8 @@ const Cobros = {
       const at = new Date(s.expires_at).getTime();
       const d = state.docs.find((x) => x.id === s.doc_id);
       const t = d ? d.title : 'su servicio';
-      if (at - day > now) items.push({ id: s.doc_id + ':antes', at: at - day, title: 'Su servicio vence mañana', text: `«${t}» vence mañana. Para renovar puede pagar al número ${PAY_PHONE}.` });
-      if (at > now) items.push({ id: s.doc_id + ':vencio', at: at + 60000, title: 'Servicio vencido', text: `Su servicio «${t}» está vencido por falta de pago. Si desea renovar puede pagar al número ${PAY_PHONE}. Toque aquí.` });
+      if (at - day > now) items.push({ id: s.doc_id + ':antes', at: at - day, title: 'Su servicio vence mañana', text: `«${t}» vence mañana. Para renovar, pague y toque «Agregar más días a mi plan» en su documento.` });
+      if (at > now) items.push({ id: s.doc_id + ':vencio', at: at + 60000, title: 'Servicio vencido', text: `Su servicio «${t}» está vencido. Toque aquí para ver las formas de pago y renovar al instante.` });
     }
     try { A.scheduleReminders(CFG.token || '', JSON.stringify(items)); } catch (e) {}
   },
@@ -1255,13 +1257,13 @@ async function expiredPage(code, docId, previewHtml) {
   if (html.trim()) {
     const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('close')}</button><h2>${previewHtml !== undefined ? 'Vista previa · ' : ''}Servicio vencido</h2></div>
       <div class="exp-banner">${ic('block')}<div><b>Su servicio está vencido por falta de pago.</b><small>Puede pagar al número ${esc(fmtPhone(PAY_WA))}</small></div><button class="btn-filled wa-mini">${ic('chat')}WhatsApp</button></div>
-      ${typeof Pagos !== 'undefined' && previewHtml === undefined ? `<button class="btn-filled pay-now" style="margin:8px 16px 0;height:48px">${ic('upload')} Ya pagué: subir comprobante</button>` : ''}
+      <div class="pay-slot"></div>
       <div class="pp-frame"><div class="spinner" style="margin-top:60px"></div></div>
       ${code ? '<button class="btn-text exp-key">¿Ya pagó? Escriba la clave nueva que le enviamos</button>' : ''}</div>`);
     const L = pushLayer(node);
     $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
     $('.wa-mini', node).addEventListener('click', wa);
-    const pn = $('.pay-now', node); if (pn) pn.addEventListener('click', () => Pagos.openPay(docId));
+    if (typeof Pagos !== 'undefined') $('.pay-slot', node).replaceWith(Pagos.payBox(docId, previewHtml !== undefined));
     if (code) $('.exp-key', node).addEventListener('click', () => {
       const body = el(`<div>${keyBoxHtml('Clave de acceso')}</div>`);
       const D = dialog({ title: 'Entrar con clave nueva', body, actions: [{ label: 'Cerrar' }] });
@@ -1288,7 +1290,7 @@ async function expiredPage(code, docId, previewHtml) {
     <h2>Servicio vencido</h2>
     <p class="exp-main">Su servicio está vencido por falta de pago.</p>
     <p>Si desea renovar nuestro servicio puede pagar al número <b class="pay-num">${esc(fmtPhone(PAY_WA))}</b></p>
-    ${typeof Pagos !== 'undefined' ? `<button class="btn-filled wide pay-now" style="margin-bottom:10px">${ic('upload')} Ya pagué: subir comprobante</button>` : ''}
+    <div class="pay-slot"></div>
     <button class="${typeof Pagos !== 'undefined' ? 'btn-tonal' : 'btn-filled'} wide wa-btn">${ic('chat')}Escribir por WhatsApp</button>
     <a class="wa-link" href="${esc(waLink(PAY_WA))}">${esc(waLink(PAY_WA).replace('https://', ''))}</a>
     ${code ? `<div class="or-sep"><span>¿Ya pagó?</span></div>${keyBoxHtml('Escriba la clave nueva que le enviamos')}` : ''}
@@ -1297,7 +1299,8 @@ async function expiredPage(code, docId, previewHtml) {
   const L = pushLayer(node);
   $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
   $('.wa-btn', node).addEventListener('click', wa);
-  const pn = $('.pay-now', node); if (pn) pn.addEventListener('click', () => Pagos.openPay(docId));
+  const slot = $('.pay-slot', node);
+  if (typeof Pagos !== 'undefined') slot.replaceWith(Pagos.payBox(docId, previewHtml !== undefined)); else slot.remove();
   $('.wa-link', node).addEventListener('click', (e) => { e.preventDefault(); wa(); });
   if (code) wireKeyBox(node, code, L);
 }
@@ -1598,7 +1601,7 @@ function openShare(d, onChange) {
   // aviso de cobro por WhatsApp; si no tiene celular, primero lo pide
   const charge = async (target, kind, expires) => {
     if (!target.phone && !(await editClient(target, kind))) return;
-    openWa(target.phone, chargeMessage(target.client_name, d.title, expires));
+    openWa(target.phone, chargeMessage(target.client_name, d.title, expires, d.id));
   };
   const renew = async (s) => {
     const exp = addMonth(isOff(s) ? null : dueOf(s));
@@ -1641,7 +1644,7 @@ function openShare(d, onChange) {
       renderKeys(); render(); snack('Acceso quitado: le saldrá «servicio vencido».', 4000);
       const s = list[0];
       if (list.length === 1 && s.phone && (await confirmBox('¿Avisarle por WhatsApp?', `Se abrirá WhatsApp con el mensaje de cobro para ${s.client_name || fmtPhone(s.phone)}.`, 'Enviar aviso'))) {
-        openWa(s.phone, chargeMessage(s.client_name, d.title, dueOf(s)));
+        openWa(s.phone, chargeMessage(s.client_name, d.title, dueOf(s), d.id));
       }
     } catch (e) { snack(e.message); }
   };
