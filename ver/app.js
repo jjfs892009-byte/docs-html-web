@@ -133,6 +133,26 @@ function dueText(s) {
   if (n === 1) return 'Vence mañana';
   return `Vence el ${fmtDay(s)}${n <= 5 ? ` (en ${n} días)` : ''}`;
 }
+// Barra azul de abajo: cuánto tiempo le queda al cliente
+function timeLeftText(due) {
+  if (!due) return 'Servicio activo';
+  const ms = new Date(due).getTime() - Date.now();
+  if (ms <= 0) return 'Su servicio venció';
+  const d = Math.floor(ms / 86400000), h = Math.floor(ms / 3600000), m = Math.max(1, Math.floor(ms / 60000));
+  const left = d >= 2 ? `Le quedan ${d} días` : d === 1 ? `Le queda 1 día y ${h - 24} h` : h >= 1 ? `Le quedan ${h} hora${h === 1 ? '' : 's'}` : `Le quedan ${m} minuto${m === 1 ? '' : 's'}`;
+  const n = daysLeft(due);
+  return `${left} · vence ${n === 0 ? 'hoy' : n === 1 ? 'mañana' : 'el ' + fmtDay(due)}`;
+}
+function timeLeftBar(due) {
+  const b = el(`<div class="time-bar"><span class="time-ico" aria-hidden="true">⏳</span><span class="time-txt"></span></div>`);
+  const upd = () => {
+    $('.time-txt', b).textContent = timeLeftText(due);
+    const ms = due ? new Date(due).getTime() - Date.now() : Infinity;
+    b.classList.toggle('soon', ms < 3 * 86400000);
+  };
+  upd(); b.upd = upd;
+  return b;
+}
 function chargeMessage(name, title, expires, docId) {
   const venc = expires && daysLeft(expires) <= 0 ? ` el ${fmtDay(expires)}` : '';
   const pay = typeof Pagos !== 'undefined' && docId ? Pagos.payText(docId) : '';
@@ -882,17 +902,17 @@ async function loadHome(quiet) {
   try {
     const [docs, shares, reqs] = await Promise.all([
       db.select('hd_documents', 'select=id,title,owner_id,owner_email,owner_name,updated_at,edited_by,code,created_at&order=updated_at.desc&limit=500'),
-      db.select('hd_shares', 'select=doc_id,email,role,expires_at,revoked_at'),
+      db.select('hd_shares', 'select=doc_id,email,role,expires_at,revoked_at,created_at'),
       db.select('hd_requests', 'select=id,doc_id,email,name,message,status,created_at&status=eq.pendiente&order=created_at.desc'),
     ]);
     state.docs = docs || [];
     const mine = new Set(state.docs.filter((d) => d.owner_id === Auth.uid).map((d) => d.id));
-    state.myShares = {}; state.sharedDocs = new Set();
+    state.myShares = {}; state.myDue = {}; state.sharedDocs = new Set();
     const myActive = [], myExpired = [];
     const visible = new Set(state.docs.map((d) => d.id));
     for (const s of shares || []) {
       if (s.email === Auth.email && !mine.has(s.doc_id)) {
-        if (!isOff(s)) { state.myShares[s.doc_id] = s.role; myActive.push(s); }
+        if (!isOff(s)) { state.myShares[s.doc_id] = s.role; state.myDue[s.doc_id] = dueOf(s); myActive.push(s); }
         else if (!visible.has(s.doc_id)) myExpired.push(s);
       }
       if (mine.has(s.doc_id) && !isOff(s)) state.sharedDocs.add(s.doc_id);
@@ -1841,7 +1861,7 @@ const Doc = {
     go('doc');
     this.d = null; this.role = null; this.mode = 'view'; this.dirty = false; this.range = null;
     this.renderTop();
-    $('#doc-body').innerHTML = '<div class="spinner" style="margin-top:80px"></div>'; $('#doc-body').classList.remove('has-bar');
+    $('#doc-body').innerHTML = '<div class="spinner" style="margin-top:80px"></div>'; $('#doc-body').classList.remove('has-bar', 'has-pay', 'has-time');
     $('#fab-edit').hidden = true; $('#fmt-bar').hidden = true;
     try {
       const [rows, role] = await Promise.all([
@@ -1924,6 +1944,7 @@ const Doc = {
     bar.classList.toggle('fresh', recent);
     $('.upd-txt', bar).textContent = `Cuenta actualizada ${timeAgo(this.d.updated_at)}`;
     bar.title = fmtFull(this.d.updated_at);
+    const tb = $('#doc-body .time-bar'); if (tb && tb.upd) tb.upd();
   },
   startLive() {
     this.stopLive();
@@ -2013,6 +2034,21 @@ const Doc = {
       $('.add-days', bar).addEventListener('click', () => Pagos.openPay(this.d.id));
       body.appendChild(bar);
     }
+    body.classList.remove('has-time');
+    if (!this.isOwner) {
+      const docId = this.d.id;
+      const put = (due) => {
+        if (!this.d || this.d.id !== docId || state.screen !== 'doc') return;
+        const old = $('.time-bar', body); if (old) old.remove();
+        body.classList.add('has-time');
+        body.appendChild(timeLeftBar(due));
+      };
+      const known = state.myDue && state.myDue[docId];
+      if (known) put(known);
+      db.select('hd_shares', `doc_id=eq.${docId}&email=eq.${encodeURIComponent(Auth.email)}&select=expires_at,created_at,revoked_at`)
+        .then((r) => { const s = r && r[0]; if (s) { const due = dueOf(s); if (state.myDue) state.myDue[docId] = due; if (due !== known || !$('.time-bar', body)) put(due); } })
+        .catch(() => {});
+    }
     this.startLive();
     const f = document.createElement('iframe');
     f.setAttribute('sandbox', 'allow-scripts allow-forms allow-presentation');
@@ -2048,7 +2084,7 @@ const Doc = {
 
   async mountEditor(html) {
     const body = $('#doc-body');
-    body.innerHTML = ''; body.classList.remove('has-bar');
+    body.innerHTML = ''; body.classList.remove('has-bar', 'has-pay', 'has-time');
     $('#fmt-bar').hidden = false;
     this.renderFmtBar();
     const d = parseHtml(html);
@@ -2075,7 +2111,7 @@ const Doc = {
 
   mountCode(html) {
     const body = $('#doc-body');
-    body.innerHTML = ''; body.classList.remove('has-bar');
+    body.innerHTML = ''; body.classList.remove('has-bar', 'has-pay', 'has-time');
     $('#fmt-bar').hidden = true;
     const ta = document.createElement('textarea');
     ta.className = 'code'; ta.spellcheck = false;

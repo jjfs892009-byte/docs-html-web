@@ -517,3 +517,12 @@ html.dark .pay-amt { color: #fff; background: color-mix(in srgb, var(--bk) 55%, 
 .pay-box-body .pay-hint { padding: 0 16px; }
 .pay-box-body .pay-send { margin: 14px 12px 0; width: calc(100% - 24px); }
 .pay-box.closed .pay-box-body { display: none; }
+
+/* ---------- barra azul de abajo: tiempo que le queda al cliente ---------- */
+.time-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 42px; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 12px;
+  font-size: 14px; font-weight: 600; color: #fff; background: linear-gradient(135deg, #0b57d0 0%, #1a73e8 60%, #4285f4 100%); box-shadow: 0 -2px 8px rgba(11,87,208,.25); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: env(safe-area-inset-bottom, 0); box-sizing: content-box; }
+.time-bar .time-txt { overflow: hidden; text-overflow: ellipsis; }
+.time-bar.soon { background: linear-gradient(135deg, #e37400 0%, #f29900 100%); box-shadow: 0 -2px 8px rgba(227,116,0,.3); }
+.doc-body.has-time iframe { height: calc(100% - 42px - env(safe-area-inset-bottom, 0px)); }
+.doc-body.has-bar.has-time iframe { height: calc(100% - 76px - env(safe-area-inset-bottom, 0px)); }
+.doc-body.has-bar.has-pay.has-time iframe { height: calc(100% - 134px - env(safe-area-inset-bottom, 0px)); }
