@@ -2003,6 +2003,13 @@ const Doc = {
     body.classList.add('has-bar');
     body.appendChild(el(`<div class="upd-bar"><span class="upd-face" aria-hidden="true">😊</span><span class="upd-txt"></span></div>`));
     this.updBar();
+    body.classList.remove('has-pay');
+    if (!this.isOwner && typeof Pagos !== 'undefined') {
+      body.classList.add('has-pay');
+      const bar = el(`<div class="add-days-bar"><button class="add-days">${ic('add')}<span>Agregar más días a mi plan</span></button></div>`);
+      $('.add-days', bar).addEventListener('click', () => Pagos.openPay(this.d.id));
+      body.appendChild(bar);
+    }
     this.startLive();
     const f = document.createElement('iframe');
     f.setAttribute('sandbox', 'allow-scripts allow-forms allow-presentation');

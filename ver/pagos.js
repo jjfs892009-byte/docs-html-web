@@ -120,7 +120,7 @@ const Pagos = {
 
   // ================================================================ CLIENTE: renovar
   async openPay(docId) {
-    const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Renovar servicio</h2><button class="btn-text pay-mine">Mis pagos</button></div><div class="full-body"><div class="spinner"></div></div></div>`);
+    const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Agregar más días</h2><button class="btn-text pay-mine">Mis pagos</button></div><div class="full-body"><div class="spinner"></div></div></div>`);
     const L = pushLayer(node);
     $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
     $('.pay-mine', node).addEventListener('click', () => this.openMine());
@@ -370,7 +370,9 @@ const Pagos = {
   async clientView(d) {
     const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Vista del cliente</h2><button class="btn-text cv-exp">Si vence</button></div>
       <div class="cv-note">${ic('eye')}<span>Así lo ve un cliente: solo lectura, sin copiar ni editar.</span></div>
-      <div class="doc-body has-bar" style="flex:1"><div class="upd-bar"><span class="upd-face" aria-hidden="true">😊</span><span class="upd-txt">Cuenta actualizada ${esc(timeAgo(d.updated_at))}</span></div></div></div>`);
+      <div class="doc-body has-bar has-pay" style="flex:1"><div class="upd-bar"><span class="upd-face" aria-hidden="true">😊</span><span class="upd-txt">Cuenta actualizada ${esc(timeAgo(d.updated_at))}</span></div>
+      <div class="add-days-bar"><button class="add-days">${ic('add')}<span>Agregar más días a mi plan</span></button></div></div></div>`);
+    $('.add-days', node).addEventListener('click', () => snack('Así le aparece al cliente: al tocarlo le pide la cédula y el comprobante.', 4000));
     const L = pushLayer(node);
     $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
     $('.cv-exp', node).addEventListener('click', async () => {

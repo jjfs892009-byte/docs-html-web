@@ -463,3 +463,11 @@ html.dark .pay-amt { color: #fff; background: color-mix(in srgb, var(--bk) 55%, 
 .m-add input { width: 20px; height: 20px; accent-color: #8e24aa; }
 .cv-note { flex: none; display: flex; align-items: center; gap: 8px; margin: 0 12px 8px; padding: 10px 14px; border-radius: 12px; background: linear-gradient(135deg, rgba(106,27,154,.12), rgba(194,24,91,.12)); font-size: 13px; color: var(--on); }
 .cv-note svg.i { width: 18px; height: 18px; fill: #8e24aa; }
+.add-days-bar { position: absolute; left: 0; right: 0; top: 34px; height: 58px; z-index: 2; display: flex; align-items: center; padding: 0 12px; background: var(--bg); border-bottom: 1px solid var(--divider); }
+.add-days { flex: 1; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; color: #fff; font-size: 15px; font-weight: 600;
+  background: linear-gradient(135deg, #6a1b9a 0%, #c2185b 100%); box-shadow: 0 6px 16px rgba(194,24,91,.3); animation: addpulse 2.4s ease-in-out infinite; }
+.add-days svg.i { fill: #fff; width: 22px; height: 22px; }
+.add-days:active { transform: scale(.98); }
+@keyframes addpulse { 0%, 100% { box-shadow: 0 6px 16px rgba(194,24,91,.3); } 50% { box-shadow: 0 6px 24px rgba(194,24,91,.55); } }
+.doc-body.has-bar.has-pay iframe { top: 92px; height: calc(100% - 92px); }
+.doc-body.has-bar.has-pay .ro-chip { top: 102px; }
