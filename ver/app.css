@@ -480,8 +480,8 @@ html.dark .pay-amt { color: #fff; background: color-mix(in srgb, var(--bk) 55%, 
 .pay-opt::after { content: ''; position: absolute; right: -50px; top: -50px; width: 150px; height: 150px; border-radius: 50%; background: rgba(255,255,255,.07); pointer-events: none; }
 .pay-opt:active { transform: scale(.985); }
 .pay-opt.pick:not(.on) { opacity: .78; }
-.pay-opt.on { color: #fff; border: 0; outline: 3px solid #fff; outline-offset: -3px; box-shadow: 0 0 0 3px #8e24aa, 0 10px 24px rgba(74,20,140,.35); }
-.pay-opt.th-gold.on { box-shadow: 0 0 0 3px #f9a825, 0 10px 24px rgba(178,106,0,.38); }
+.pay-opt.on { background: linear-gradient(135deg, #4a148c 0%, #8e24aa 55%, #d81b60 100%); color: #fff; border: 0; outline: 3px solid #fff; outline-offset: -3px; box-shadow: 0 0 0 3px #8e24aa, 0 10px 24px rgba(74,20,140,.35); }
+.pay-opt.th-gold.on { background: radial-gradient(120% 120% at 100% 0%, rgba(255,214,0,.45) 0%, rgba(255,214,0,0) 55%), linear-gradient(135deg, #1b1035 0%, #3b1e00 50%, #b26a00 100%); box-shadow: 0 0 0 3px #f9a825, 0 10px 24px rgba(178,106,0,.38); }
 .po-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-right: 34px; }
 .po-top b { font-size: 19px; font-weight: 600; }
 .po-tag { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 100px; background: rgba(255,255,255,.2); }
@@ -494,7 +494,7 @@ html.dark .pay-amt { color: #fff; background: color-mix(in srgb, var(--bk) 55%, 
 .po-price { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 4px 0 2px; }
 .po-price b { font-size: 30px; font-weight: 700; letter-spacing: -.5px; }
 .po-price span { font-size: 16px; font-weight: 500; opacity: .92; }
-.po-price small { font-size: 12px; opacity: .75; }
+.pay-opt .po-price small { font-size: 12px; opacity: .8; color: inherit; }
 .po-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; position: relative; z-index: 1; }
 .po-chips span { font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 100px; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.22); }
 .po-chips .po-more { background: #fff; color: #6a1b9a; border-color: #fff; font-weight: 700; cursor: pointer; }
