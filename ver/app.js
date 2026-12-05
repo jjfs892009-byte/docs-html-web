@@ -652,13 +652,19 @@ function promptBox({ title, text, label, value = '', placeholder = '', ok = 'Ace
   });
 }
 // Pide nombre y celular del cliente. Devuelve { name, phone } o null si cancela.
-function clientBox({ title = 'Datos del cliente', text = '', name = '', phone = '', ok = 'Guardar', skip = '' } = {}) {
+function clientBox({ title = 'Datos del cliente', text = '', name = '', phone = '', ok = 'Guardar', skip = '', photo = false } = {}) {
   return new Promise((res) => {
-    let v = null;
+    let v = null, file = null;
+    const withPhoto = photo && typeof Pagos !== 'undefined';
     const body = el(`<div>
       <label class="field"><span>Nombre del cliente</span><input class="c-name" maxlength="80" autocomplete="off" placeholder="Ej. María López"></label>
       <div class="field"><span>Celular (WhatsApp)</span><div class="phone-row"><input class="c-phone" type="tel" inputmode="tel" maxlength="25" autocomplete="off" placeholder="Ej. 8844 9696"><button type="button" class="btn-tonal paste-btn">${ic('paste')}Pegar</button></div></div>
+      ${withPhoto ? `<label class="pay-tile c-photo" style="min-height:76px;margin-bottom:10px">${ic('camera')}<b>Foto del pago (opcional)</b><small>Queda guardada como registro</small><input type="file" accept="image/*" hidden></label>` : ''}
       <p class="form-err" style="margin-top:-6px"></p></div>`);
+    if (withPhoto) {
+      const t = $('.c-photo', body), fi = $('input', t);
+      fi.addEventListener('change', () => { if (fi.files && fi.files[0]) { file = fi.files[0]; t.classList.add('done'); $('b', t).textContent = 'Foto del pago lista'; $('small', t).textContent = file.name || 'Toque para cambiarla'; } });
+    }
     const nIn = $('.c-name', body), pIn = $('.c-phone', body), err = $('.form-err', body);
     nIn.value = name; pIn.value = phone ? fmtPhone(phone) : '';
     $('.paste-btn', body).addEventListener('click', async () => {
@@ -669,7 +675,7 @@ function clientBox({ title = 'Datos del cliente', text = '', name = '', phone = 
     const submit = () => {
       const p = normPhone(pIn.value);
       if (p.length < 8) { err.textContent = 'Escribe el número de celular (8 dígitos).'; pIn.focus(); return false; }
-      v = { name: nIn.value.trim().slice(0, 80), phone: p }; return true;
+      v = { name: nIn.value.trim().slice(0, 80), phone: p, file }; return true;
     };
     const actions = [skip ? { label: skip, onClick: () => { v = { name: '', phone: '' }; } } : { label: 'Cancelar' }, { label: ok, primary: true, onClick: () => submit() }];
     const L = dialog({ title, text, body, onClose: () => res(v), actions });
@@ -1571,8 +1577,9 @@ function openShare(d, onChange) {
     else Native.shareText(inviteMessage(d, inv));
   };
   const editClient = async (target, kind) => {
-    const r = await clientBox({ title: target.phone ? 'Editar cliente' : 'Registrar cliente', name: target.client_name, phone: target.phone });
+    const r = await clientBox({ title: target.phone ? 'Editar cliente' : 'Registrar cliente', name: target.client_name, phone: target.phone, photo: true });
     if (!r) return null;
+    if (r.file) Pagos.saveManual({ doc: d, email: kind === 'key' ? ((keyShares(target)[0] || {}).email || '') : target.email, phone: r.phone, name: r.name, file: r.file, months: 0 });
     try {
       if (kind === 'key') {
         await db.update('hd_invites', `id=eq.${target.id}`, { client_name: r.name, phone: r.phone });
@@ -1666,6 +1673,7 @@ function openShare(d, onChange) {
           { icon: 'money', label: 'Cobrar por WhatsApp', sub: inv.phone ? `Avisar a ${fmtPhone(inv.phone)} que su servicio venció` : 'Primero registra su celular', onClick: () => charge(inv, 'key', due) },
           { icon: 'phone', label: inv.phone ? 'Editar cliente (nombre y celular)' : 'Registrar cliente (nombre y celular)', onClick: () => editClient(inv, 'key') },
           active.length && { icon: 'refresh', label: 'Renovar 1 mes', sub: dueText(due), onClick: () => active.forEach(renew) },
+          typeof Pagos !== 'undefined' && { icon: 'receipt', label: 'Registrar pago con foto', sub: 'Guarda el comprobante' + (ks.length ? ' y puede sumar el mes' : ''), onClick: () => Pagos.manualDialog(d, { email: (ks[0] || {}).email || '', phone: inv.phone, client_name: inv.client_name }, (add) => (add && ks.length ? ks.forEach(renew) : null), !ks.length) },
           off.length && { icon: 'refresh', label: 'Devolver acceso por 1 mes', sub: 'Ya pagó', onClick: () => off.forEach(renew) },
           '-',
           active.length && { icon: 'block', label: 'Quitar acceso (servicio vencido)', sub: 'Le saldrá el aviso de pago al entrar', danger: true, onClick: () => expire(active) },
@@ -1685,8 +1693,9 @@ function openShare(d, onChange) {
   const createKey = (role, max) => async () => {
     let client = { name: '', phone: '' };
     if (max === 1) {
-      client = await clientBox({ title: 'Nuevo cliente', text: 'Registra al cliente para poder cobrarle por WhatsApp cuando venza (1 mes).', ok: 'Crear clave', skip: 'Sin registrar' });
+      client = await clientBox({ title: 'Nuevo cliente', text: 'Registra al cliente para poder cobrarle por WhatsApp cuando venza (1 mes).', ok: 'Crear clave', skip: 'Sin registrar', photo: true });
       if (!client) return;
+      if (client.file) Pagos.saveManual({ doc: d, email: '', phone: client.phone, name: client.name, file: client.file, months: 1 });
     }
     const stop = busy('Creando clave…');
     try {
@@ -1726,6 +1735,7 @@ function openShare(d, onChange) {
       title, sub: s.client_name ? s.email : '',
       items: off ? [
         { icon: 'refresh', label: 'Devolver acceso por 1 mes', sub: 'Ya pagó', onClick: () => renew(s) },
+        typeof Pagos !== 'undefined' && { icon: 'receipt', label: 'Registrar pago con foto', sub: 'Guarda el comprobante y le devuelve el acceso', onClick: () => Pagos.manualDialog(d, s, (add) => (add ? renew(s) : null)) },
         { icon: 'money', label: 'Cobrar por WhatsApp', sub: s.phone ? `Enviar aviso a ${fmtPhone(s.phone)}` : 'Primero registra su celular', onClick: () => charge(s, 'share', due) },
         { icon: 'phone', label: s.phone ? 'Editar cliente (nombre y celular)' : 'Registrar cliente (nombre y celular)', onClick: () => editClient(s, 'share') },
         '-',
@@ -1736,6 +1746,7 @@ function openShare(d, onChange) {
         '-',
         { icon: 'money', label: 'Cobrar por WhatsApp', sub: s.phone ? `Avisar a ${fmtPhone(s.phone)} que su servicio venció` : 'Primero registra su celular', onClick: () => charge(s, 'share', due) },
         { icon: 'refresh', label: 'Renovar 1 mes', sub: dueText(due), onClick: () => renew(s) },
+        typeof Pagos !== 'undefined' && { icon: 'receipt', label: 'Registrar pago con foto', sub: 'Guarda el comprobante y puede sumar el mes', onClick: () => Pagos.manualDialog(d, s, (add) => (add ? renew(s) : null)) },
         { icon: 'phone', label: s.phone ? 'Editar cliente (nombre y celular)' : 'Registrar cliente (nombre y celular)', onClick: () => editClient(s, 'share') },
         '-',
         { icon: 'block', label: 'Quitar acceso (servicio vencido)', sub: 'Le saldrá el aviso de pago al entrar', danger: true, onClick: () => expire([s]) },
@@ -1955,6 +1966,8 @@ const Doc = {
       this.canEdit && { icon: 'edit', label: 'Editar', onClick: () => this.startEdit(false) },
       this.canEdit && { icon: 'code', label: 'Editar código HTML', onClick: () => this.startEdit(true) },
       this.isOwner && { icon: 'personAdd', label: 'Compartir', onClick: () => openShare(d) },
+      this.isOwner && typeof Pagos !== 'undefined' && { icon: 'receipt', label: 'Administrar pagos', sub: 'Comprobantes de los clientes de este documento', onClick: () => Pagos.openAdmin('', d.id) },
+      this.isOwner && typeof Pagos !== 'undefined' && { icon: 'eye', label: 'Ver como lo ven los clientes', sub: 'Vista protegida, solo lectura', onClick: () => Pagos.clientView(d) },
       this.canEdit && { icon: 'rename', label: 'Cambiar nombre', onClick: () => renameDoc(d, () => this.renderTop()) },
       this.canEdit && { icon: 'upload', label: 'Reemplazar con archivo .html', sub: 'Cambia los datos, mismo enlace', onClick: () => replaceDocFile(d, () => this.open(d.id)) },
       this.isOwner && { icon: 'link', label: 'Copiar enlace', onClick: () => { Native.copyText(shareLink(d)); snack('Enlace copiado.'); } },

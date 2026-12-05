@@ -459,3 +459,7 @@ html.dark .pay-amt { color: #fff; background: color-mix(in srgb, var(--bk) 55%, 
 .pay-grp { font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--on-2); padding: 8px 4px 0; }
 .pay-acc-top { flex-wrap: wrap; }
 .pay-acc-num span.mail { font-size: 15px; word-break: break-all; }
+.m-add { display: flex; align-items: center; gap: 10px; font-size: 15px; margin: 2px 0 6px; }
+.m-add input { width: 20px; height: 20px; accent-color: #8e24aa; }
+.cv-note { flex: none; display: flex; align-items: center; gap: 8px; margin: 0 12px 8px; padding: 10px 14px; border-radius: 12px; background: linear-gradient(135deg, rgba(106,27,154,.12), rgba(194,24,91,.12)); font-size: 13px; color: var(--on); }
+.cv-note svg.i { width: 18px; height: 18px; fill: #8e24aa; }

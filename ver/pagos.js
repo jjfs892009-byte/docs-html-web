@@ -99,7 +99,8 @@ const Pagos = {
         db.select('hd_payments', 'select=id,owner_id,user_id,status,unread_owner,unread_client&order=created_at.desc&limit=500'),
       ]);
       this.owner = !!(cfg && cfg.length);
-      if (this.owner) for (const a of cfg[0].accounts || []) this.accLabels[a.id] = a.label;
+      if (this.owner) { this.accounts = cfg[0].accounts || []; for (const a of this.accounts) this.accLabels[a.id] = a.label; }
+      this.accLabels.manual = 'Registrado a mano';
       this.badgeOwner = (rows || []).filter((r) => r.owner_id === Auth.uid && (r.status === 'revision' || r.unread_owner > 0)).length;
       this.badgeClient = (rows || []).filter((r) => r.user_id === Auth.uid && r.unread_client > 0).length;
       this.banner();
@@ -282,8 +283,8 @@ const Pagos = {
   },
 
   // ================================================================ DUEÑO: bandeja de pagos
-  async openAdmin(phoneFilter) {
-    const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Pagos de clientes</h2><button class="icon-btn rf">${ic('refresh')}</button></div>
+  async openAdmin(phoneFilter, docFilter) {
+    const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>${docFilter ? 'Pagos · ' + esc(this.docName(docFilter)) : 'Pagos de clientes'}</h2><button class="icon-btn rf">${ic('refresh')}</button></div>
       <div class="pay-tools"><div class="searchbar">${ic('search')}<input type="search" placeholder="Buscar teléfono, nombre, correo o referencia"></div>
       <div class="chips"><button class="chip active" data-f="revision">En revisión</button><button class="chip" data-f="todos">Todos</button><button class="chip" data-f="aprobado">Aprobados</button><button class="chip" data-f="rechazado">Rechazados</button><button class="chip" data-f="tel">Por teléfono</button></div></div>
       <div class="full-body"><div class="spinner"></div></div></div>`);
@@ -296,7 +297,7 @@ const Pagos = {
     q.addEventListener('input', () => draw());
     const draw = () => {
       const s = q.value.trim().toLowerCase(), sd = s.replace(/\D/g, '');
-      let list = rows.filter((p) => !s || (sd.length >= 3 && String(p.phone).includes(sd)) || [p.client_name, p.email, p.ref].some((v) => String(v || '').toLowerCase().includes(s)));
+      let list = rows.filter((p) => (!docFilter || p.doc_id === docFilter) && (!s || (sd.length >= 3 && String(p.phone).includes(sd)) || [p.client_name, p.email, p.ref].some((v) => String(v || '').toLowerCase().includes(s))));
       if (f === 'tel') {
         const g = new Map();
         for (const p of list) { const k = p.phone || '(sin teléfono)'; if (!g.has(k)) g.set(k, []); g.get(k).push(p); }
@@ -307,19 +308,87 @@ const Pagos = {
       if (f !== 'todos') list = list.filter((p) => p.status === f);
       body.innerHTML = list.length ? list.map((p) => `<button class="pay-row" data-id="${p.id}">
         <div class="pay-row-txt"><div>${esc(p.client_name || p.email)} · ${money(p.amount, p.currency)}</div>
-        <small>${esc(p.phone ? fmtPhone('505' + p.phone) : 'sin teléfono')} · ${esc(this.docName(p.doc_id))} · ${esc(this.accLabels[p.method] || p.method)} · ${esc(timeAgo(p.created_at))}${p.auto ? ' · automático' : ''}</small></div>
+        <small>${esc(p.phone ? fmtPhone('505' + p.phone) : 'sin teléfono')} · ${esc(this.docName(p.doc_id))} · ${esc(this.accLabels[p.method] || p.method)} · ${esc(timeAgo(p.created_at))}${p.auto ? ' · automático' : p.checks && p.checks.manual ? ' · a mano' : ''}</small></div>
         ${p.unread_owner ? '<span class="pay-dot"></span>' : ''}${stChip(p.status)}</button>`).join('') : `<div class="empty"><p>${f === 'revision' ? 'No hay pagos por revisar. 👍' : 'No hay pagos.'}</p></div>`;
       $$('.pay-row', body).forEach((b) => b.addEventListener('click', () => this.openPayment(+b.dataset.id, true, load)));
     };
     const load = async () => {
       try {
         if (!Object.keys(this.accLabels).length) await this.refresh();
-        rows = await db.select('hd_payments', `owner_id=eq.${Auth.uid}&select=id,doc_id,email,phone,client_name,method,amount,currency,status,auto,ref,created_at,unread_owner&order=created_at.desc&limit=1000`);
+        rows = await db.select('hd_payments', `owner_id=eq.${Auth.uid}&select=id,doc_id,email,phone,client_name,method,amount,currency,status,auto,ref,checks,created_at,unread_owner&order=created_at.desc&limit=1000`);
         draw();
       } catch (e) { body.innerHTML = `<div class="empty"><p>${esc(e.message)}</p></div>`; }
     };
     $('.rf', node).addEventListener('click', load);
     load();
+  },
+
+  // ================================================================ DUEÑO: registrar un pago a mano (con foto)
+  async saveManual({ doc, email = '', phone = '', name = '', file, months = 0, method = 'manual', amount = null, note = '' }) {
+    const stop = busy('Guardando foto del pago…');
+    try {
+      const ext = ((file.type || '').split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '').slice(0, 5) || 'jpg';
+      const path = `${Auth.uid}/manual-${Date.now()}-${rid().slice(0, 6)}.${ext}`;
+      await this.upload(path, file);
+      const acc = (this.accounts || []).find((a) => a.id === method);
+      await db.insert('hd_payments', {
+        doc_id: doc.id, owner_id: Auth.uid, user_id: Auth.uid, email: String(email || '').toLowerCase(),
+        phone: String(phone || '').replace(/\D/g, '').replace(/^505(?=\d{8}$)/, ''), client_name: name || '',
+        method, image_path: path, amount: amount == null || amount === '' ? null : Number(amount), currency: acc ? acc.currency : 'NIO',
+        status: 'aprobado', auto: false, months, reasons: [], checks: { manual: true }, review_note: note || '',
+        reviewed_at: new Date().toISOString(), unread_owner: 0, unread_client: 0,
+      });
+      stop(); snack('Foto del pago guardada en «Pagos de clientes».', 3500);
+      this.refresh();
+      return true;
+    } catch (e) { stop(); snack('No se pudo guardar la foto: ' + e.message, 5000); return false; }
+  },
+  async manualDialog(doc, client, onAdd, noRenew) {
+    if (!this.accounts) await this.refresh();
+    let file = null;
+    const accs = this.accounts || [];
+    const body = el(`<div>
+      <p class="pay-hint" style="padding:0;margin-top:-6px">${esc(client.client_name || client.email || (client.phone ? fmtPhone(client.phone) : 'Cliente'))} · ${esc(doc.title)}</p>
+      <label class="pay-tile m-photo" style="min-height:90px;margin-bottom:12px">${ic('camera')}<b>Foto del comprobante</b><small>Obligatoria</small><input type="file" accept="image/*" hidden></label>
+      <label class="field"><span>¿Dónde pagó?</span><select class="m-met">${accs.map((a) => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join('')}<option value="manual">Efectivo u otro</option></select></label>
+      <label class="field"><span>Monto (opcional)</span><input class="m-amt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Ej. 380"></label>
+      ${noRenew ? '' : `<label class="m-add"><input type="checkbox" checked> Sumar 1 mes a su servicio</label>`}
+      <p class="form-err"></p></div>`);
+    const t = $('.m-photo', body), fi = $('input', t);
+    fi.addEventListener('change', () => { if (fi.files && fi.files[0]) { file = fi.files[0]; t.classList.add('done'); $('b', t).textContent = 'Foto lista'; $('small', t).textContent = 'Toque para cambiarla'; } });
+    dialog({ title: 'Registrar pago', body, actions: [{ label: 'Cancelar' }, { label: 'Guardar', primary: true, onClick: async () => {
+      if (!file) { $('.form-err', body).textContent = 'Elija la foto del comprobante.'; return false; }
+      const add = !noRenew && $('.m-add input', body).checked;
+      const ok = await this.saveManual({ doc, email: client.email, phone: client.phone, name: client.client_name, file, months: add ? 1 : 0, method: $('.m-met', body).value, amount: $('.m-amt', body).value });
+      if (ok && onAdd) onAdd(add);
+      return true;
+    } }] });
+  },
+
+  // ================================================================ DUEÑO: ver el documento como un cliente
+  async clientView(d) {
+    const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Vista del cliente</h2><button class="btn-text cv-exp">Si vence</button></div>
+      <div class="cv-note">${ic('eye')}<span>Así lo ve un cliente: solo lectura, sin copiar ni editar.</span></div>
+      <div class="doc-body has-bar" style="flex:1"><div class="upd-bar"><span class="upd-face" aria-hidden="true">😊</span><span class="upd-txt">Cuenta actualizada ${esc(timeAgo(d.updated_at))}</span></div></div></div>`);
+    const L = pushLayer(node);
+    $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
+    $('.cv-exp', node).addEventListener('click', async () => {
+      let h = '';
+      try { await PayPage.load(); if (PayPage.has()) h = await PayPage.html(); } catch (e) {}
+      expiredPage(null, null, h);
+    });
+    const box = $('.doc-body', node);
+    try {
+      const html = await buildViewerHtml(d.content || '');
+      const f = document.createElement('iframe');
+      f.setAttribute('sandbox', 'allow-scripts allow-forms allow-presentation');
+      f.setAttribute('allow', 'fullscreen; autoplay');
+      docDark.frame(f);
+      f.srcdoc = html;
+      box.appendChild(f);
+      const chip = el(`<div class="ro-chip">${ic('lock')}Solo lectura · protegido</div>`);
+      box.appendChild(chip); setTimeout(() => { chip.style.opacity = '0'; }, 2600);
+    } catch (e) { box.innerHTML = `<p style="padding:20px;text-align:center">${esc(e.message)}</p>`; }
   },
 
   // ================================================================ detalle (cliente o dueño)
