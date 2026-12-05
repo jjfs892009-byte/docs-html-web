@@ -1,7 +1,7 @@
 {
-  "version": 21,
-  "nombre": "1.0.21",
+  "version": 22,
+  "nombre": "1.0.22",
   "minimo": 14,
   "apk": "DocsHTML.apk",
-  "notas": "Combos en tarjetas con todo lo que incluyen, formas de pago en la pantalla de vencido y avisos al vendedor cuando llega un pago por revisar."
+  "notas": "Barra azul abajo con el tiempo que le queda a su servicio. Combos en tarjetas y formas de pago al vencer."
 }
