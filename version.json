@@ -1,7 +1,7 @@
 {
-  "version": 22,
-  "nombre": "1.0.22",
+  "version": 23,
+  "nombre": "1.0.23",
   "minimo": 14,
   "apk": "DocsHTML.apk",
-  "notas": "Barra azul abajo con el tiempo que le queda a su servicio. Combos en tarjetas y formas de pago al vencer."
+  "notas": "Renovar y extender: elija 1, 2 o 3 meses y vea la fecha en que vencería. Barra azul con el tiempo que le queda."
 }
