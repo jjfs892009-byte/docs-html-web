@@ -1,7 +1,7 @@
 {
-  "version": 15,
-  "nombre": "1.0.15",
+  "version": 16,
+  "nombre": "1.0.16",
   "minimo": 14,
   "apk": "DocsHTML.apk",
-  "notas": "Ahora puede pagar y subir su comprobante desde la app (menú ☰ → Pagar / renovar). Arreglos para iPhone."
+  "notas": "Ahora puede pagar y subir su comprobante desde la app (menú ☰ → Pagar / renovar). La primera vez se registra con la foto de su cédula."
 }
