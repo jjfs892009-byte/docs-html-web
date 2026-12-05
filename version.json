@@ -1,7 +1,7 @@
 {
-  "version": 17,
-  "nombre": "1.0.17",
+  "version": 19,
+  "nombre": "1.0.19",
   "minimo": 14,
   "apk": "DocsHTML.apk",
-  "notas": "Pague y suba su comprobante desde la app (menú ☰ → Pagar / renovar), en córdobas, dólares o PayPal. Nuevo diseño."
+  "notas": "Pagos con comprobante y registro con cédula (frente y atrás). Para el vendedor: registrar pagos con foto, pagos por documento y vista del cliente."
 }
