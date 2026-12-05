@@ -12,6 +12,8 @@ const PAGOS_BUCKET = 'hd-pagos';
 const PAY_ST = { aprobado: ['Aprobado', 'ok'], revision: ['En revisión', 'warn'], rechazado: ['Rechazado', 'bad'] };
 const money = (v, cur) => (v == null ? '—' : `${cur === 'USD' ? '$' : 'C$'}${Number(v).toLocaleString('es', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`);
 const stChip = (s) => `<span class="pay-st ${(PAY_ST[s] || ['', ''])[1]}">${esc((PAY_ST[s] || [s])[0])}</span>`;
+const BANKS = { banpro: ['BP', '#00843d'], billetera: ['BP', '#2e9d4f'], bac: ['BAC', '#e4002b'], lafise: ['LF', '#00845a'], paypal: ['PP', '#003087'] };
+function bankOf(a) { const k = Object.keys(BANKS).find((x) => String(a.id || '').startsWith(x)) || ''; const b = BANKS[k] || [String(a.bank || '?').slice(0, 3).toUpperCase(), '#5f6368']; return { short: b[0], color: b[1] }; }
 function copyVal(v) { try { Native.copyText(v); } catch (e) {} snack('Copiado: ' + v); }
 
 // ---------------------------------------------------------------- lector de comprobantes (en el teléfono)
@@ -134,32 +136,52 @@ const Pagos = {
     const st = { combo: this.combos.find((c) => c.doc_id === docId) || this.combos[0], acc: null, file: null, ced, cedF: null, cedB: null, cedEdit: !ced };
     const draw = () => {
       const c = st.combo;
+      const priceOf = (x, cur) => (x.prices && x.prices[cur]) || (cur === 'NIO' ? x.price : null);
+      let n = 1;
+      const step = (t) => `<div class="pay-step"><i>${n++}</i><span>${t}</span></div>`;
+      const usd = priceOf(c, 'USD');
       body.innerHTML = `
-        <div class="pay-sec">1. Su combo</div>
-        <div class="pay-opts combos">${this.combos.map((x) => `<button class="pay-opt ${x.doc_id === c.doc_id ? 'on' : ''}" data-doc="${esc(x.doc_id)}"><b>${esc(x.name)}</b><span>${money(x.price)} al mes</span><small class="${x.expired ? 'st-off' : dueCls(x.expires_at)}">${esc(x.expired ? 'Vencido' : dueText(x.expires_at))}</small></button>`).join('')}</div>
-        <div class="pay-sec">2. Pague ${money(c.price)} a una de estas cuentas</div>
-        <div class="pay-accs">${c.accounts.map((a) => `<div class="pay-acc ${st.acc === a.id ? 'on' : ''}" data-acc="${esc(a.id)}">
-            <div class="pay-acc-top"><b>${esc(a.label)}</b>${a.review || a.currency !== 'NIO' ? '<small>lo revisa el vendedor</small>' : ''}</div>
-            <div class="pay-acc-num"><span>${esc(a.number)}</span><button class="icon-btn small cp" aria-label="Copiar">${ic('copy')}</button></div>
-            <small>${esc(a.holder || c.holder || '')}</small></div>`).join('')}</div>
-        <p class="pay-hint">Toque la cuenta a la que pagó.</p>
-        <div class="pay-sec">3. Sus datos</div>
-        <div style="padding:0 20px"><label class="field"><span>Su número de celular</span><input class="ph" type="tel" inputmode="tel" placeholder="8888 8888" autocomplete="tel"></label>
-        <label class="field"><span>Su nombre (opcional)</span><input class="nm" type="text" autocomplete="name"></label></div>
-        <div class="pay-sec">4. Su cédula de identidad</div>
-        <div style="padding:0 20px">${st.cedEdit ? `
-          <p class="pay-hint" style="padding:0">Para registrarse como cliente suba una foto clara de su cédula. Solo la ve el vendedor.</p>
+        <div class="pay-hero">
+          <div class="pay-hero-top">${ic('receipt')}<span>Renovación mensual</span></div>
+          <div class="pay-hero-name">${esc(c.name)}</div>
+          <div class="pay-hero-price"><b>${money(priceOf(c, 'NIO'), 'NIO')}</b>${usd ? `<span>ó ${money(usd, 'USD')}</span>` : ''}<small>al mes</small></div>
+          <div class="pay-hero-due ${c.expired ? 'off' : ''}">${ic(c.expired ? 'block' : 'check')}<span>${esc(c.expired ? 'Servicio vencido' : dueText(c.expires_at))}</span></div>
+        </div>
+        ${this.combos.length > 1 ? `${step('Elija el combo que va a pagar')}
+        <div class="pay-opts">${this.combos.map((x) => `<button class="pay-opt ${x.doc_id === c.doc_id ? 'on' : ''}" data-doc="${esc(x.doc_id)}"><b>${esc(x.name)}</b><span>${money(priceOf(x, 'NIO'), 'NIO')}${priceOf(x, 'USD') ? ' · ' + money(priceOf(x, 'USD'), 'USD') : ''}</span><small class="${x.expired ? 'st-off' : dueCls(x.expires_at)}">${esc(x.expired ? 'Vencido' : dueText(x.expires_at))}</small></button>`).join('')}</div>` : ''}
+        ${step('Pague a una de estas cuentas')}
+        <div class="pay-accs">${c.accounts.map((a, i) => {
+          const grp = i === 0 || c.accounts[i - 1].currency !== a.currency ? `<div class="pay-grp">${a.currency === 'USD' ? `En dólares${usd ? ' · ' + money(usd, 'USD') : ''}` : `En córdobas · ${money(priceOf(c, 'NIO'), 'NIO')}`}</div>` : '';
+          const bk = bankOf(a), pr = priceOf(c, a.currency);
+          return `${grp}<div class="pay-acc ${st.acc === a.id ? 'on' : ''}" data-acc="${esc(a.id)}" style="--bk:${bk.color}">
+            <div class="pay-acc-logo">${esc(bk.short)}</div>
+            <div class="pay-acc-main">
+              <div class="pay-acc-top"><b>${esc(a.label)}</b>${pr ? `<span class="pay-amt">${money(pr, a.currency)}</span>` : ''}</div>
+              <div class="pay-acc-num"><span class="${String(a.number).includes('@') ? 'mail' : ''}">${esc(a.number)}</span><button class="icon-btn small cp" aria-label="Copiar">${ic('copy')}</button></div>
+              <small>${esc(a.holder || c.holder || '')}</small>
+            </div>
+            <div class="pay-acc-check">${ic('check')}</div></div>`;
+        }).join('')}</div>
+        <p class="pay-hint">Después de pagar, <b>toque la cuenta que usó</b>. Pague el monto exacto en la moneda de esa cuenta.</p>
+        ${step('Sus datos')}
+        <div class="pay-card"><label class="field"><span>Su número de celular</span><input class="ph" type="tel" inputmode="tel" placeholder="8888 8888" autocomplete="tel"></label>
+        <label class="field" style="margin-bottom:0"><span>Su nombre completo</span><input class="nm" type="text" autocomplete="name"></label></div>
+        ${step('Su cédula de identidad')}
+        <div class="pay-card">${st.cedEdit ? `
+          <p class="pay-hint" style="padding:0;margin-top:0">Se pide una sola vez para registrarse como cliente. Solo la ve el vendedor.</p>
           <div class="pay-ced">
-            <label class="pay-pick small">${ic('camera')}<span>${st.cedF ? 'Frente ✓' : 'Frente (obligatorio)'}</span><input type="file" accept="image/*" class="ced-f" hidden></label>
-            <label class="pay-pick small">${ic('camera')}<span>${st.cedB ? 'Reverso ✓' : 'Reverso'}</span><input type="file" accept="image/*" class="ced-b" hidden></label>
+            <label class="pay-tile ${st.cedF ? 'done' : ''}">${ic(st.cedF ? 'check' : 'camera')}<b>Frente</b><small>${st.cedF ? 'Lista' : 'Obligatorio'}</small><input type="file" accept="image/*" class="ced-f" hidden></label>
+            <label class="pay-tile ${st.cedB ? 'done' : ''}">${ic(st.cedB ? 'check' : 'camera')}<b>Reverso</b><small>${st.cedB ? 'Lista' : 'Opcional'}</small><input type="file" accept="image/*" class="ced-b" hidden></label>
           </div><div class="pay-prev ced-prev"></div>`
-        : `<div class="pay-ced-ok">${ic('check')}<span>Cédula registrada</span><button class="btn-text ced-change">Cambiar</button></div>`}</div>
-        <div class="pay-sec">5. Foto del comprobante</div>
-        <div style="padding:0 20px"><label class="pay-pick">${ic('camera')}<span>${st.file ? 'Cambiar foto' : 'Elegir foto o captura'}</span><input type="file" accept="image/*" class="vou" hidden></label>
-        <div class="pay-prev"></div>
-        <p class="pay-hint" style="padding:0">La captura debe verse completa: <b>monto, fecha, cuenta destino y número de referencia</b>.</p>
-        <p class="form-err"></p>
-        <button class="btn-filled wide pay-send">${ic('send')} Enviar comprobante</button></div>`;
+        : `<div class="pay-ced-ok">${ic('shield')}<span>Cédula registrada</span><button class="btn-text ced-change">Cambiar</button></div>`}</div>
+        ${step('Foto del comprobante')}
+        <div class="pay-card">
+          <label class="pay-tile big ${st.file ? 'done' : ''}">${ic(st.file ? 'check' : 'upload')}<b>${st.file ? 'Comprobante listo' : 'Subir captura o foto'}</b><small>${st.file ? 'Toque para cambiarla' : 'Que se vean monto, fecha, cuenta y referencia'}</small><input type="file" accept="image/*" class="vou" hidden></label>
+          <div class="pay-prev"></div>
+        </div>
+        <div class="pay-foot"><p class="form-err"></p>
+        <button class="pay-send">${ic('send')}<span>Enviar comprobante</span></button>
+        <p class="pay-safe">${ic('lock')}Sus fotos se guardan de forma privada.</p></div>`;
       const ph = $('.ph', body), nm = $('.nm', body);
       ph.value = st.phone != null ? st.phone : fmtPhone(normPhone(c.phone)) || '';
       nm.value = st.name != null ? st.name : c.client_name || Auth.name || '';

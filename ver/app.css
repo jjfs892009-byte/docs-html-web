@@ -395,3 +395,67 @@ html.dark .pay-ced-ok { background: #0d652d; color: #c4eed0; }
 .pay-ced-imgs { display: flex; gap: 10px; }
 .pay-ced-imgs a { flex: 1; min-width: 0; }
 .pay-ced-imgs img { display: block; width: 100%; max-height: 200px; object-fit: contain; border-radius: 10px; border: 1px solid var(--divider); background: var(--surface-2); }
+
+/* ---------- pagos: diseño ---------- */
+.pay-hero { margin: 6px 16px 4px; padding: 18px 20px 16px; border-radius: 24px; color: #fff; position: relative; overflow: hidden;
+  background: radial-gradient(120% 140% at 100% 0%, #ff5f6d 0%, rgba(255,95,109,0) 55%), linear-gradient(135deg, #3a1c71 0%, #6a1b9a 45%, #c2185b 100%); box-shadow: 0 10px 28px rgba(106,27,154,.35); }
+.pay-hero::after { content: ''; position: absolute; right: -40px; bottom: -60px; width: 180px; height: 180px; border-radius: 50%; background: rgba(255,255,255,.08); }
+.pay-hero-top { display: flex; align-items: center; gap: 6px; font-size: 12px; letter-spacing: .6px; text-transform: uppercase; opacity: .85; }
+.pay-hero-top svg.i { width: 18px; height: 18px; fill: #fff; }
+.pay-hero-name { font-size: 20px; font-weight: 500; margin: 6px 0 4px; }
+.pay-hero-price { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.pay-hero-price b { font-size: 38px; font-weight: 700; letter-spacing: -.5px; }
+.pay-hero-price span { font-size: 18px; font-weight: 500; opacity: .9; }
+.pay-hero-price small { font-size: 13px; opacity: .75; }
+.pay-hero-due { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 5px 12px 5px 8px; border-radius: 100px; background: rgba(255,255,255,.18); font-size: 13px; font-weight: 500; }
+.pay-hero-due svg.i { width: 16px; height: 16px; fill: #fff; }
+.pay-hero-due.off { background: #fff; color: #b3261e; }
+.pay-hero-due.off svg.i { fill: #b3261e; }
+.pay-step { display: flex; align-items: center; gap: 10px; padding: 22px 20px 10px; font-size: 16px; font-weight: 500; }
+.pay-step i { font-style: normal; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #6a1b9a, #c2185b); flex: none; }
+.pay-card { margin: 0 16px; padding: 16px; border-radius: 18px; background: var(--surface-2); }
+.pay-card .field input { background: var(--bg); }
+.pay-opts { display: flex; gap: 10px; padding: 0 16px 2px; overflow-x: auto; }
+.pay-opt { flex: 1 0 150px; text-align: left; border: 1.5px solid var(--outline); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; background: var(--bg); transition: transform .12s; }
+.pay-opt:active { transform: scale(.98); }
+.pay-opt.on { border: 2px solid #8e24aa; background: rgba(142,36,170,.08); color: var(--on); }
+.pay-accs { display: grid; gap: 10px; padding: 0 16px; }
+.pay-acc { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 18px; background: var(--bg); border: 1.5px solid var(--divider); box-shadow: 0 1px 2px rgba(0,0,0,.06); cursor: pointer; overflow: hidden; transition: transform .12s, border-color .12s; }
+.pay-acc::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--bk); }
+.pay-acc:active { transform: scale(.99); }
+.pay-acc.on { border: 2px solid var(--bk); background: color-mix(in srgb, var(--bk) 8%, var(--bg)); color: var(--on); }
+.pay-acc-logo { width: 46px; height: 46px; border-radius: 14px; background: var(--bk); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 14px; letter-spacing: .3px; flex: none; box-shadow: 0 4px 10px color-mix(in srgb, var(--bk) 40%, transparent); }
+.pay-acc-main { flex: 1; min-width: 0; }
+.pay-acc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pay-acc-top b { font-size: 14px; font-weight: 500; }
+.pay-amt { flex: none; font-size: 13px; font-weight: 700; color: var(--bk); background: color-mix(in srgb, var(--bk) 12%, transparent); padding: 3px 10px; border-radius: 100px; }
+html.dark .pay-amt { color: #fff; background: color-mix(in srgb, var(--bk) 55%, transparent); }
+.pay-acc-num { display: flex; align-items: center; gap: 2px; margin: 2px 0 0; }
+.pay-acc-num span { font: 600 18px/1.3 "Roboto Mono", ui-monospace, monospace; letter-spacing: .4px; overflow-wrap: anywhere; }
+.pay-acc-num .icon-btn { width: 36px; height: 36px; }
+.pay-acc-num svg.i { width: 18px; height: 18px; }
+.pay-acc small { font-size: 12px; color: var(--on-2); }
+.pay-acc-check { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--bk); flex: none; opacity: 0; transform: scale(.6); transition: .15s; }
+.pay-acc-check svg.i { width: 18px; height: 18px; fill: #fff; }
+.pay-acc.on .pay-acc-check { opacity: 1; transform: none; }
+.pay-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 104px; padding: 12px; border: 2px dashed var(--outline); border-radius: 16px; background: var(--bg); text-align: center; cursor: pointer; }
+.pay-tile svg.i { width: 30px; height: 30px; fill: #8e24aa; margin-bottom: 2px; }
+.pay-tile b { font-size: 15px; font-weight: 500; }
+.pay-tile small { font-size: 12px; color: var(--on-2); }
+.pay-tile.big { min-height: 130px; }
+.pay-tile.done { border-style: solid; border-color: #1e8e3e; background: rgba(30,142,62,.07); }
+.pay-tile.done svg.i { fill: #1e8e3e; }
+.pay-ced { grid-template-columns: 1fr 1fr; }
+.pay-prev img { margin-top: 10px; }
+.pay-ced-ok { padding: 12px 6px 12px 14px; }
+.pay-foot { padding: 6px 16px 10px; }
+.pay-send { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 56px; border-radius: 18px; color: #fff; font-size: 17px; font-weight: 500;
+  background: linear-gradient(135deg, #6a1b9a 0%, #c2185b 100%); box-shadow: 0 8px 20px rgba(194,24,91,.35); }
+.pay-send svg.i { fill: #fff; }
+.pay-send:active { transform: scale(.99); filter: brightness(.95); }
+.pay-safe { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--on-2); margin: 10px 0 0; }
+.pay-safe svg.i { width: 14px; height: 14px; }
+.pay-hint { padding: 8px 20px 0; }
+.pay-grp { font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--on-2); padding: 8px 4px 0; }
+.pay-acc-top { flex-wrap: wrap; }
+.pay-acc-num span.mail { font-size: 15px; word-break: break-all; }
