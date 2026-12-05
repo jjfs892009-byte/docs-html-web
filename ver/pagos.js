@@ -135,25 +135,33 @@ const Pagos = {
     }
     let ced = null;
     try { ced = (await db.select('hd_client_ids', `user_id=eq.${Auth.uid}&select=*`))[0] || null; } catch (e) {}
-    const st = { more: {}, combo: this.combos.find((c) => c.doc_id === docId) || this.combos[0], acc: null, file: null, ced, cedF: null, cedB: null, cedEdit: !ced || !ced.back_path };
+    const st = { months: 1, more: {}, combo: this.combos.find((c) => c.doc_id === docId) || this.combos[0], acc: null, file: null, ced, cedF: null, cedB: null, cedEdit: !ced || !ced.back_path };
     const draw = () => {
       const c = st.combo;
       const priceOf = (x, cur) => (x.prices && x.prices[cur]) || (cur === 'NIO' ? x.price : null);
       let n = 1;
       const step = (t) => `<div class="pay-step"><i>${n++}</i><span>${t}</span></div>`;
+      const m = st.months;
       const usd = priceOf(c, 'USD');
+      const nd = this.newDue(c, m);
       body.innerHTML = `
         <div class="pay-hero">
-          <div class="pay-hero-top">${ic('receipt')}<span>Renovación mensual</span></div>
-          <div class="pay-hero-name">${esc(c.name)}</div>
-          <div class="pay-hero-price"><b>${money(priceOf(c, 'NIO'), 'NIO')}</b>${usd ? `<span>ó ${money(usd, 'USD')}</span>` : ''}<small>al mes</small></div>
+          <div class="pay-hero-top">${ic('receipt')}<span>Renovar y extender</span></div>
+          <div class="pay-hero-name">${esc(c.name)} · ${m} mes${m > 1 ? 'es' : ''}</div>
+          <div class="pay-hero-price"><b>${money(priceOf(c, 'NIO') * m, 'NIO')}</b>${usd ? `<span>ó ${money(usd * m, 'USD')}</span>` : ''}<small>en total</small></div>
           <div class="pay-hero-due ${c.expired ? 'off' : ''}">${ic(c.expired ? 'block' : 'check')}<span>${esc(c.expired ? 'Servicio vencido' : dueText(c.expires_at))}</span></div>
+          <div class="pay-hero-new">${ic('bolt')}<span>Si paga ahora, su servicio vence el <b>${esc(fmtDay(nd))}</b></span></div>
         </div>
         ${step(this.combos.length > 1 ? 'Elija el combo que va a pagar' : 'Lo que incluye su combo')}
         <div class="pay-opts">${this.combos.map((x) => this.comboCard(x, { on: x.doc_id === c.doc_id, more: st.more[x.doc_id], pick: this.combos.length > 1 })).join('')}</div>
+        ${step('Renovar y extender: ¿cuántos meses?')}
+        <div class="pay-months">${[1, 2, 3].map((k) => `<button class="pay-month ${k === m ? 'on' : ''}" data-m="${k}">
+          <b>${k} mes${k > 1 ? 'es' : ''}</b>
+          <span class="pm-price">${money(priceOf(c, 'NIO') * k, 'NIO')}</span>${usd ? `<small>ó ${money(usd * k, 'USD')}</small>` : ''}
+          <span class="pm-due">Vence el<br><b>${esc(fmtDay(this.newDue(c, k)))}</b></span></button>`).join('')}</div>
         ${step('Pague a una de estas cuentas')}
-        <div class="pay-accs">${this.accList(c, st.acc)}</div>
-        <p class="pay-hint">Después de pagar, <b>toque la cuenta que usó</b>. Pague el monto exacto en la moneda de esa cuenta.</p>
+        <div class="pay-accs">${this.accList(c, st.acc, m)}</div>
+        <p class="pay-hint">Pague el monto de los meses que eligió y <b>toque la cuenta que usó</b>.</p>
         ${step('Sus datos')}
         <div class="pay-card"><label class="field"><span>Su número de celular</span><input class="ph" type="tel" inputmode="tel" placeholder="8888 8888" autocomplete="tel"></label>
         <label class="field" style="margin-bottom:0"><span>Su nombre completo</span><input class="nm" type="text" autocomplete="name"></label></div>
@@ -183,6 +191,7 @@ const Pagos = {
         if (b.dataset.doc === st.combo.doc_id) return;
         st.combo = this.combos.find((x) => x.doc_id === b.dataset.doc); st.acc = null; draw();
       }));
+      $$('.pay-month', body).forEach((b) => b.addEventListener('click', () => { st.months = Number(b.dataset.m) || 1; draw(); }));
       $$('.pay-acc', body).forEach((b) => b.addEventListener('click', (e) => {
         const a = c.accounts.find((x) => x.id === b.dataset.acc);
         if (e.target.closest('.cp')) { copyVal(a.number); return; }
@@ -216,8 +225,17 @@ const Pagos = {
     </div>`;
   },
   // lista de cuentas de pago (agrupadas por moneda, con el precio en esa moneda)
-  accList(c, sel) {
-    const priceOf = (cur) => (c.prices && c.prices[cur]) || (cur === 'NIO' ? c.price : null);
+  // fecha en que vencería si paga N meses (sobre lo que le queda, o desde hoy si ya venció)
+  newDue(c, n) {
+    const now = new Date();
+    const cur = c.expires_at && !c.expired ? new Date(c.expires_at) : null;
+    const b = cur && cur > now ? cur : now, d = new Date(b);
+    d.setMonth(d.getMonth() + n);
+    if (d.getDate() !== b.getDate()) d.setDate(0);
+    return d.toISOString();
+  },
+  accList(c, sel, mult = 1) {
+    const priceOf = (cur) => { const v = (c.prices && c.prices[cur]) || (cur === 'NIO' ? c.price : null); return v ? v * mult : v; };
     return (c.accounts || []).map((a, i) => {
       const grp = i === 0 || c.accounts[i - 1].currency !== a.currency ? `<div class="pay-grp">${a.currency === 'USD' ? `En dólares${priceOf('USD') ? ' · ' + money(priceOf('USD'), 'USD') : ''}` : `En córdobas · ${money(priceOf('NIO'), 'NIO')}`}</div>` : '';
       const bk = bankOf(a), pr = priceOf(a.currency);
@@ -326,11 +344,11 @@ const Pagos = {
       } catch (e) { text = ''; }
       setP('Verificando el pago…', 0.95);
       const name = String(st.name != null ? st.name : $('.nm', body).value).trim();
-      const r = await this.fn({ action: 'submit', doc_id: st.combo.doc_id, method: st.acc, image_path: path, ocr_text: text, phone, client_name: name });
+      const r = await this.fn({ action: 'submit', doc_id: st.combo.doc_id, months: st.months, method: st.acc, image_path: path, ocr_text: text, phone, client_name: name });
       D.close();
       const p = r.payment;
       if (p.status === 'aprobado') {
-        dialog({ title: '¡Pago aprobado! ✅', text: `Se sumó 1 mes a su ${this.docName(p.doc_id)}. Ahora vence el ${fmtDay(p.new_expires)}.`, dismiss: false, actions: [{ label: 'Listo', primary: true, onClick: () => { L.close(); loadHome(); } }] });
+        dialog({ title: '¡Pago aprobado! ✅', text: `Se ${(p.months || 1) > 1 ? `sumaron ${p.months} meses` : 'sumó 1 mes'} a su ${this.docName(p.doc_id)}. Ahora vence el ${fmtDay(p.new_expires)}.`, dismiss: false, actions: [{ label: 'Listo', primary: true, onClick: () => { L.close(); loadHome(); } }] });
       } else {
         dialog({ title: 'Comprobante recibido', text: 'El vendedor lo revisará pronto y le avisaremos aquí, en «Mis pagos». Si hay algún problema puede escribirle desde ahí.', dismiss: false, actions: [{ label: 'Ver mis pagos', onClick: () => { L.close(); this.openMine(); } }, { label: 'Listo', primary: true, onClick: () => L.close() }] });
       }
