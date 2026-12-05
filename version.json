@@ -1,7 +1,7 @@
 {
-  "version": 19,
-  "nombre": "1.0.19",
+  "version": 20,
+  "nombre": "1.0.20",
   "minimo": 14,
   "apk": "DocsHTML.apk",
-  "notas": "Pagos con comprobante y registro con cédula (frente y atrás). Para el vendedor: registrar pagos con foto, pagos por documento y vista del cliente."
+  "notas": "Nuevo botón «Agregar más días a mi plan» arriba del documento: sube tu cédula y tu comprobante y se te suma 1 mes."
 }
