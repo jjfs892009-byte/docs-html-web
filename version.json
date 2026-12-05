@@ -1,7 +1,7 @@
 {
-  "version": 20,
-  "nombre": "1.0.20",
+  "version": 21,
+  "nombre": "1.0.21",
   "minimo": 14,
   "apk": "DocsHTML.apk",
-  "notas": "Nuevo botón «Agregar más días a mi plan» arriba del documento: sube tu cédula y tu comprobante y se te suma 1 mes."
+  "notas": "Combos en tarjetas con todo lo que incluyen, formas de pago en la pantalla de vencido y avisos al vendedor cuando llega un pago por revisar."
 }
