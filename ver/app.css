@@ -572,3 +572,45 @@ html.dark .vchk-bad { background: #5c1a15; color: #f9dedc; }
 .vchk-row div { display: flex; flex-direction: column; gap: 2px; }
 .vchk-row small { color: var(--on-2); font-size: 12px; }
 #btn-voucher[hidden] { display: none; }
+
+/* ---------- Navidad: página de cobros ---------- */
+.xmas-pay .full-top { position: relative; z-index: 2; color: #fff; background: linear-gradient(90deg, #8e0e12, #c62828 45%, #1b5e20); box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+.xmas-pay .full-top .icon-btn svg.i { fill: #fff; }
+.xmas-pay .full-top .btn-text { color: #ffe082; }
+.xmas-pay .full-body { background:
+  radial-gradient(circle at 20% 30%, rgba(198,40,40,.07) 0 2px, transparent 3px) 0 0/38px 38px,
+  radial-gradient(circle at 70% 70%, rgba(46,125,50,.08) 0 2px, transparent 3px) 0 0/30px 30px, var(--bg); padding-top: 20px; }
+.xp-lights { position: absolute; left: 0; right: 0; top: 100%; height: 30px; margin: 0; padding: 0; list-style: none; display: flex; justify-content: space-between; overflow: hidden; pointer-events: none; }
+.xp-lights::before { content: ""; position: absolute; left: -10px; right: -10px; top: -10px; height: 16px; border-bottom: 2px solid #2b3a2b; border-radius: 0 0 50% 50%/0 0 100% 100%; }
+.xp-lights li { position: relative; flex: none; width: 9px; height: 15px; margin-top: 4px; border-radius: 50%; background: var(--c); box-shadow: 0 2px 10px 2px var(--c); animation: xpBlink 1.6s ease-in-out infinite; animation-delay: var(--d); }
+.xp-lights li:nth-child(odd) { margin-top: 1px; }
+.xp-lights li::before { content: ""; position: absolute; top: -5px; left: 2px; width: 5px; height: 5px; border-radius: 2px; background: #555; }
+@keyframes xpBlink { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
+.xp-banner { position: relative; display: flex; align-items: center; gap: 12px; margin: 6px 16px 12px; padding: 12px 14px; border-radius: 20px; color: #fff; overflow: hidden;
+  background: radial-gradient(circle at 12% 30%, #ffffff22 0 2px, transparent 3px) 0 0/34px 34px, linear-gradient(120deg, #8e0e12 0%, #c62828 45%, #1b5e20 100%); border: 2px solid #f6c453; box-shadow: 0 8px 22px rgba(0,0,0,.25); }
+.xp-banner > div { flex: 1; min-width: 0; }
+.xp-banner b { display: block; font: 700 18px/1.2 Georgia, "Times New Roman", serif; color: #ffe082; }
+.xp-banner span:not(.xp-e) { display: block; font-size: 13px; line-height: 1.35; color: #fff3e0; margin-top: 2px; }
+.xp-e { font-size: 30px; line-height: 1; flex: none; animation: xpBob 2.4s ease-in-out infinite alternate; }
+.xp-e:last-child { animation-delay: -1.2s; }
+@keyframes xpBob { from { transform: translateY(0) rotate(-4deg) } to { transform: translateY(-4px) rotate(4deg) } }
+.xmas-pay .pay-hero { overflow: visible; margin-top: 18px; border: 2px solid #f6c453;
+  background: radial-gradient(circle at 15% 25%, #ffffff26 0 2px, transparent 3px) 0 0/30px 30px, radial-gradient(circle at 65% 75%, #ffffff1c 0 1.5px, transparent 2.5px) 0 0/22px 22px, linear-gradient(135deg, #7f0e12 0%, #c62828 50%, #1b5e20 100%);
+  box-shadow: 0 10px 28px rgba(198,40,40,.35); }
+.xmas-pay .pay-hero::after { display: none; }
+.xp-hat { position: absolute; width: 58px; top: -26px; right: -8px; transform: rotate(20deg) scaleX(-1); filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); pointer-events: none; }
+.xmas-pay .pay-hero-new { background: rgba(255,224,130,.18); }
+.xmas-pay .pay-step i { background: radial-gradient(circle at 35% 30%, #ffffff70 0 3px, transparent 4px), #c62828; box-shadow: 0 0 0 2px #f6c453; }
+.xmas-pay .pay-step.st2 i { background: radial-gradient(circle at 35% 30%, #ffffff70 0 3px, transparent 4px), #2e7d32; }
+.xmas-pay .pay-step.st0 i { background: radial-gradient(circle at 35% 30%, #ffffff70 0 3px, transparent 4px), #d4a017; }
+.xmas-pay .pay-month.on { border-color: #c62828; background: linear-gradient(160deg, rgba(198,40,40,.14), rgba(46,125,50,.14)); box-shadow: 0 4px 14px rgba(198,40,40,.25); }
+.xmas-pay .pay-month.on .pm-due b { color: #c62828; }
+html.dark .xmas-pay .pay-month.on .pm-due b { color: #ff8a80; }
+.xmas-pay .pay-acc.on { border-color: #2e7d32; }
+.xmas-pay .pay-send { background: linear-gradient(180deg, #ef5350, #c62828 60%, #9a1b1b) !important; color: #fff !important; border: 2px solid #f6c453; box-shadow: 0 6px 18px rgba(198,40,40,.35); }
+.pay-box.xmas-pay { position: relative; border: 2px solid #f6c453; }
+.pay-box.xmas-pay .xp-lights { position: relative; top: auto; flex: none; height: 22px; background: linear-gradient(90deg, #8e0e12, #c62828 45%, #1b5e20); }
+.pay-box.xmas-pay .xp-lights::before { display: none; }
+.pay-box.xmas-pay .xp-lights li { margin-top: 4px; }
+html.lite .xp-lights li, html.lite .xp-e { animation: none; }
+@media (prefers-reduced-motion: reduce) { .xp-lights li, .xp-e { animation: none; } }

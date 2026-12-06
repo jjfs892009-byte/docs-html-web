@@ -10,6 +10,10 @@ P.camera = 'M12 15.2A3.2 3.2 0 1 0 12 8.8a3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4c-1.1
 
 const PAGOS_FN = SB_URL + '/functions/v1/hd-pagos';
 const PAGOS_BUCKET = 'hd-pagos';
+// ---------------------------------------------------------------- Navidad (página de cobros)
+const XMAS_LIGHTS = '<ul class="xp-lights" aria-hidden="true">' + Array.from({ length: 20 }, (_, i) => `<li style="--c:${['#ff3b3b', '#ffd23f', '#3ddc84', '#3fa9ff', '#ff7ad9'][i % 5]};--d:${((i * 0.37) % 1.6).toFixed(2)}s"></li>`).join('') + '</ul>';
+const XMAS_HAT = '<svg class="xp-hat" viewBox="0 0 64 52" aria-hidden="true"><path d="M6 40 C14 18 30 4 48 8 C56 10 60 18 58 26 L50 22 C46 34 40 38 34 40 Z" fill="#d32f2f"/><path d="M10 38 C22 30 34 28 34 40 Z" fill="#b71c1c" opacity=".55"/><rect x="2" y="36" width="40" height="11" rx="5.5" fill="#fff"/><circle cx="56" cy="27" r="6.5" fill="#fff"/></svg>';
+const XMAS_BANNER = '<div class="xp-banner"><span class="xp-e" aria-hidden="true">🎄</span><div><b>¡Feliz Navidad!</b><span>Renueve su combo y disfrute las fiestas con todas sus plataformas.</span></div><span class="xp-e" aria-hidden="true">🎁</span></div>';
 const PAY_ST = { aprobado: ['Aprobado', 'ok'], revision: ['En revisión', 'warn'], rechazado: ['Rechazado', 'bad'] };
 const money = (v, cur) => (v == null ? '—' : `${cur === 'USD' ? '$' : 'C$'}${Number(v).toLocaleString('es', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`);
 // estado del pago; si está aprobado dice quién lo aprobó (el sistema solo o el vendedor)
@@ -160,7 +164,7 @@ const Pagos = {
 
   // ================================================================ CLIENTE: renovar
   async openPay(docId) {
-    const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Agregar más días</h2><button class="btn-text pay-mine">Mis pagos</button></div><div class="full-body"><div class="spinner"></div></div></div>`);
+    const node = el(`<div class="full xmas-pay"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Agregar más días</h2><button class="btn-text pay-mine">Mis pagos</button>${XMAS_LIGHTS}</div><div class="full-body"><div class="spinner"></div></div></div>`);
     const L = pushLayer(node);
     $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
     $('.pay-mine', node).addEventListener('click', () => this.openMine());
@@ -179,12 +183,12 @@ const Pagos = {
       const c = st.combo;
       const priceOf = (x, cur) => (x.prices && x.prices[cur]) || (cur === 'NIO' ? x.price : null);
       let n = 1;
-      const step = (t) => `<div class="pay-step"><i>${n++}</i><span>${t}</span></div>`;
+      const step = (t) => `<div class="pay-step st${n % 3}"><i>${n++}</i><span>${t}</span></div>`;
       const m = st.months;
       const usd = priceOf(c, 'USD');
       const nd = this.newDue(c, m);
-      body.innerHTML = `
-        <div class="pay-hero">
+      body.innerHTML = `${XMAS_BANNER}
+        <div class="pay-hero">${XMAS_HAT}
           <div class="pay-hero-top">${ic('receipt')}<span>Renovar y extender</span></div>
           <div class="pay-hero-name">${esc(c.name)} · ${m} mes${m > 1 ? 'es' : ''}</div>
           <div class="pay-hero-price"><b>${money(priceOf(c, 'NIO') * m, 'NIO')}</b>${usd ? `<span>ó ${money(usd * m, 'USD')}</span>` : ''}<small>en total</small></div>
@@ -290,7 +294,7 @@ const Pagos = {
   },
   // caja "Formas de pago" para la pantalla de servicio vencido
   payBox(docId, preview) {
-    const box = el(`<div class="pay-box"><div class="pay-box-head">${ic('money')}<b>Formas de pago</b><button class="btn-text pb-toggle">Ocultar</button></div><div class="pay-box-body"><div class="spinner" style="margin:20px auto"></div></div></div>`);
+    const box = el(`<div class="pay-box xmas-pay">${XMAS_LIGHTS}<div class="pay-box-head">${ic('money')}<b>🎄 Formas de pago</b><button class="btn-text pb-toggle">Ocultar</button></div><div class="pay-box-body"><div class="spinner" style="margin:20px auto"></div></div></div>`);
     const bodyEl = $('.pay-box-body', box);
     $('.pb-toggle', box).addEventListener('click', () => { const h = box.classList.toggle('closed'); $('.pb-toggle', box).textContent = h ? 'Ver' : 'Ocultar'; });
     (async () => {
