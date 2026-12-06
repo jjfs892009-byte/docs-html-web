@@ -1,7 +1,7 @@
 {
-  "version": 23,
-  "nombre": "1.0.23",
+  "version": 24,
+  "nombre": "1.0.24",
   "minimo": 14,
   "apk": "DocsHTML.apk",
-  "notas": "Renovar y extender: elija 1, 2 o 3 meses y vea la fecha en que vencería. Barra azul con el tiempo que le queda."
+  "notas": "Pagos: se ve si los aprobó el sistema o el vendedor. Lectura de comprobantes más rápida."
 }
