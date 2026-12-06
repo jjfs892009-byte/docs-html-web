@@ -1,7 +1,7 @@
 {
-  "version": 24,
-  "nombre": "1.0.24",
+  "version": 25,
+  "nombre": "1.0.25",
   "minimo": 14,
   "apk": "DocsHTML.apk",
-  "notas": "Pagos: se ve si los aprobó el sistema o el vendedor. Lectura de comprobantes más rápida."
+  "notas": "El enlace de invitación ya trae la clave: el cliente entra de una vez. Documentos más livianos en celulares sencillos."
 }
