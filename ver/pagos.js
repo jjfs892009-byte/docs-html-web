@@ -12,7 +12,12 @@ const PAGOS_FN = SB_URL + '/functions/v1/hd-pagos';
 const PAGOS_BUCKET = 'hd-pagos';
 const PAY_ST = { aprobado: ['Aprobado', 'ok'], revision: ['En revisión', 'warn'], rechazado: ['Rechazado', 'bad'] };
 const money = (v, cur) => (v == null ? '—' : `${cur === 'USD' ? '$' : 'C$'}${Number(v).toLocaleString('es', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`);
-const stChip = (s) => `<span class="pay-st ${(PAY_ST[s] || ['', ''])[1]}">${esc((PAY_ST[s] || [s])[0])}</span>`;
+// estado del pago; si está aprobado dice quién lo aprobó (el sistema solo o el vendedor)
+const whoOk = (p) => (p && p.status === 'aprobado' ? (p.auto ? 'por el sistema' : 'por el vendedor') : '');
+const stChip = (s) => {
+  const p = typeof s === 'object' && s ? s : null, st = p ? p.status : s, w = whoOk(p);
+  return `<span class="pay-st ${(PAY_ST[st] || ['', ''])[1]} ${w ? (p.auto ? 'by-sys' : 'by-own') : ''}">${esc((PAY_ST[st] || [st])[0])}${w ? `<small>${esc(w)}</small>` : ''}</span>`;
+};
 const BANKS = { banpro: ['BP', '#00843d'], billetera: ['BP', '#2e9d4f'], bac: ['BAC', '#e4002b'], lafise: ['LF', '#00845a'], paypal: ['PP', '#003087'] };
 function bankOf(a) { const k = Object.keys(BANKS).find((x) => String(a.id || '').startsWith(x)) || ''; const b = BANKS[k] || [String(a.bank || '?').slice(0, 3).toUpperCase(), '#5f6368']; return { short: b[0], color: b[1] }; }
 function copyVal(v) { try { Native.copyText(v); } catch (e) {} snack('Copiado: ' + v); }
@@ -335,11 +340,11 @@ const Pagos = {
       await this.upload(path, st.file, (p) => setP('Subiendo comprobante…', 0.05 + p * 0.25));
       let text = '';
       try {
-        setP('Leyendo el comprobante… (puede tardar hasta 1 minuto)', 0.3);
-        // si el teléfono o el Internet son lentos, no se espera más de 90 s: el pago queda en revisión
+        setP('Leyendo el comprobante…', 0.3);
+        // si el teléfono es lento, no se espera más de 30 s: el servidor vuelve a leer la foto con Google
         text = await Promise.race([
           OCR.read(st.file, (p) => setP('Leyendo el comprobante… (puede tardar hasta 1 minuto)', 0.3 + p * 0.6)),
-          new Promise((res) => setTimeout(() => res(''), 90000)),
+          new Promise((res) => setTimeout(() => res(''), 30000)),
         ]);
       } catch (e) { text = ''; }
       setP('Verificando el pago…', 0.95);
@@ -374,7 +379,7 @@ const Pagos = {
       body.innerHTML = rows.map((p) => `<button class="pay-row" data-id="${p.id}">
         <div class="pay-row-txt"><div>${esc(this.docName(p.doc_id))} · ${money(p.amount, p.currency)}</div>
         <small>${esc(labels[p.method] || p.method)} · ${esc(timeAgo(p.created_at))}${p.status === 'aprobado' && p.new_expires ? ' · vence ' + esc(fmtDay(p.new_expires)) : ''}</small></div>
-        ${p.unread_client ? '<span class="pay-dot"></span>' : ''}${stChip(p.status)}</button>`).join('');
+        ${p.unread_client ? '<span class="pay-dot"></span>' : ''}${stChip(p)}</button>`).join('');
       $$('.pay-row', body).forEach((b) => b.addEventListener('click', () => this.openPayment(+b.dataset.id, false, load)));
     };
     load();
@@ -399,15 +404,15 @@ const Pagos = {
       if (f === 'tel') {
         const g = new Map();
         for (const p of list) { const k = p.phone || '(sin teléfono)'; if (!g.has(k)) g.set(k, []); g.get(k).push(p); }
-        body.innerHTML = g.size ? [...g].map(([k, ps]) => `<button class="pay-row" data-ph="${esc(k)}"><div class="pay-row-txt"><div>${esc(k.length === 8 ? fmtPhone('505' + k) : k)} · ${esc(ps[0].client_name || ps[0].email)}</div><small>${ps.length} comprobante${ps.length === 1 ? '' : 's'} · último ${esc(timeAgo(ps[0].created_at))}</small></div>${stChip(ps[0].status)}</button>`).join('') : '<div class="empty"><p>No hay pagos.</p></div>';
+        body.innerHTML = g.size ? [...g].map(([k, ps]) => `<button class="pay-row" data-ph="${esc(k)}"><div class="pay-row-txt"><div>${esc(k.length === 8 ? fmtPhone('505' + k) : k)} · ${esc(ps[0].client_name || ps[0].email)}</div><small>${ps.length} comprobante${ps.length === 1 ? '' : 's'} · último ${esc(timeAgo(ps[0].created_at))}</small></div>${stChip(ps[0])}</button>`).join('') : '<div class="empty"><p>No hay pagos.</p></div>';
         $$('.pay-row', body).forEach((b) => b.addEventListener('click', () => { q.value = b.dataset.ph; f = 'todos'; $$('.chip', node).forEach((x) => x.classList.toggle('active', x.dataset.f === 'todos')); draw(); }));
         return;
       }
       if (f !== 'todos') list = list.filter((p) => p.status === f);
       body.innerHTML = list.length ? list.map((p) => `<button class="pay-row" data-id="${p.id}">
         <div class="pay-row-txt"><div>${esc(p.client_name || p.email)} · ${money(p.amount, p.currency)}</div>
-        <small>${esc(p.phone ? fmtPhone('505' + p.phone) : 'sin teléfono')} · ${esc(this.docName(p.doc_id))} · ${esc(this.accLabels[p.method] || p.method)} · ${esc(timeAgo(p.created_at))}${p.auto ? ' · automático' : p.checks && p.checks.manual ? ' · a mano' : ''}</small></div>
-        ${p.unread_owner ? '<span class="pay-dot"></span>' : ''}${stChip(p.status)}</button>`).join('') : `<div class="empty"><p>${f === 'revision' ? 'No hay pagos por revisar. 👍' : 'No hay pagos.'}</p></div>`;
+        <small>${esc(p.phone ? fmtPhone('505' + p.phone) : 'sin teléfono')} · ${esc(this.docName(p.doc_id))} · ${esc(this.accLabels[p.method] || p.method)} · ${esc(timeAgo(p.created_at))}${p.checks && p.checks.manual ? ' · registrado a mano' : ''}</small></div>
+        ${p.unread_owner ? '<span class="pay-dot"></span>' : ''}${stChip(p)}</button>`).join('') : `<div class="empty"><p>${f === 'revision' ? 'No hay pagos por revisar. 👍' : 'No hay pagos.'}</p></div>`;
       $$('.pay-row', body).forEach((b) => b.addEventListener('click', () => this.openPayment(+b.dataset.id, true, load)));
     };
     const load = async () => {
@@ -512,11 +517,11 @@ const Pagos = {
         db.rpc('hd_pay_mark_read', { p_id: id }).catch(() => {});
       } catch (e) { body.innerHTML = `<div class="empty"><p>${esc(e.message)}</p></div>`; return; }
       const label = this.accLabels[p.method] || ((this.combos.find((c) => c.doc_id === p.doc_id) || { accounts: [] }).accounts.find((a) => a.id === p.method) || {}).label || p.method;
-      const stTxt = p.status === 'aprobado' ? `Se ${p.months > 1 ? `sumaron ${p.months} meses` : 'sumó 1 mes'}${p.auto ? ' automáticamente' : ''}. Vence el ${fmtDay(p.new_expires)}.`
+      const stTxt = p.status === 'aprobado' ? `${p.auto ? 'Aprobado por el sistema' : 'Aprobado por el vendedor'}: se ${p.months > 1 ? `sumaron ${p.months} meses` : 'sumó 1 mes'}. Vence el ${fmtDay(p.new_expires)}.`
         : p.status === 'rechazado' ? (p.review_note ? 'Motivo: ' + p.review_note : 'El pago no fue aceptado.') : asOwner ? 'Revisa la foto y decide.' : 'El vendedor revisará su comprobante pronto.';
       const row = (k, v) => (v ? `<div class="info-row"><small>${esc(k)}</small><div>${v}</div></div>` : '');
       body.innerHTML = `
-        <div class="pay-head">${stChip(p.status)}<p>${esc(stTxt)}</p>${p.review_note && p.status === 'aprobado' ? `<p>Nota: ${esc(p.review_note)}</p>` : ''}</div>
+        <div class="pay-head">${stChip(p)}<p>${esc(stTxt)}</p>${p.review_note && p.status === 'aprobado' ? `<p>Nota: ${esc(p.review_note)}</p>` : ''}</div>
         ${url ? `<a class="pay-img" href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="Comprobante"></a>` : ''}
         ${asOwner && p.reasons && p.reasons.length ? `<div class="pay-reasons"><b>Por qué está en revisión:</b><ul>${p.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}
         ${asOwner ? `<div class="pay-actions"></div><div class="sec-title">Cédula del cliente</div><div class="pay-ced-view"><p class="pay-hint">Cargando…</p></div>` : ''}

@@ -542,3 +542,11 @@ html.dark .pay-amt { color: #fff; background: color-mix(in srgb, var(--bk) 55%, 
 .pay-month.on { border: 2px solid #8e24aa; background: linear-gradient(160deg, rgba(142,36,170,.14), rgba(216,27,96,.12)); box-shadow: 0 4px 14px rgba(142,36,170,.25); }
 .pay-month.on .pm-due b { color: #8e24aa; }
 html.dark .pay-month .pm-price, html.dark .pay-month.on .pm-due b { color: #e1a6f0; }
+
+/* ---------- quién aprobó el pago ---------- */
+.pay-st small { display: block; font-size: 10.5px; font-weight: 500; opacity: .9; line-height: 1.15; }
+.pay-st.by-sys, .pay-st.by-own { display: inline-flex; flex-direction: column; align-items: center; padding: 4px 12px; border-radius: 14px; line-height: 1.2; }
+.pay-st.ok.by-sys { background: #c4eed0; color: #0d652d; }
+.pay-st.ok.by-own { background: #d3e3fd; color: #0b57d0; }
+html.dark .pay-st.ok.by-sys { background: #0d652d; color: #c4eed0; }
+html.dark .pay-st.ok.by-own { background: #0b3a8a; color: #d3e3fd; }
