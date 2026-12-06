@@ -7,84 +7,100 @@
 <meta name="description" content="Te compartieron un documento protegido.">
 <meta property="og:title" content="🎄 Te compartieron un documento">
 <meta property="og:description" content="Toca para verlo. Solo los correos aprobados pueden verlo.">
-<meta name="theme-color" content="#0f3d22">
+<meta name="theme-color" content="#0b1a12">
 <link rel="icon" href="icono.png">
 <style>
-:root{--bg:#f0f4f9;--card:#fff;--on:#1f1f1f;--on2:#444746;--primary:#0b57d0;--onp:#fff;--soft:#d3e3fd;--onsoft:#041e49;--line:#e3e3e3;--ok:#e6f4ea;--onok:#0d652d;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#131314;--card:#1e1f20;--on:#e3e3e3;--on2:#c4c7c5;--primary:#a8c7fa;--onp:#062e6f;--soft:#0842a0;--onsoft:#d3e3fd;--line:#2d2f31;--ok:#0f3d22;--onok:#c4eed0;color-scheme:dark}}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--on);font-family:Roboto,"Google Sans",system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
-main{max-width:460px;margin:0 auto;padding:28px 16px 40px}
-.card{background:var(--card);border-radius:28px;padding:28px 22px 22px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.logo{width:64px;height:76px;margin:0 auto 10px;display:block}
-.brand{font-size:15px;color:var(--on2);margin:0 0 18px}
-h1{font-size:23px;font-weight:400;margin:0 0 6px;line-height:1.3}
-.from{color:var(--on2);font-size:15px;margin:0 0 22px}
-.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:52px;border-radius:100px;font-size:16px;font-weight:500;text-decoration:none;border:0;cursor:pointer;margin-top:10px}
-.btn svg{width:22px;height:22px;fill:currentColor}
-.primary{background:var(--primary);color:var(--onp)}
-.tonal{background:var(--soft);color:var(--onsoft)}
+html{color-scheme:dark}
+html,body{margin:0;min-height:100%;color:#f4efe6;font-family:Roboto,"Google Sans",system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+body{position:relative;overflow-x:hidden;background:
+  radial-gradient(600px 420px at 10% 0%,#c6282840,transparent 70%),
+  radial-gradient(560px 420px at 95% 18%,#1b8a3a45,transparent 70%),
+  radial-gradient(520px 400px at 50% 100%,#f9a82526,transparent 70%),
+  #0b1a12}
+/* guirnalda de luces */
+.lights{position:absolute;top:-6px;left:0;right:0;margin:0;padding:0;list-style:none;display:flex;justify-content:space-between;overflow:hidden;height:46px;z-index:4;pointer-events:none}
+.lights:before{content:"";position:absolute;left:-10px;right:-10px;top:4px;height:16px;border-bottom:2px solid #3b4a3b;border-radius:0 0 50% 50%/0 0 100% 100%}
+.lights li{position:relative;flex:none;width:10px;height:17px;margin-top:16px;border-radius:50%;background:var(--c);box-shadow:0 3px 14px 2px var(--c);animation:blink 1.6s ease-in-out infinite;animation-delay:var(--d)}
+.lights li:nth-child(odd){margin-top:12px}
+.lights li:before{content:"";position:absolute;top:-6px;left:2px;width:6px;height:6px;border-radius:2px;background:#555}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+/* ramas de pino */
+.pine{position:absolute;top:22px;width:92px;opacity:.85;z-index:1;pointer-events:none;filter:drop-shadow(0 6px 10px #0008)}
+.pine svg{width:100%;height:auto;display:block}
+.pine.l{left:-6px}.pine.r{right:-6px;transform:scaleX(-1)}
+@media(min-width:620px){.pine{width:150px}}
+/* nieve */
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+main{position:relative;z-index:2;max-width:460px;margin:0 auto;padding:64px 16px 30px}
+.card{position:relative;border-radius:28px;padding:26px 22px 22px;text-align:center;
+  background:linear-gradient(180deg,#17301f,#11231a);border:2px solid #f6c453;box-shadow:0 14px 40px #000a,inset 0 0 0 1px #ffffff14}
+.head{position:relative;width:118px;margin:0 auto}
+.tree{width:118px;height:136px;display:block}
+.head .xmas-hat{position:absolute;width:42px;top:-14px;right:-26px;transform:rotate(18deg) scaleX(-1);filter:drop-shadow(0 3px 4px #0007)}
+.star{transform-origin:60px 19px;animation:tw 2.4s ease-in-out infinite}
+@keyframes tw{50%{opacity:.6;transform:scale(.86)}}
+.b{animation:blink 2s ease-in-out infinite}.b2{animation-delay:.7s}.b3{animation-delay:1.3s}
+.brand{font:700 28px/1.15 Georgia,"Times New Roman",serif;color:#ffe082;margin:8px 0 2px;text-shadow:0 2px 0 #0006}
+.sub{font-size:13px;letter-spacing:2px;text-transform:uppercase;color:#a5d6a7;margin:0 0 18px}
+.cane{height:8px;border-radius:8px;margin:0 30px 18px;background:repeating-linear-gradient(-45deg,#e53935 0 9px,#fff 9px 18px);opacity:.9}
+h1{font-size:22px;font-weight:500;margin:0 0 6px;line-height:1.3;color:#fff}
+.from{color:#d7cfc0;font-size:15px;margin:0 0 20px}
+.btn{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:56px;border-radius:100px;font-size:17px;font-weight:600;text-decoration:none;color:#fff;
+  background:linear-gradient(180deg,#ef5350,#c62828 60%,#9a1b1b);border:2px solid #f6c453;box-shadow:0 8px 22px #c6282866}
+.btn svg{width:24px;height:24px;fill:currentColor}
+.btn:after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,#ffffff40,transparent);animation:shine 3.2s ease-in-out infinite}
+@keyframes shine{0%,55%{left:-60%}100%{left:130%}}
 .btn:active{filter:brightness(.92)}
-.alert{background:var(--ok);color:var(--onok);border-radius:16px;padding:12px 14px;font-size:14px;text-align:left;margin:0 0 14px;display:none}
-.steps{text-align:left;margin:26px 0 0;padding:0;list-style:none;counter-reset:s}
-.steps li{counter-increment:s;display:flex;gap:12px;padding:9px 0;font-size:15px;line-height:1.4;color:var(--on2)}
-.steps li::before{content:counter(s);flex:none;width:26px;height:26px;border-radius:50%;background:var(--soft);color:var(--onsoft);font-size:14px;font-weight:500;display:grid;place-items:center}
-.steps b{color:var(--on);font-weight:500}
-.code{margin-top:20px;border-top:1px solid var(--line);padding-top:16px;font-size:14px;color:var(--on2)}
-.code b{font:500 20px "Roboto Mono",monospace;letter-spacing:3px;color:var(--on);display:block;margin-top:4px}
-.note{font-size:13px;color:var(--on2);margin:18px 6px 0;line-height:1.5;text-align:center}
+.steps{text-align:left;margin:24px 0 0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:12px;padding:9px 0;font-size:15px;line-height:1.4;color:#d7cfc0}
+.steps li:before{content:counter(s);flex:none;width:28px;height:28px;margin-top:2px;border-radius:50%;color:#fff;font-size:14px;font-weight:700;display:grid;place-items:center;
+  background:radial-gradient(circle at 35% 30%,#ffffff70 0 3px,transparent 4px),var(--o);box-shadow:0 0 0 2px #f6c45399,0 3px 8px #0007}
+.steps li:nth-child(1){--o:#e53935}.steps li:nth-child(2){--o:#2e9d4f}.steps li:nth-child(3){--o:#d4a017}
+.steps b{color:#fff;font-weight:600}
+.code{margin-top:18px;border:1.5px dashed #f6c45399;border-radius:16px;padding:12px;font-size:13px;color:#d7cfc0}
+.code b{font:600 20px "Roboto Mono",monospace;letter-spacing:4px;color:#ffe082;display:block;margin-top:4px}
+.banner{position:relative;display:flex;align-items:center;gap:12px;margin:18px 0 0;padding:14px 16px;border-radius:22px;color:#fff;overflow:hidden;
+  background:radial-gradient(circle at 12% 30%,#ffffff22 0 2px,transparent 3px) 0 0/34px 34px,linear-gradient(120deg,#8e0e12 0%,#c62828 45%,#1b5e20 100%);
+  border:2px solid #f6c453;box-shadow:0 10px 30px #0008}
+.banner .e{font-size:34px;line-height:1;flex:none;animation:bob 2.4s ease-in-out infinite alternate}
+.banner .e+div+.e{animation-delay:-1.2s}
+.banner b{display:block;font-size:17px;color:#ffe082}
+.banner span{display:block;font-size:13px;line-height:1.4;color:#fff3e0;margin-top:2px}
+@keyframes bob{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(-4px) rotate(4deg)}}
+.note{font-size:13px;color:#bdb5a6;margin:18px 6px 0;line-height:1.5;text-align:center}
 .lock{display:inline-flex;align-items:center;gap:6px}
 .lock svg{width:16px;height:16px;fill:currentColor}
-/* ---------- Navidad ---------- */
-:root{--primary:#c62828;--onp:#fff;--soft:#e8f5e9;--onsoft:#1b5e20}
-@media (prefers-color-scheme:dark){:root{--primary:#e53935;--onp:#fff;--soft:#1b4d2a;--onsoft:#c8f2d0}}
-body{background:linear-gradient(180deg,#0f3d22 0,#14532d 180px,var(--bg) 181px)}
-@media (prefers-color-scheme:dark){body{background:linear-gradient(180deg,#0b2a17 0,#0f3d22 180px,var(--bg) 181px)}}
-.card{position:relative;overflow:hidden;padding-top:34px;border:2px solid #c62828;box-shadow:0 0 0 4px #fff inset,0 6px 20px rgba(0,0,0,.18)}
-@media (prefers-color-scheme:dark){.card{box-shadow:0 0 0 4px #1e1f20 inset,0 6px 20px rgba(0,0,0,.4)}}
-.lights{position:absolute;top:0;left:0;right:0;height:26px;display:flex;justify-content:space-around;align-items:flex-start;border-top:3px solid #2e7d32}
-.lights i{width:10px;height:15px;margin-top:4px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:#e53935;box-shadow:0 0 8px #e53935;animation:blink 1.6s ease-in-out infinite}
-.lights i:nth-child(3n+2){background:#ffd54f;box-shadow:0 0 8px #ffd54f;animation-delay:.5s}
-.lights i:nth-child(3n){background:#42a5f5;box-shadow:0 0 8px #42a5f5;animation-delay:1s}
-@keyframes blink{50%{opacity:.35}}
-.xmas{margin:0 auto 6px}
-.tree{width:104px;height:120px;display:block;margin:0 auto}
-.star{transform-origin:60px 19px;animation:twinkle 2.4s ease-in-out infinite}
-@keyframes twinkle{50%{opacity:.6;transform:scale(.88)}}
-.b{animation:blink 2s ease-in-out infinite}.b2{animation-delay:.7s}.b3{animation-delay:1.3s}
-.brand{font:700 22px/1.2 Georgia,"Times New Roman",serif;color:#c62828;margin:6px 0 16px;letter-spacing:.5px}
-@media (prefers-color-scheme:dark){.brand{color:#ff6b6b}}
-.primary{box-shadow:0 4px 12px rgba(198,40,40,.35)}
-.snow{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5}
-.snow span{position:absolute;top:-24px;color:#fff;text-shadow:0 0 3px rgba(0,0,0,.25);animation:fall linear infinite;will-change:transform}
-@keyframes fall{to{transform:translate3d(30px,110vh,0)}}
-@media (prefers-reduced-motion:reduce){.snow,.lights i,.b,.star{animation:none!important}.snow{display:none}}
+.gifts{text-align:center;font-size:26px;letter-spacing:10px;margin:14px 0 0;opacity:.9}
+@media (prefers-reduced-motion:reduce){.lights li,.b,.star,.btn:after,.banner .e{animation:none}#snow{display:none}}
 </style>
 </head>
 <body>
+<ul class="lights" aria-hidden="true"><li style="--c:#ff3b3b;--d:0.00s"></li><li style="--c:#ffd23f;--d:0.37s"></li><li style="--c:#3ddc84;--d:0.74s"></li><li style="--c:#3fa9ff;--d:1.11s"></li><li style="--c:#ff7ad9;--d:1.48s"></li><li style="--c:#ff3b3b;--d:0.25s"></li><li style="--c:#ffd23f;--d:0.62s"></li><li style="--c:#3ddc84;--d:0.99s"></li><li style="--c:#3fa9ff;--d:1.36s"></li><li style="--c:#ff7ad9;--d:0.13s"></li><li style="--c:#ff3b3b;--d:0.50s"></li><li style="--c:#ffd23f;--d:0.87s"></li><li style="--c:#3ddc84;--d:1.24s"></li><li style="--c:#3fa9ff;--d:0.01s"></li><li style="--c:#ff7ad9;--d:0.38s"></li><li style="--c:#ff3b3b;--d:0.75s"></li><li style="--c:#ffd23f;--d:1.12s"></li><li style="--c:#3ddc84;--d:1.49s"></li><li style="--c:#3fa9ff;--d:0.26s"></li><li style="--c:#ff7ad9;--d:0.63s"></li><li style="--c:#ff3b3b;--d:1.00s"></li><li style="--c:#ffd23f;--d:1.37s"></li></ul>
+<div class="pine l" aria-hidden="true"><svg viewBox="0 0 160 120" aria-hidden="true"><g stroke="#1b5e20" stroke-width="3" stroke-linecap="round"><path d="M0 6 C40 14 80 30 150 40" fill="none"/><path d="M14 8 l8 14" /><path d="M14 8 l12 -6" /><path d="M34 12 l9 15" /><path d="M34 12 l13 -5" /><path d="M54 17 l9 15" /><path d="M54 17 l13 -4" /><path d="M74 23 l9 14" /><path d="M74 23 l13 -4" /><path d="M94 28 l8 14" /><path d="M94 28 l12 -4" /><path d="M114 33 l8 13" /><path d="M114 33 l12 -3" /><path d="M132 37 l7 12" /><path d="M132 37 l10 -3" /></g><g stroke="#2e7d32" stroke-width="2.2" stroke-linecap="round"><path d="M22 10 l5 13" /><path d="M44 15 l6 13" /><path d="M64 20 l6 13" /><path d="M84 25 l6 12" /><path d="M104 30 l5 12" /><path d="M122 35 l5 11" /></g><line x1="40" y1="14" x2="40" y2="58" stroke="#e0c068" stroke-width="1.2"/><circle cx="40" cy="66" r="9" fill="#d32f2f"/><circle cx="37" cy="63" r="2.5" fill="#fff" opacity=".7"/><line x1="86" y1="27" x2="86" y2="52" stroke="#e0c068" stroke-width="1.2"/><circle cx="86" cy="59" r="7.5" fill="#fbc02d"/><circle cx="83.5" cy="56.5" r="2" fill="#fff" opacity=".7"/><line x1="124" y1="36" x2="124" y2="66" stroke="#e0c068" stroke-width="1.2"/><circle cx="124" cy="73" r="8" fill="#1e88e5"/><circle cx="121.5" cy="70.5" r="2.2" fill="#fff" opacity=".7"/><g fill="#c62828"><circle cx="62" cy="22" r="3.4"/><circle cx="67" cy="25" r="3.4"/><circle cx="61" cy="27" r="3.4"/></g></svg></div><div class="pine r" aria-hidden="true"><svg viewBox="0 0 160 120" aria-hidden="true"><g stroke="#1b5e20" stroke-width="3" stroke-linecap="round"><path d="M0 6 C40 14 80 30 150 40" fill="none"/><path d="M14 8 l8 14" /><path d="M14 8 l12 -6" /><path d="M34 12 l9 15" /><path d="M34 12 l13 -5" /><path d="M54 17 l9 15" /><path d="M54 17 l13 -4" /><path d="M74 23 l9 14" /><path d="M74 23 l13 -4" /><path d="M94 28 l8 14" /><path d="M94 28 l12 -4" /><path d="M114 33 l8 13" /><path d="M114 33 l12 -3" /><path d="M132 37 l7 12" /><path d="M132 37 l10 -3" /></g><g stroke="#2e7d32" stroke-width="2.2" stroke-linecap="round"><path d="M22 10 l5 13" /><path d="M44 15 l6 13" /><path d="M64 20 l6 13" /><path d="M84 25 l6 12" /><path d="M104 30 l5 12" /><path d="M122 35 l5 11" /></g><line x1="40" y1="14" x2="40" y2="58" stroke="#e0c068" stroke-width="1.2"/><circle cx="40" cy="66" r="9" fill="#d32f2f"/><circle cx="37" cy="63" r="2.5" fill="#fff" opacity=".7"/><line x1="86" y1="27" x2="86" y2="52" stroke="#e0c068" stroke-width="1.2"/><circle cx="86" cy="59" r="7.5" fill="#fbc02d"/><circle cx="83.5" cy="56.5" r="2" fill="#fff" opacity=".7"/><line x1="124" y1="36" x2="124" y2="66" stroke="#e0c068" stroke-width="1.2"/><circle cx="124" cy="73" r="8" fill="#1e88e5"/><circle cx="121.5" cy="70.5" r="2.2" fill="#fff" opacity=".7"/><g fill="#c62828"><circle cx="62" cy="22" r="3.4"/><circle cx="67" cy="25" r="3.4"/><circle cx="61" cy="27" r="3.4"/></g></svg></div>
+<canvas id="snow" aria-hidden="true"></canvas>
 <main>
   <div class="card">
-    <div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="xmas" aria-hidden="true">
-      <svg class="tree" viewBox="0 0 120 140">
-        <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e9d4f"/><stop offset="1" stop-color="#14632f"/></linearGradient></defs>
-        <polygon class="star" points="60,2 65,15 79,15 68,23 72,36 60,28 48,36 52,23 41,15 55,15" fill="#ffd54f"/>
-        <path d="M60 28 L84 58 H72 L94 86 H80 L106 116 H14 L40 86 H26 L48 58 H36 Z" fill="url(#g)"/>
-        <path d="M40 66 Q60 76 80 64 M30 96 Q60 108 92 94" stroke="#ffd54f" stroke-width="3" fill="none" stroke-linecap="round"/>
-        <rect x="52" y="116" width="16" height="16" rx="2" fill="#8d5a3b"/>
-        <circle class="b b1" cx="50" cy="56" r="4.5" fill="#e53935"/><circle class="b b2" cx="70" cy="72" r="4.5" fill="#42a5f5"/>
-        <circle class="b b3" cx="44" cy="84" r="4.5" fill="#ffd54f"/><circle class="b b1" cx="76" cy="90" r="4.5" fill="#e53935"/>
-        <circle class="b b2" cx="34" cy="108" r="4.5" fill="#ab47bc"/><circle class="b b3" cx="62" cy="102" r="4.5" fill="#42a5f5"/>
-        <circle class="b b1" cx="88" cy="110" r="4.5" fill="#ffd54f"/>
-        <rect x="14" y="120" width="22" height="18" rx="2" fill="#e53935"/><rect x="23" y="120" width="4" height="18" fill="#ffd54f"/>
-        <rect x="86" y="124" width="20" height="14" rx="2" fill="#1e88e5"/><rect x="94" y="124" width="4" height="14" fill="#fff"/>
-      </svg>
-      <p class="brand">¡Feliz Navidad!</p>
-    </div>
+    <div class="head"><svg class="tree" viewBox="0 0 120 140" aria-hidden="true">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34b35a"/><stop offset="1" stop-color="#14632f"/></linearGradient></defs>
+  <polygon class="star" points="60,2 65,15 79,15 68,23 72,36 60,28 48,36 52,23 41,15 55,15" fill="#ffd54f"/>
+  <path d="M60 28 L84 58 H72 L94 86 H80 L106 116 H14 L40 86 H26 L48 58 H36 Z" fill="url(#g)"/>
+  <path d="M40 66 Q60 76 80 64 M30 96 Q60 108 92 94" stroke="#ffd54f" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <rect x="52" y="116" width="16" height="16" rx="2" fill="#8d5a3b"/>
+  <circle class="b b1" cx="50" cy="56" r="4.5" fill="#e53935"/><circle class="b b2" cx="70" cy="72" r="4.5" fill="#42a5f5"/>
+  <circle class="b b3" cx="44" cy="84" r="4.5" fill="#ffd54f"/><circle class="b b1" cx="76" cy="90" r="4.5" fill="#e53935"/>
+  <circle class="b b2" cx="34" cy="108" r="4.5" fill="#ab47bc"/><circle class="b b3" cx="62" cy="102" r="4.5" fill="#42a5f5"/>
+  <circle class="b b1" cx="88" cy="110" r="4.5" fill="#ffd54f"/>
+  <rect x="10" y="120" width="24" height="18" rx="2" fill="#e53935"/><rect x="20" y="120" width="4" height="18" fill="#ffd54f"/>
+  <rect x="86" y="124" width="22" height="14" rx="2" fill="#1e88e5"/><rect x="95" y="124" width="4" height="14" fill="#fff"/>
+</svg><svg class="xmas-hat" viewBox="0 0 64 52" aria-hidden="true"><path d="M6 40 C14 18 30 4 48 8 C56 10 60 18 58 26 L50 22 C46 34 40 38 34 40 Z" fill="#d32f2f"/><path d="M10 38 C22 30 34 28 34 40 Z" fill="#b71c1c" opacity=".55"/><rect x="2" y="36" width="40" height="11" rx="5.5" fill="#fff"/><circle cx="56" cy="27" r="6.5" fill="#fff"/></svg></div>
+    <p class="brand">¡Feliz Navidad!</p>
+    <p class="sub">Streaming Nicaragua</p>
+    <div class="cane" aria-hidden="true"></div>
     <h1 id="title">Te compartieron un documento</h1>
     <p class="from" id="from">Toca el botón para verlo.</p>
 
-    <a class="btn primary" id="view" href="ver/?v=1793585591">
+    <a class="btn" id="view" href="ver/">
       <svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
       Ver el documento
     </a>
@@ -95,9 +111,12 @@ body{background:linear-gradient(180deg,#0f3d22 0,#14532d 180px,var(--bg) 181px)}
       <li id="step3"><span>Escribe la <b>clave de acceso</b> que te enviaron (o pide acceso al propietario) y listo.</span></li>
     </ol>
 
-    <div class="code" id="codebox" hidden>Código del documento<b id="code"></b></div>
   </div>
+
+  <div class="banner" role="note"><div class="e" aria-hidden="true">🎄</div><div><b>¡Felices fiestas!</b><span>Gracias por preferir a Streaming Nicaragua. Te deseamos unas fiestas llenas de pelis, series y alegría.</span></div><div class="e" aria-hidden="true">🎁</div></div>
+
   <p class="note"><span class="lock"><svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>Documento protegido</span><br>Solo las personas aprobadas por el propietario pueden verlo.</p>
+  <p class="gifts" aria-hidden="true">🎅🎁⛄🎁🦌</p>
 </main>
 <script>
 (function () {
@@ -108,28 +127,30 @@ body{background:linear-gradient(180deg,#0f3d22 0,#14532d 180px,var(--bg) 181px)}
   var title = (q.get('t') || '').slice(0, 80);
   var from = (q.get('de') || '').slice(0, 60);
   var $ = function (id) { return document.getElementById(id); };
-  if (title) $('title').textContent = '«' + title + '»';
+  if (title) { $('title').textContent = '«' + title + '»'; document.title = title + ' · ¡Feliz Navidad!'; }
   if (from) $('from').textContent = from + ' te compartió este documento.';
   else if (code) $('from').textContent = 'Te compartieron este documento.';
-  if (title) document.title = title;
   if (key) $('step3').innerHTML = '<span>¡Listo! Tu <b>clave de acceso</b> ya viene en este enlace: entras de una vez.</span>';
-  if (code) { $('code').textContent = code; $('codebox').hidden = false; $('view').href = 'ver/?c=' + code + kq; }
+  if (code) { $('view').href = 'ver/?c=' + code + kq; }
   else { $('title').textContent = 'Documentos protegidos'; $('from').textContent = 'Solo los correos aprobados pueden abrirlos.'; $('view').lastChild.textContent = ' Entrar'; document.querySelector('.steps').style.display = 'none'; }
 
-  // nieve suave (pocos copos, solo CSS: no pone lento el celular)
-  var snow = document.createElement('div'); snow.className = 'snow'; snow.setAttribute('aria-hidden', 'true');
-  var flakes = ['❄', '❅', '•', '❆'];
-  for (var i = 0; i < 18; i++) {
-    var f = document.createElement('span');
-    f.textContent = flakes[i % flakes.length];
-    f.style.left = (Math.random() * 100) + '%';
-    f.style.fontSize = (8 + Math.random() * 12) + 'px';
-    f.style.animationDuration = (9 + Math.random() * 10) + 's';
-    f.style.animationDelay = (-Math.random() * 18) + 's';
-    f.style.opacity = (0.35 + Math.random() * 0.5).toFixed(2);
-    snow.appendChild(f);
+  // nieve liviana: pocos copos y se detiene si la pestaña no se ve
+  var c = $('snow');
+  if (!c.getContext || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  var x = c.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1), w = 0, h = 0, f = [];
+  function size() { w = c.width = innerWidth * dpr; h = c.height = innerHeight * dpr; }
+  size(); addEventListener('resize', size);
+  var n = innerWidth < 600 ? 40 : 70;
+  for (var i = 0; i < n; i++) f.push({ x: Math.random() * w, y: Math.random() * h, r: (Math.random() * 2 + 0.8) * dpr, s: (Math.random() * 0.6 + 0.35) * dpr, d: Math.random() * 6.3 });
+  function step() {
+    if (!document.hidden) {
+      x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.85)'; x.beginPath();
+      for (var i = 0; i < f.length; i++) { var p = f[i]; p.d += 0.012; p.y += p.s; p.x += Math.sin(p.d) * 0.45 * dpr; if (p.y > h + 4) { p.y = -4; p.x = Math.random() * w; } x.moveTo(p.x + p.r, p.y); x.arc(p.x, p.y, p.r, 0, 6.3); }
+      x.fill();
+    }
+    requestAnimationFrame(step);
   }
-  document.body.appendChild(snow);
+  requestAnimationFrame(step);
 })();
 </script>
 </body>
