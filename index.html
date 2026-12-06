@@ -128,6 +128,7 @@ h1{font-size:22px;font-weight:500;margin:0 0 6px;line-height:1.3;color:#fff}
   var from = (q.get('de') || '').slice(0, 60);
   var $ = function (id) { return document.getElementById(id); };
   if (title) { $('title').textContent = '«' + title + '»'; document.title = title + ' · ¡Feliz Navidad!'; }
+  if (/^jjfs892009$/i.test(from)) from = 'Javier';
   if (from) $('from').textContent = from + ' te compartió este documento.';
   else if (code) $('from').textContent = 'Te compartieron este documento.';
   if (key) $('step3').innerHTML = '<span>¡Listo! Tu <b>clave de acceso</b> ya viene en este enlace: entras de una vez.</span>';
