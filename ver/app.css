@@ -558,3 +558,17 @@ html.dark .pay-st.ok.by-own { background: #0b3a8a; color: #d3e3fd; }
 .client-hit { cursor: pointer; border-radius: 16px; }
 .client-hit:active { background: var(--surface-2); }
 .hit-key { flex: none; font: 600 13px "Roboto Mono", monospace; letter-spacing: 1.5px; padding: 4px 8px; border-radius: 8px; background: var(--surface-2); color: var(--on); }
+#btn-voucher svg.i { width: 22px; height: 22px; }
+.vchk-ok, .vchk-bad { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px; border-radius: 16px; text-align: center; }
+.vchk-ok { background: #e6f4ea; color: #0d652d; }
+.vchk-bad { background: #fce8e6; color: #b3261e; }
+html.dark .vchk-ok { background: #0f3d22; color: #c4eed0; }
+html.dark .vchk-bad { background: #5c1a15; color: #f9dedc; }
+.vchk-ok svg.i, .vchk-bad svg.i { width: 34px; height: 34px; fill: currentColor; }
+.vchk-ok span { font-size: 13px; }
+.vchk-read { font-size: 13px; color: var(--on-2); margin: 10px 2px 4px; }
+.vchk-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.vchk-row { display: flex; align-items: center; text-align: left; gap: 8px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--divider); background: var(--bg); color: var(--on); }
+.vchk-row div { display: flex; flex-direction: column; gap: 2px; }
+.vchk-row small { color: var(--on-2); font-size: 12px; }
+#btn-voucher[hidden] { display: none; }

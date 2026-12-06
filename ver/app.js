@@ -862,6 +862,8 @@ function initHome() {
   $('#btn-avatar').addEventListener('click', openAccount);
   $('#fab-new').addEventListener('click', openNewSheet);
   $('#search').addEventListener('input', renderList);
+  $('#btn-voucher').innerHTML = ic('receipt');
+  $('#btn-voucher').addEventListener('click', () => (typeof Pagos !== 'undefined' ? Pagos.checkVoucher() : null));
   $('#btn-paste').innerHTML = ic('paste');
   $('#btn-paste').addEventListener('click', async () => {
     const t = String(await readClip() || '').trim();

@@ -92,6 +92,39 @@ const Pagos = {
     const s = r && r[0] && r[0].signedURL;
     return s ? SB_URL + '/storage/v1' + (s.startsWith('/') ? '' : '/') + s : '';
   },
+  // vendedor: subir la foto de un comprobante para ver si otro cliente ya lo mandó antes
+  checkVoucher() {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*';
+    inp.addEventListener('change', async () => {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      const stop = busy('Revisando el comprobante…');
+      let r;
+      try {
+        const path = `${Auth.uid}/revisar-${Date.now()}.${(f.type || '').includes('png') ? 'png' : 'jpg'}`;
+        await this.upload(path, f);
+        r = await this.fn({ action: 'check_voucher', image_path: path });
+      } catch (e) { stop(); snack(e.message, 4000); return; }
+      stop();
+      const read = [r.amount != null ? `Monto: ${money(r.amount, r.currency)}` : '', r.pay_date ? `Fecha: ${r.pay_date}` : '', r.ref ? `Referencia: ${r.ref}` : ''].filter(Boolean).join(' · ');
+      const matches = r.matches || [];
+      const body = el(`<div class="vchk">${matches.length
+        ? `<div class="vchk-bad">${ic('block')}<b>Este comprobante ya se usó ${matches.length === 1 ? '1 vez' : matches.length + ' veces'}</b></div>`
+        : `<div class="vchk-ok">${ic('check')}<b>No se ha usado antes</b><span>Ningún cliente ha mandado este comprobante.</span></div>`}
+        ${read ? `<p class="vchk-read">Leído: ${esc(read)}</p>` : '<p class="vchk-read">No se pudo leer bien el texto de la foto; solo se comparó la imagen.</p>'}
+        <div class="vchk-list"></div></div>`);
+      const list = $('.vchk-list', body);
+      for (const m of matches) {
+        const st = m.status === 'aprobado' ? (m.auto ? 'Aprobado por el sistema' : 'Aprobado por el vendedor') : (PAY_ST[m.status] || [m.status])[0];
+        const row = el(`<button class="vchk-row"><div><b>${esc(m.client_name || m.email || 'Cliente')}</b><small>${esc([m.phone ? fmtPhone(m.phone) : '', this.docName(m.doc_id), fmtDay(m.created_at)].filter(Boolean).join(' · '))}</small><small>${esc(st)} · ${m.why === 'foto' ? 'misma foto' : 'misma referencia ' + esc(m.ref || '')}</small></div></button>`);
+        row.addEventListener('click', () => { L.close(); this.openPayment(m.id, true); });
+        list.appendChild(row);
+      }
+      const L = dialog({ title: 'Revisar comprobante', body, actions: [{ label: 'Revisar otro', onClick: () => { setTimeout(() => this.checkVoucher(), 50); } }, { label: 'Listo', primary: true }] });
+    });
+    inp.click();
+  },
   docName(id) {
     const c = this.combos.find((x) => x.doc_id === id); if (c) return c.name;
     const d = (state.docs || []).find((x) => x.id === id); return d ? d.title : 'Combo';
@@ -105,6 +138,7 @@ const Pagos = {
         db.select('hd_payments', 'select=id,owner_id,user_id,status,unread_owner,unread_client&order=created_at.desc&limit=500'),
       ]);
       this.owner = !!(cfg && cfg.length);
+      const bv = document.getElementById('btn-voucher'); if (bv) bv.hidden = !this.owner;
       if (this.owner) { this.accounts = cfg[0].accounts || []; this.prices = cfg[0].prices || {}; this.holder = cfg[0].holder_name || ''; for (const a of this.accounts) this.accLabels[a.id] = a.label; this.watch(); }
       this.accLabels.manual = 'Registrado a mano';
       this.badgeOwner = (rows || []).filter((r) => r.owner_id === Auth.uid && (r.status === 'revision' || r.unread_owner > 0)).length;
