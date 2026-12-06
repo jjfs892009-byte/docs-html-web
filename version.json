@@ -1,7 +1,7 @@
 {
-  "version": 27,
-  "nombre": "1.0.27",
+  "version": 28,
+  "nombre": "1.0.28",
   "minimo": 14,
   "apk": "DocsHTML.apk",
-  "notas": "Buscador de clientes por número o clave (con botón Pegar) para renovarles desde ahí, y botón para revisar si un comprobante ya lo mandó otro cliente."
+  "notas": "Página de cobros con adornos de Navidad."
 }
