@@ -614,3 +614,6 @@ html.dark .xmas-pay .pay-month.on .pm-due b { color: #ff8a80; }
 .pay-box.xmas-pay .xp-lights li { margin-top: 4px; }
 html.lite .xp-lights li, html.lite .xp-e { animation: none; }
 @media (prefers-reduced-motion: reduce) { .xp-lights li, .xp-e { animation: none; } }
+.xmas-pay .pm-price { color: #c62828; }
+html.dark .xmas-pay .pm-price { color: #ff8a80; }
+.xmas-pay .pay-tile:not(.done) svg.i { fill: #e53935; }
