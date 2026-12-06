@@ -727,9 +727,11 @@ window.hdBack = function () {
   return false;
 };
 // Llamado desde Android cuando se abre un enlace docshtml://abrir?c=CODIGO
-window.hdOpenCode = function (code) {
+window.hdOpenCode = function (code, key) {
   const c = String(code || '').toUpperCase();
   if (!/^[0-9A-Z]{8}$/.test(c)) return;
+  const k = String(key || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8);
+  if (k) store.set('hd_pending_key', k);
   if (!Auth.s) { store.set('hd_pending_code', c); go('login'); snack('Inicia sesión o crea tu cuenta para abrir el documento.', 5000); return; }
   openCode(c);
 };
@@ -1233,7 +1235,22 @@ async function openCode(code) {
   stop();
   const r = rows && rows[0];
   if (!r) { dialog({ title: 'No encontrado', text: 'No existe ningún documento con ese código. Revisa que esté bien escrito.', actions: [{ label: 'Aceptar', primary: true }] }); return; }
-  if (r.my_role) { Doc.open(r.id); return; }
+  if (r.my_role) { store.del('hd_pending_key'); Doc.open(r.id); return; }
+  // El enlace que mandó el vendedor ya trae la clave: se usa sola, sin que el cliente la escriba
+  const pk = String(store.get('hd_pending_key', '') || '');
+  if (pk) {
+    const stop2 = busy('Activando tu acceso…');
+    try {
+      const res = await db.rpc('hd_redeem_invite', { p_code: c, p_key: pk });
+      stop2();
+      if (!(typeof res === 'string' && res.startsWith('ERR:'))) {
+        store.del('hd_pending_key');
+        snack('¡Listo! Ya tienes acceso.');
+        Doc.open(res);
+        return;
+      }
+    } catch (e) { stop2(); }
+  }
   if (r.expired) { expiredPage(c, r.id); return; }
   requestAccessPage(c, r);
 }
@@ -1249,14 +1266,18 @@ function keyBoxHtml(title) {
 function wireKeyBox(node, code, L) {
   const kin = $('.key-inp', node), kerr = $('.key-err', node), b = $('.key-go', node);
   kin.addEventListener('input', () => { kin.value = kin.value.toUpperCase().replace(/[^0-9A-Z]/g, ''); kerr.textContent = ''; });
+  const pk = String(store.get('hd_pending_key', '') || '');
+  if (pk && !kin.value) kin.value = pk.toUpperCase();
   const redeem = async () => {
     const key = kin.value.trim();
     if (key.length < 6) { kerr.textContent = 'La clave tiene 6 letras o números.'; kin.focus(); return; }
+    if (key === String(code).toUpperCase()) { kerr.textContent = 'Ese es el código del documento. La clave es la de 6 letras o números que te enviaron en el mensaje.'; kin.select(); return; }
     b.disabled = true; b.textContent = 'Comprobando…';
     try {
       const res = await db.rpc('hd_redeem_invite', { p_code: code, p_key: key });
       if (typeof res === 'string' && res.startsWith('ERR:')) { kerr.textContent = res.slice(4); return; }
       L.close();
+      store.del('hd_pending_key');
       snack('¡Listo! Ya tienes acceso.');
       Doc.open(res);
     } catch (ex) { kerr.textContent = ex.message; }
@@ -1552,13 +1573,13 @@ function requestCard(r, d, done) {
 }
 
 // ===================================================================== compartir (propietario)
-function shareLink(d) {
-  return `${WEB_URL}?c=${encodeURIComponent(d.code)}&t=${encodeURIComponent((d.title || '').slice(0, 80))}&de=${encodeURIComponent(Auth.name)}`;
+function shareLink(d, key) {
+  return `${WEB_URL}?c=${encodeURIComponent(d.code)}${key ? `&k=${encodeURIComponent(key)}` : ''}&t=${encodeURIComponent((d.title || '').slice(0, 80))}&de=${encodeURIComponent(Auth.name)}`;
 }
 function inviteMessage(d, inv) {
   const uso = inv.max_uses === 1 ? 'sirve para una sola persona' : inv.max_uses > 1 ? `sirve para ${inv.max_uses} personas` : 'sirve para varias personas';
   const hola = inv.client_name ? `Hola ${inv.client_name} 👋\n\n` : '';
-  return `${hola}Te compartí el documento «${d.title}».\n\n1️⃣ Ábrelo aquí 👇\n${shareLink(d)}\n\n2️⃣ Tu clave de acceso: *${inv.key}*\n\n(La clave ${uso}. Crea tu cuenta en la app, escribe la clave y listo.)`;
+  return `${hola}Te compartí el documento «${d.title}».\n\n1️⃣ Ábrelo aquí 👇 (el enlace ya lleva tu clave)\n${shareLink(d, inv.key)}\n\n2️⃣ Inicia sesión o crea tu cuenta y entras de una vez.\n\nTu clave de acceso, por si te la pide: *${inv.key}*\n(La clave ${uso}.)`;
 }
 function shareMessage(d, emails) {
   const who = emails && emails.length === 1 ? `\n\nEntra con tu correo ${emails[0]} (es el que aprobé).` : '';
@@ -2439,7 +2460,10 @@ function init() {
   initLogin();
   initHome();
   $('#fab-edit').addEventListener('click', () => Doc.startEdit(false));
-  const qc = IS_WEB ? new URLSearchParams(location.search).get('c') : null;
+  const qs = IS_WEB ? new URLSearchParams(location.search) : null;
+  const qc = qs ? qs.get('c') : null;
+  const qk = qs ? (qs.get('k') || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8) : '';
+  if (qk) store.set('hd_pending_key', qk);
   if (qc) { store.set('hd_pending_code', qc.toUpperCase()); history.replaceState(null, '', location.pathname); }
   if (Auth.s && Auth.s.refresh_token) go('home'); else go('login');
   if (IS_WEB) {

@@ -59,7 +59,7 @@ h1{font-size:23px;font-weight:400;margin:0 0 6px;line-height:1.3}
     <ol class="steps">
       <li><span>Toca <b>Ver el documento</b>.</span></li>
       <li><span><b>Inicia sesión</b> o <b>crea tu cuenta</b> con tu correo y una contraseña.</span></li>
-      <li><span>Escribe la <b>clave de acceso</b> que te enviaron (o pide acceso al propietario) y listo.</span></li>
+      <li id="step3"><span>Escribe la <b>clave de acceso</b> que te enviaron (o pide acceso al propietario) y listo.</span></li>
     </ol>
 
     <div class="code" id="codebox" hidden>Código del documento<b id="code"></b></div>
@@ -70,6 +70,8 @@ h1{font-size:23px;font-weight:400;margin:0 0 6px;line-height:1.3}
 (function () {
   var q = new URLSearchParams(location.search);
   var code = (q.get('c') || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8);
+  var key = (q.get('k') || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8);
+  var kq = key ? '&k=' + key : '';
   var title = (q.get('t') || '').slice(0, 80);
   var from = (q.get('de') || '').slice(0, 60);
   var $ = function (id) { return document.getElementById(id); };
@@ -77,16 +79,17 @@ h1{font-size:23px;font-weight:400;margin:0 0 6px;line-height:1.3}
   if (from) $('from').textContent = from + ' te compartió este documento.';
   else if (code) $('from').textContent = 'Te compartieron este documento.';
   if (title) document.title = title + ' · Docs HTML';
+  if (key) $('step3').innerHTML = '<span>¡Listo! Tu <b>clave de acceso</b> ya viene en este enlace: entras de una vez.</span>';
   if (q.get('sinapp') === '1') $('noapp').style.display = 'block';
-  if (code) { $('code').textContent = code; $('codebox').hidden = false; $('view').href = 'ver/?c=' + code; }
+  if (code) { $('code').textContent = code; $('codebox').hidden = false; $('view').href = 'ver/?c=' + code + kq; }
   else { $('open').style.display = 'none'; $('title').textContent = 'Docs HTML'; $('from').textContent = 'Documentos HTML protegidos: solo los correos que apruebes pueden abrirlos.'; $('view').lastChild.textContent = ' Entrar'; document.querySelector('.steps').style.display = 'none'; }
 
   var android = /android/i.test(navigator.userAgent);
   var fallback = location.href.split('#')[0].replace(/([?&])sinapp=1&?/, '$1').replace(/[?&]$/, '');
   fallback += (fallback.indexOf('?') >= 0 ? '&' : '?') + 'sinapp=1';
   $('open').href = android
-    ? 'intent://abrir?c=' + code + '#Intent;scheme=docshtml;package=com.docshtml.app;S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end'
-    : 'docshtml://abrir?c=' + code;
+    ? 'intent://abrir?c=' + code + kq + '#Intent;scheme=docshtml;package=com.docshtml.app;S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end'
+    : 'docshtml://abrir?c=' + code + kq;
   if (!android) $('open').style.display = 'none';
 })();
 </script>
