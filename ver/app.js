@@ -862,6 +862,15 @@ function initHome() {
   $('#btn-avatar').addEventListener('click', openAccount);
   $('#fab-new').addEventListener('click', openNewSheet);
   $('#search').addEventListener('input', renderList);
+  $('#btn-paste').innerHTML = ic('paste');
+  $('#btn-paste').addEventListener('click', async () => {
+    const t = String(await readClip() || '').trim();
+    if (!t) { snack('No hay nada copiado. Copia el número o la clave del cliente y vuelve a tocar Pegar.', 4000); return; }
+    const ph = phoneFrom(t);
+    const key = t.toUpperCase().replace(/[^0-9A-Z]/g, '');
+    $('#search').value = ph ? ph.replace(/^505(?=\d{8}$)/, '') : /^[0-9A-Z]{6,8}$/.test(key) ? key : t.slice(0, 60);
+    renderList();
+  });
   $$('#chips .chip').forEach((c) => c.addEventListener('click', () => {
     state.filter = c.dataset.f; $$('#chips .chip').forEach((x) => x.classList.toggle('active', x === c)); renderList();
   }));
@@ -936,6 +945,119 @@ async function loadHome(quiet) {
 }
 function docRole(d) { return d.owner_id === Auth.uid ? 'propietario' : (state.myShares[d.id] || 'lector'); }
 function renderList() {
+  renderDocs();
+  renderClientHits();
+}
+// ===================================================================== buscar clientes (vendedor)
+// En el buscador de arriba: número de celular, clave de acceso, nombre o correo del cliente.
+const ClientIdx = {
+  at: 0, shares: [], invites: [], loading: null,
+  load(force) {
+    if (!force && Date.now() - this.at < 60000) return Promise.resolve();
+    if (this.loading) return this.loading;
+    const ids = state.docs.filter((d) => d.owner_id === Auth.uid).map((d) => d.id);
+    if (!ids.length) { this.at = Date.now(); return Promise.resolve(); }
+    const inn = `doc_id=in.(${ids.join(',')})`;
+    this.loading = Promise.all([
+      db.select('hd_shares', `${inn}&select=doc_id,email,role,created_at,client_name,phone,expires_at,revoked_at`),
+      db.select('hd_invites', `${inn}&select=id,doc_id,key,role,client_name,phone,used_by,uses,max_uses,revoked,created_at&order=created_at.desc`).catch(() => []),
+    ]).then(([s, i]) => { this.shares = s || []; this.invites = i || []; this.at = Date.now(); })
+      .catch(() => {}).finally(() => { this.loading = null; });
+    return this.loading;
+  },
+  find(q) {
+    const raw = String(q || '').trim();
+    let qd = raw.replace(/\D/g, ''); if (qd.length === 11 && qd.startsWith('505')) qd = qd.slice(3);
+    const qk = raw.toUpperCase().replace(/[^0-9A-Z]/g, '');
+    const qt = raw.toLowerCase();
+    const digitsOnly = /^[\d\s+().-]+$/.test(raw);
+    const out = [], seen = new Set();
+    const keyOf = (s) => this.invites.find((i) => i.doc_id === s.doc_id && (i.used_by || []).includes(s.email));
+    const add = (s, inv) => { const id = s.doc_id + '|' + s.email; if (seen.has(id)) return; seen.add(id); out.push({ s, inv: inv || keyOf(s) }); };
+    for (const inv of this.invites) {
+      const byKey = qk.length >= 6 && inv.key === qk;
+      const byPhone = digitsOnly && qd.length >= 4 && String(inv.phone || '').replace(/\D/g, '').includes(qd);
+      const byName = !digitsOnly && qt.length >= 3 && (inv.client_name || '').toLowerCase().includes(qt);
+      if (!byKey && !byPhone && !byName) continue;
+      const used = this.shares.filter((s) => s.doc_id === inv.doc_id && (inv.used_by || []).includes(s.email));
+      if (used.length) used.forEach((s) => add(s, inv));
+      else if (!seen.has('inv' + inv.id)) { seen.add('inv' + inv.id); out.push({ inv }); }
+    }
+    for (const s of this.shares) {
+      const byPhone = digitsOnly && qd.length >= 4 && String(s.phone || '').replace(/\D/g, '').includes(qd);
+      const byName = !digitsOnly && qt.length >= 3 && ((s.client_name || '').toLowerCase().includes(qt) || String(s.email || '').toLowerCase().includes(qt));
+      if (byPhone || byName) add(s);
+    }
+    return out.slice(0, 30);
+  },
+};
+function renderClientHits() {
+  const q = $('#search').value.trim();
+  const box = $('#doc-list');
+  const old = $('#client-hits', box); if (old) old.remove();
+  if (!q || q.length < 3 || !state.docs.some((d) => d.owner_id === Auth.uid)) return;
+  const draw = () => {
+    if ($('#search').value.trim() !== q) return;
+    const prev = $('#client-hits', box); if (prev) prev.remove();
+    const hits = ClientIdx.find(q);
+    if (!hits.length) return;
+    const sec = el(`<div id="client-hits"><div class="sec-title" style="padding-left:16px">Clientes · ${hits.length}</div></div>`);
+    for (const h of hits) sec.appendChild(clientHitRow(h));
+    const empty = $('.empty', box); if (empty) empty.remove();
+    box.prepend(sec);
+    if (!$('.doc-item, .doc-card, .doc-row', box) && !$('.empty', box)) {
+      sec.appendChild(el(`<div style="padding:4px 16px 12px;font-size:13px;color:var(--on-2)">No hay documentos con «${esc(q)}».</div>`));
+    }
+  };
+  draw();
+  if (Date.now() - ClientIdx.at >= 60000) ClientIdx.load().then(draw);
+}
+function clientHitRow({ s, inv }) {
+  const d = state.docs.find((x) => x.id === (s ? s.doc_id : inv.doc_id));
+  const combo = d ? (((typeof Pagos !== 'undefined' && Pagos.prices && Pagos.prices[d.id]) || {}).name || d.title) : '';
+  const name = (s && s.client_name) || (inv && inv.client_name) || (s && s.email) || 'Cliente';
+  const phone = (s && s.phone) || (inv && inv.phone) || '';
+  let st = '';
+  if (s) { const off = isOff(s), due = dueOf(s); st = off ? `<b class="st-off">${s.revoked_at ? 'Acceso quitado' : 'Vencido'}${due ? ' · ' + esc(dueShort(due)) : ''}</b>` : `<span class="${dueCls(due)}">${esc(dueText(due))}</span>`; }
+  else st = '<span class="st-warn">Clave sin usar todavía</span>';
+  const row = el(`<div class="person client-hit">${avatar(name, (s && s.email) || name)}<div class="person-txt"><div>${esc(name)}</div><small>${[phone ? esc(fmtPhone(phone)) : '', esc(combo)].filter(Boolean).join(' · ')}</small><small>${st}</small></div>${inv ? `<span class="hit-key">${esc(inv.key)}</span>` : ''}<button class="icon-btn small" aria-label="Opciones">${ic('more')}</button></div>`);
+  row.addEventListener('click', () => clientSheet(d, s, inv));
+  return row;
+}
+function clientSheet(d, s, inv) {
+  if (!d) return;
+  const phone = (s && s.phone) || (inv && inv.phone) || '';
+  const name = (s && s.client_name) || (inv && inv.client_name) || (s && s.email) || 'Cliente';
+  const refresh = () => { ClientIdx.at = 0; ClientIdx.load(true).then(renderList); };
+  const renewN = async (n) => {
+    let exp = isOff(s) ? null : dueOf(s);
+    for (let i = 0; i < n; i++) exp = addMonth(exp);
+    try {
+      await db.update('hd_shares', `doc_id=eq.${d.id}&email=eq.${encodeURIComponent(s.email)}`, { expires_at: exp, revoked_at: null });
+      s.expires_at = exp; s.revoked_at = null; state.sharedDocs.add(d.id);
+      snack(`Renovado: ${name} vence el ${fmtDay(exp)}.`, 4500);
+      refresh();
+    } catch (e) { snack(e.message); }
+  };
+  const sub = [phone ? fmtPhone(phone) : '', s ? s.email : '', d.title, s ? (isOff(s) ? 'Vencido' : dueText(dueOf(s))) : 'Todavía no ha usado su clave', inv ? 'Clave ' + inv.key : ''].filter(Boolean).join('\n');
+  const items = s ? [
+    { icon: 'refresh', label: 'Renovar 1 mes', sub: `Vencería el ${fmtDay(addMonth(isOff(s) ? null : dueOf(s)))}`, onClick: () => renewN(1) },
+    { icon: 'refresh', label: 'Renovar 2 meses', onClick: () => renewN(2) },
+    { icon: 'refresh', label: 'Renovar 3 meses', onClick: () => renewN(3) },
+    typeof Pagos !== 'undefined' && { icon: 'receipt', label: 'Registrar pago con foto', sub: 'Guarda el comprobante y suma el mes', onClick: () => Pagos.manualDialog(d, s, (add) => (add ? renewN(1) : refresh())) },
+    typeof Pagos !== 'undefined' && phone && { icon: 'search', label: 'Ver sus pagos y comprobantes', onClick: () => Pagos.openAdmin(String(phone).replace(/^505/, '')) },
+    '-',
+    phone && { icon: 'money', label: 'Cobrar por WhatsApp', sub: 'Mensaje con las formas de pago', onClick: () => openWa(phone, chargeMessage(s.client_name, d.title, dueOf(s), d.id)) },
+    phone && { icon: 'phone', label: 'Escribirle por WhatsApp', onClick: () => openWa(phone, '') },
+    { icon: 'people', label: 'Abrir «Compartir» del documento', onClick: () => openShare(d) },
+  ] : [
+    { icon: 'share', label: phone ? 'Enviar enlace y clave por WhatsApp' : 'Enviar enlace y clave', onClick: () => (phone ? openWa(phone, inviteMessage(d, inv)) : Native.shareText(inviteMessage(d, inv))) },
+    { icon: 'copy', label: 'Copiar clave', onClick: () => { Native.copyText(inv.key); snack('Clave copiada.'); } },
+    { icon: 'people', label: 'Abrir «Compartir» del documento', onClick: () => openShare(d) },
+  ];
+  sheet({ title: name, sub, items: items.filter(Boolean) });
+}
+function renderDocs() {
   const q = $('#search').value.trim().toLowerCase();
   let list = state.docs;
   if (state.filter === 'mine') list = list.filter((d) => d.owner_id === Auth.uid);

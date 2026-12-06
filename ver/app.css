@@ -550,3 +550,11 @@ html.dark .pay-month .pm-price, html.dark .pay-month.on .pm-due b { color: #e1a6
 .pay-st.ok.by-own { background: #d3e3fd; color: #0b57d0; }
 html.dark .pay-st.ok.by-sys { background: #0d652d; color: #c4eed0; }
 html.dark .pay-st.ok.by-own { background: #0b3a8a; color: #d3e3fd; }
+
+/* ---------- buscar clientes por número o clave ---------- */
+#btn-paste svg.i { width: 22px; height: 22px; }
+.doc-list.grid #client-hits { grid-column: 1 / -1; }
+#client-hits { margin-bottom: 6px; border-bottom: 1px solid var(--divider); padding-bottom: 6px; }
+.client-hit { cursor: pointer; border-radius: 16px; }
+.client-hit:active { background: var(--surface-2); }
+.hit-key { flex: none; font: 600 13px "Roboto Mono", monospace; letter-spacing: 1.5px; padding: 4px 8px; border-radius: 8px; background: var(--surface-2); color: var(--on); }
