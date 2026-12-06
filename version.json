@@ -1,7 +1,7 @@
 {
-  "version": 25,
-  "nombre": "1.0.25",
+  "version": 27,
+  "nombre": "1.0.27",
   "minimo": 14,
   "apk": "DocsHTML.apk",
-  "notas": "El enlace de invitación ya trae la clave: el cliente entra de una vez. Documentos más livianos en celulares sencillos."
+  "notas": "Buscador de clientes por número o clave (con botón Pegar) para renovarles desde ahí, y botón para revisar si un comprobante ya lo mandó otro cliente."
 }
