@@ -29,35 +29,84 @@ header{text-align:center;margin-bottom:14px}
 header small{display:block;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#a5d6a7}
 header h1{font:700 30px/1.15 Georgia,"Times New Roman",serif;color:#ffe082;margin:6px 0 4px}
 header p{margin:0;color:#d7cfc0;font-size:15px}
-h2{font-size:19px;margin:22px 4px 10px;color:#fff;display:flex;align-items:center;gap:8px}
-h2 i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:14px;background:radial-gradient(circle at 35% 30%,#ffffff70 0 3px,transparent 4px),#c62828;box-shadow:0 0 0 2px #f6c453}
+h2{font-size:19px;margin:24px 4px 10px;color:#fff;display:flex;align-items:center;gap:10px}
+h2 i{font-style:normal;flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:15px;background:radial-gradient(circle at 35% 30%,#ffffff70 0 3px,transparent 4px),#c62828;box-shadow:0 0 0 2px #f6c453}
+h2 small{display:block;font-size:13px;font-weight:400;color:#c9c2b2}
 .combos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.combo{display:flex;flex-direction:column;border-radius:20px;overflow:hidden;background:linear-gradient(180deg,#17301f,#11231a);border:2px solid #f6c45399;box-shadow:0 10px 24px #0008}
+.combo{display:flex;flex-direction:column;border-radius:20px;overflow:hidden;background:linear-gradient(180deg,#17301f,#11231a);border:2px solid #f6c45366;box-shadow:0 10px 24px #0008;transition:transform .15s}
+.combo.on{border-color:#f6c453;box-shadow:0 0 0 3px #c62828,0 10px 24px #c6282866;transform:translateY(-2px)}
 .poster{position:relative;display:block;padding:0;border:0;background:#000;cursor:zoom-in}
 .poster img{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;object-position:top}
 .ver{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;gap:4px;height:30px;padding:0 12px 0 8px;border-radius:20px;background:#000a;color:#fff;font-size:13px;font-weight:700}
 .ver svg{width:18px;height:18px;fill:#fff}
-.info{padding:10px 12px 4px}
+.chk{position:absolute;left:8px;top:8px;width:32px;height:32px;border-radius:50%;display:none;place-items:center;background:#2e7d32;color:#fff;font-weight:800;font-size:18px;box-shadow:0 0 0 2px #fff}
+.combo.on .chk{display:grid}
+.info{padding:10px 12px 0}
 .info b{display:block;font-size:17px;color:#fff}
 .info small{display:block;font-size:12px;color:#c9c2b2;margin-top:2px;line-height:1.35}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:10px;border-radius:100px;font-weight:700;font-size:15px;text-decoration:none;color:#fff;border:2px solid #f6c453;text-align:center;cursor:pointer;font-family:inherit}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:10px;padding:0 14px;border-radius:100px;font-weight:700;font-size:15px;text-decoration:none;color:#fff;border:2px solid #f6c453;text-align:center;cursor:pointer;font-family:inherit}
 .btn svg{width:20px;height:20px;fill:currentColor}
 .red{background:linear-gradient(180deg,#ef5350,#c62828 60%,#9a1b1b);box-shadow:0 6px 16px #c6282855}
 .green{background:linear-gradient(180deg,#34c759,#1e9e46);box-shadow:0 6px 16px #1e9e4655}
 .dark{background:#ffffff14;border-color:#ffffff33}
+.combo.on .pick{background:linear-gradient(180deg,#34c759,#1e9e46)}
+#form[hidden]{display:none}
+.chosen{display:flex;align-items:center;gap:12px;margin-top:6px;padding:12px 14px;border-radius:18px;background:#ffffff0f;border:1px solid #f6c45366}
+.chosen img{width:54px;height:72px;object-fit:cover;object-position:top;border-radius:10px;flex:none}
+.chosen div{flex:1}
+.chosen b{display:block;font-size:17px;color:#fff}
+.chosen small{color:#c9c2b2;font-size:13px}
+.chosen button{background:none;border:0;color:#ffe082;font-weight:700;font-size:14px;cursor:pointer}
+.total{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:12px 16px;border-radius:18px;background:#ffffff0f;margin-bottom:12px}
+.total span{flex:1 0 100%;font-size:14px;color:#c9c2b2}
+.total b{font-size:30px;color:#ff8a80}
+.total small{font-size:15px;color:#c9c2b2}
 .bank{display:block;width:100%;padding:0;border:2px solid #f6c453;border-radius:20px;overflow:hidden;background:#fff;position:relative;cursor:zoom-in}
 .bank img{display:block;width:100%;height:auto}
-.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:s}
-.steps li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:#ffffff0d;border:1px solid #ffffff1a;font-size:15px;line-height:1.45;color:#e8e2d6}
-.steps li:before{content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:#2e7d32;box-shadow:0 0 0 2px #f6c45399}
-.steps b{color:#fff}
-.actions{display:grid;gap:4px;margin-top:16px}
+details.nums{margin-top:10px;padding:0 14px;border-radius:16px;background:#ffffff0f}
+details.nums summary{padding:14px 0;font-weight:700;color:#ffe082;cursor:pointer;list-style:none}
+details.nums summary::-webkit-details-marker{display:none}
+.acc{display:flex;align-items:center;gap:10px;padding:8px;margin-bottom:8px;border-radius:14px;background:#00000040}
+.acc .lg{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:12px;color:#fff}
+.acc div{flex:1;min-width:0;display:flex;flex-direction:column}
+.acc small{font-size:12px;color:#c9c2b2}
+.acc b{font:600 16px "Roboto Mono",monospace;color:#fff;word-break:break-all}
+.acc em{font-style:normal;font-size:11px;color:#a59e90}
+.cp{flex:none;width:40px;height:40px;border-radius:12px;border:0;background:#ffffff1a;cursor:pointer}
+.cp svg{width:20px;height:20px;fill:#fff}
+.card{padding:16px;border-radius:18px;background:#ffffff0f}
+label.f{display:block;margin-bottom:12px}
+label.f:last-child{margin-bottom:0}
+label.f span{display:block;font-size:13px;color:#c9c2b2;margin:0 0 6px 4px}
+label.f input{width:100%;height:50px;padding:0 14px;border-radius:14px;border:1px solid #ffffff33;background:#0b1a12;color:#fff;font-size:16px;font-family:inherit}
+label.f input:focus{outline:2px solid #f6c453;border-color:transparent}
+.hint{font-size:12px;color:#a59e90;margin:8px 4px 0;line-height:1.45}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:120px;padding:12px;border:2px dashed #ffffff40;border-radius:18px;background:#ffffff0a;text-align:center;cursor:pointer;overflow:hidden}
+.tile.wide{grid-column:1/-1;min-height:130px}
+.tile svg{width:34px;height:34px;fill:#ef5350;margin-bottom:4px}
+.tile b{font-size:15px;color:#fff;position:relative}
+.tile small{font-size:12px;color:#c9c2b2;position:relative}
+.tile input{display:none}
+.tile.done{border:2px solid #34c759}
+.tile.done img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.35}
+.tile.done svg{display:none}
+.err{color:#ff8a80;font-size:14px;min-height:20px;margin:14px 4px 0;text-align:center}
+.send{width:100%;margin:8px 0 0;min-height:58px;font-size:17px}
+.safe{text-align:center;font-size:12px;color:#a59e90;margin:8px 0 0}
+.actions{display:grid;gap:4px;margin-top:22px}
 .actions .btn{margin:6px 0;min-height:54px;font-size:16px}
 .note{text-align:center;font-size:13px;color:#bdb5a6;margin:16px 6px 0;line-height:1.5}
-.viewer{position:fixed;inset:0;z-index:50;display:none;place-items:center;padding:12px;background:#000e}
-.viewer.on{display:grid}
+.viewer,.modal{position:fixed;inset:0;z-index:50;display:none;place-items:center;padding:16px;background:#000d}
+.viewer.on,.modal.on{display:grid}
 .viewer img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px}
 .viewer button{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;border:0;background:#ffffff26;color:#fff;font-size:24px}
+.box{width:100%;max-width:420px;padding:22px 20px;border-radius:24px;background:#14281b;border:2px solid #f6c453;text-align:center;box-shadow:0 20px 50px #000a}
+.box h3{margin:4px 0 8px;font-size:22px;color:#ffe082}
+.box p{margin:0 0 6px;color:#e8e2d6;line-height:1.5}
+.bar{height:8px;border-radius:8px;background:#ffffff1a;overflow:hidden;margin:16px 0 4px}
+.bar div{height:100%;width:0;background:linear-gradient(90deg,#c62828,#f6c453);transition:width .3s}
+.big{font-size:46px;line-height:1}
 #snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#323232;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:60;display:none}
 @media (prefers-reduced-motion:reduce){.lights li{animation:none}#snow{display:none}}
@@ -70,56 +119,215 @@ h2 i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;pla
 <main>
   <header><small>Streaming Nicaragua</small><h1>🎄 Contrate su combo</h1><p>Todas sus plataformas en un solo plan. Se activa al instante.</p></header>
 
-  <h2><i>1</i>Elija su combo</h2>
+  <h2><i>1</i><span>Elija su combo<small>Toque «Contratar» · «Ver» o doble toque para verlo grande</small></span></h2>
   <div class="combos">
-    <article class="combo">
-      <button class="poster" data-img="../ver/img/combo-380.jpg" aria-label="Ver Combo 380 en grande"><img src="../ver/img/combo-380-mini.jpg" alt="Combo 380" width="440" height="586" decoding="async"><span class="ver"><svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>Ver</span></button>
+    <article class="combo" data-id="f1e93b0b-246c-4e2e-884f-0b3d4cf00e37">
+      <button class="poster" data-img="../ver/img/combo-380.jpg" aria-label="Ver Combo 380 en grande"><img src="../ver/img/combo-380-mini.jpg" alt="Combo 380" width="440" height="586" decoding="async"><span class="ver"><svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>Ver</span><span class="chk">✓</span></button>
       <div class="info"><b>Combo 380</b><small>C$380 al mes · 24 plataformas</small></div>
-      <a class="btn red" href="../ver/?pagar=f1e93b0b-246c-4e2e-884f-0b3d4cf00e37">Contratar 380</a>
+      <button class="btn red pick">Contratar 380</button>
     </article>
-    <article class="combo">
-      <button class="poster" data-img="../ver/img/combo-180.jpg" aria-label="Ver Combo 180 en grande"><img src="../ver/img/combo-180-mini.jpg" alt="Combo 180" width="440" height="586" decoding="async"><span class="ver"><svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>Ver</span></button>
-      <div class="info"><b>Combo 180</b><small>C$180 al mes · Netflix, HBO, ViX y más</small></div>
-      <a class="btn red" href="../ver/?pagar=32af0068-d7e0-40f9-ad5d-c7ac2b14e475">Contratar 180</a>
+    <article class="combo" data-id="32af0068-d7e0-40f9-ad5d-c7ac2b14e475">
+      <button class="poster" data-img="../ver/img/combo-180.jpg" aria-label="Ver Combo 180 en grande"><img src="../ver/img/combo-180-mini.jpg" alt="Combo 180" width="440" height="586" decoding="async"><span class="ver"><svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>Ver</span><span class="chk">✓</span></button>
+      <div class="info"><b>Combo 180</b><small>C$180 al mes · Netflix, HBO, ViX, Paramount+ e IPTV</small></div>
+      <button class="btn red pick">Contratar 180</button>
     </article>
   </div>
 
-  <h2><i>2</i>Pague a una de las cuentas</h2>
-  <button class="bank" data-img="../ver/img/cuentas.jpg" aria-label="Ver cuentas en grande"><img src="../ver/img/cuentas-mini.jpg" alt="Cuentas bancarias" width="440" height="587" loading="lazy" decoding="async"><span class="ver"><svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>Ver</span></button>
+  <section id="form" hidden>
+    <div class="chosen"><img alt=""><div><b></b><small></small></div><button id="change">Cambiar</button></div>
 
-  <h2><i>3</i>¿Cómo contratar?</h2>
-  <ol class="steps">
-    <li><span>Toque <b>«Contratar»</b> en el combo que eligió.</span></li>
-    <li><span><b>Cree su cuenta</b> con su correo y una contraseña (o inicie sesión).</span></li>
-    <li><span>Suba su <b>cédula</b> (las 2 caras) y la <b>foto del comprobante</b>. Si todo está bien, <b>se activa al instante</b>.</span></li>
-  </ol>
+    <h2><i>2</i><span>Pague a una de las cuentas</span></h2>
+    <div class="total"><span>Total a pagar · 1 mes</span><b id="t-nio"></b><small id="t-usd"></small></div>
+    <button class="bank" data-img="../ver/img/cuentas.jpg" aria-label="Ver cuentas en grande"><img src="../ver/img/cuentas-mini.jpg" alt="Cuentas bancarias" width="440" height="587" loading="lazy" decoding="async"><span class="ver"><svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>Ver</span></button>
+    <details class="nums"><summary>📋 Copiar un número de cuenta</summary><div class="acc"><span class="lg" style="background:#00843d">BP</span><div><small>Banpro · Córdobas</small><b>10022300117604</b><em>Javier de Jesus Flores Sanchez</em></div><button class="cp" data-v="10022300117604" aria-label="Copiar"><svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg></button></div><div class="acc"><span class="lg" style="background:#2e9d4f">BP</span><div><small>Billetera Banpro · Córdobas</small><b>55037785</b><em>Duglass Castro</em></div><button class="cp" data-v="55037785" aria-label="Copiar"><svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg></button></div><div class="acc"><span class="lg" style="background:#e4002b">BAC</span><div><small>BAC · Córdobas</small><b>367522844</b><em>Javier de Jesus Flores Sanchez</em></div><button class="cp" data-v="367522844" aria-label="Copiar"><svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg></button></div><div class="acc"><span class="lg" style="background:#00845a">LF</span><div><small>Lafise · Córdobas</small><b>130086171</b><em>Javier de Jesus Flores Sanchez</em></div><button class="cp" data-v="130086171" aria-label="Copiar"><svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg></button></div><div class="acc"><span class="lg" style="background:#e4002b">BAC</span><div><small>BAC · Dólares</small><b>368769220</b><em>Javier de Jesus Flores Sanchez</em></div><button class="cp" data-v="368769220" aria-label="Copiar"><svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg></button></div><div class="acc"><span class="lg" style="background:#00845a">LF</span><div><small>Lafise · Dólares</small><b>119203250</b><em>Javier de Jesus Flores Sanchez</em></div><button class="cp" data-v="119203250" aria-label="Copiar"><svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg></button></div></details>
+
+    <h2><i>3</i><span>Sus datos<small>Con este correo y contraseña entrará a ver su combo</small></span></h2>
+    <div class="card">
+      <label class="f"><span>Nombre completo</span><input id="nm" autocomplete="name"></label>
+      <label class="f"><span>Número de celular</span><input id="ph" type="tel" inputmode="tel" placeholder="8888 8888" autocomplete="tel"></label>
+      <label class="f"><span>Correo electrónico</span><input id="em" type="email" inputmode="email" autocomplete="email" placeholder="sucorreo@gmail.com"></label>
+      <label class="f"><span>Contraseña (mínimo 6 letras o números)</span><input id="pw" type="password" autocomplete="new-password"></label>
+      <p class="hint">Si ya tiene cuenta en nuestra app, use el mismo correo y su misma contraseña.</p>
+    </div>
+
+    <h2><i>4</i><span>Su cédula (las 2 caras)<small>Se pide una sola vez. Solo la ve el vendedor.</small></span></h2>
+    <div class="tiles">
+      <label class="tile" id="t-cf"><svg viewBox="0 0 24 24"><path d="M12 15.2A3.2 3.2 0 1 0 12 8.8a3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg><b>Frente</b><small>Toque para subir</small><input type="file" accept="image/*" id="cf"></label>
+      <label class="tile" id="t-cb"><svg viewBox="0 0 24 24"><path d="M12 15.2A3.2 3.2 0 1 0 12 8.8a3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg><b>Atrás</b><small>Toque para subir</small><input type="file" accept="image/*" id="cb"></label>
+    </div>
+
+    <h2><i>5</i><span>Foto del comprobante<small>Que se vean el monto y la fecha</small></span></h2>
+    <div class="tiles"><label class="tile wide" id="t-vo"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm4 18H6V4h7v5h5v11zM8 15h2.5v3h3v-3H16l-4-4-4 4z"/></svg><b>Subir comprobante</b><small>Captura o foto de la transferencia</small><input type="file" accept="image/*" id="vo"></label></div>
+
+    <p class="err" id="err"></p>
+    <button class="btn red send" id="send"><svg viewBox="0 0 24 24"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg><span>Enviar pago</span></button>
+    <p class="safe">⚡ Si todo está bien, se activa al instante · 🔒 Sus fotos son privadas</p>
+  </section>
 
   <div class="actions">
     <a class="btn green" href="https://wa.me/50588449696?text=Hola%2C%20quiero%20contratar%20un%20combo%20%F0%9F%8E%84"><svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z"/></svg>WhatsApp 8844 9696</a>
     <button class="btn dark" id="share"><svg viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11A2.99 2.99 0 0 0 21 5a3 3 0 1 0-5.91.7L8.04 9.81A2.99 2.99 0 0 0 3 12a3 3 0 0 0 5.04 2.19l7.12 4.16c-.05.21-.08.43-.08.65A2.92 2.92 0 1 0 18 16.08z"/></svg>Compartir este enlace</button>
   </div>
-  <p class="note">¿Tiene dudas? Escríbanos por WhatsApp al <b>8844 9696</b> y le ayudamos.</p>
+  <p class="note">¿Ya es cliente? <a href="../ver/" style="color:#ffe082">Entre aquí a ver su combo</a>.<br>¿Dudas? Escríbanos al <b>8844 9696</b>.</p>
 </main>
 <div class="viewer" id="viewer"><img alt=""><button aria-label="Cerrar">×</button></div>
-<div class="toast" id="toast">Enlace copiado</div>
+<div class="modal" id="modal"><div class="box" id="mbox"></div></div>
+<div class="toast" id="toast"></div>
 <script>
 (function () {
-  var v = document.getElementById('viewer'), vi = v.querySelector('img');
+  var SB = 'https://gkxydngfjjhsrvsmfjeg.supabase.co', KEY = 'sb_publishable_lRBSauR5Bjxr0TPKxe1Jdg__ezKB-_f', FN = SB + '/functions/v1/hd-pagos', WA = '50588449696';
+  var COMBOS = {"f1e93b0b-246c-4e2e-884f-0b3d4cf00e37": {"name": "Combo 380", "nio": 380, "usd": 10, "img": "combo-380"}, "32af0068-d7e0-40f9-ad5d-c7ac2b14e475": {"name": "Combo 180", "nio": 180, "usd": 5, "img": "combo-180"}};
+  var $ = function (s) { return document.querySelector(s); };
+  var st = { combo: null, cf: null, cb: null, vo: null };
+  var toast = function (t) { var e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { e.style.display = 'none'; }, 2200); };
+  // ver imágenes en grande
+  var v = $('#viewer'), vi = v.querySelector('img');
   function show(src) { vi.src = src; v.classList.add('on'); }
   v.addEventListener('click', function () { v.classList.remove('on'); vi.removeAttribute('src'); });
   document.querySelectorAll('[data-img]').forEach(function (b) { b.addEventListener('click', function () { show(b.getAttribute('data-img')); }); });
-  var url = 'https://jjfs892009-byte.github.io/docs-html-web/contratar/', text = '🎄 Streaming Nicaragua: todas sus plataformas en un solo combo. Vea los combos y contrate aquí: ' + url;
-  document.getElementById('share').addEventListener('click', function () {
-    if (navigator.share) { navigator.share({ title: 'Streaming Nicaragua', text: text }).catch(function () {}); return; }
-    var done = function () { var t = document.getElementById('toast'); t.style.display = 'block'; setTimeout(function () { t.style.display = 'none'; }, 2200); };
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () { prompt('Copie el enlace:', url); }); else prompt('Copie el enlace:', url);
+  // elegir combo
+  function pick(id, scroll) {
+    var c = COMBOS[id]; if (!c) return;
+    st.combo = id;
+    document.querySelectorAll('.combo').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-id') === id); });
+    $('#form').hidden = false;
+    $('.chosen img').src = '../ver/img/' + c.img + '-mini.jpg';
+    $('.chosen b').textContent = c.name;
+    $('.chosen small').textContent = 'C$' + c.nio + ' al mes';
+    $('#t-nio').textContent = 'C$' + c.nio;
+    $('#t-usd').textContent = 'ó $' + c.usd;
+    $('#send span').textContent = 'Enviar pago · C$' + c.nio;
+    if (scroll) setTimeout(function () { $('#form').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+  }
+  document.querySelectorAll('.combo').forEach(function (a) {
+    a.querySelector('.pick').addEventListener('click', function () { pick(a.getAttribute('data-id'), true); });
   });
-  var c = document.getElementById('snow');
-  if (!c.getContext || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
-  var x = c.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1), w = 0, h = 0, f = [];
-  function size() { w = c.width = innerWidth * dpr; h = c.height = innerHeight * dpr; }
+  $('#change').addEventListener('click', function () { document.querySelector('.combos').scrollIntoView({ behavior: 'smooth' }); });
+  var q = new URLSearchParams(location.search).get('combo');
+  if (q && COMBOS[q]) pick(q, false);
+  // copiar cuentas
+  document.querySelectorAll('.cp').forEach(function (b) { b.addEventListener('click', function () {
+    var t = b.getAttribute('data-v');
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('Copiado: ' + t); }, function () { prompt('Copie:', t); }); else prompt('Copie:', t);
+  }); });
+  // fotos
+  function tile(inp, key, label) {
+    $('#' + inp).addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0]; if (!f) return;
+      st[key] = f;
+      var t = $('#t-' + inp); t.classList.add('done');
+      var im = t.querySelector('img'); if (!im) { im = document.createElement('img'); t.insertBefore(im, t.firstChild); }
+      im.src = URL.createObjectURL(f);
+      t.querySelector('small').textContent = label + ' ✓';
+    });
+  }
+  tile('cf', 'cf', 'Lista'); tile('cb', 'cb', 'Lista'); tile('vo', 'vo', 'Comprobante listo');
+  // compartir
+  var URL_ = 'https://jjfs892009-byte.github.io/docs-html-web/contratar/', text = '🎄 Streaming Nicaragua: todas sus plataformas en un solo combo. Vea los combos y contrate aquí: ' + URL_;
+  $('#share').addEventListener('click', function () {
+    if (navigator.share) { navigator.share({ title: 'Streaming Nicaragua', text: text }).catch(function () {}); return; }
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast('Enlace copiado'); }, function () { prompt('Copie el enlace:', URL_); }); else prompt('Copie el enlace:', URL_);
+  });
+
+  // ---------------------------------------------------------------- enviar el pago
+  function err(t) { $('#err').textContent = t || ''; }
+  function modal(html) { $('#mbox').innerHTML = html; $('#modal').classList.add('on'); }
+  function prog(t, p) { modal('<div class="big">🎄</div><h3>Enviando su pago</h3><p>' + t + '</p><div class="bar"><div style="width:' + Math.round(p * 100) + '%"></div></div>'); }
+  async function call(path, body, token) {
+    var r = await fetch(SB + path, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || KEY) }, body: JSON.stringify(body) });
+    var d = null; try { d = await r.json(); } catch (e) {}
+    return { ok: r.ok, status: r.status, d: d || {} };
+  }
+  function msg(d, s) { var m = (d && (d.error_description || d.msg || d.message || d.error)) || ('Error ' + s); return String(m); }
+  async function login(email, pw, name) {
+    var r = await call('/auth/v1/token?grant_type=password', { email: email, password: pw });
+    if (r.ok) return r.d;
+    var s = await call('/auth/v1/signup', { email: email, password: pw, data: { name: name } });
+    if (s.ok && s.d.access_token) return s.d;
+    if (s.ok) { r = await call('/auth/v1/token?grant_type=password', { email: email, password: pw }); if (r.ok) return r.d; }
+    var m = msg(s.d, s.status);
+    if (/already|registered|exists/i.test(m)) throw new Error('Ese correo ya tiene cuenta. Escriba su misma contraseña de siempre.');
+    if (/password/i.test(m)) throw new Error('La contraseña debe tener al menos 6 letras o números.');
+    if (/email/i.test(m)) throw new Error('Revise que el correo esté bien escrito.');
+    throw new Error(m);
+  }
+  // achica fotos grandes (más rápido con datos móviles)
+  function shrink(file, max) {
+    return new Promise(function (res) {
+      if (!/^image\//.test(file.type) || file.size < 1.5e6) return res(file);
+      var img = new Image(), u = URL.createObjectURL(file);
+      img.onload = function () {
+        var s = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(function (b) { URL.revokeObjectURL(u); res(b && b.size < file.size ? new File([b], 'foto.jpg', { type: 'image/jpeg' }) : file); }, 'image/jpeg', 0.88);
+      };
+      img.onerror = function () { res(file); };
+      img.src = u;
+    });
+  }
+  async function upload(path, file, token) {
+    var r = await fetch(SB + '/storage/v1/object/hd-pagos/' + path.split('/').map(encodeURIComponent).join('/'), { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + token, 'Content-Type': file.type || 'image/jpeg', 'x-upsert': 'false' }, body: file });
+    if (!r.ok) { var d = null; try { d = await r.json(); } catch (e) {} throw new Error('No se pudo subir la foto: ' + msg(d, r.status)); }
+  }
+  var ext = function (f) { return ((f.type || '').split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '').slice(0, 5) || 'jpg'; };
+  var rid = function () { return Math.random().toString(36).slice(2, 10); };
+  var fmt = function (s) { try { return new Date(s).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } };
+
+  $('#send').addEventListener('click', async function () {
+    err('');
+    var name = $('#nm').value.trim(), phone = $('#ph').value.replace(/\D/g, '').replace(/^505(?=\d{8}$)/, ''), email = $('#em').value.trim().toLowerCase(), pw = $('#pw').value;
+    if (!st.combo) return err('Elija su combo.');
+    if (name.length < 3) return err('Escriba su nombre completo.');
+    if (phone.length < 8) return err('Escriba su número de celular.');
+    if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)) return err('Escriba bien su correo electrónico.');
+    if (pw.length < 6) return err('La contraseña debe tener al menos 6 letras o números.');
+    if (!st.vo) return err('Suba la foto del comprobante.');
+    try {
+      prog('Preparando su cuenta…', 0.05);
+      var ses = await login(email, pw, name), tok = ses.access_token, uid = ses.user && ses.user.id;
+      if (!tok || !uid) throw new Error('No se pudo entrar con ese correo.');
+      // la sesión queda guardada: al abrir la app web ya entra con su cuenta
+      try { localStorage.setItem('hd_session', JSON.stringify({ access_token: tok, refresh_token: ses.refresh_token, expires_at: ses.expires_at || Math.floor(Date.now() / 1000) + (ses.expires_in || 3600), user: ses.user })); } catch (e) {}
+      // cédula
+      var have = null;
+      try { var g = await fetch(SB + '/rest/v1/hd_client_ids?user_id=eq.' + uid + '&select=front_path,back_path', { headers: { apikey: KEY, Authorization: 'Bearer ' + tok } }); have = (await g.json())[0] || null; } catch (e) {}
+      var hasCed = have && have.front_path && have.back_path;
+      if (!hasCed && (!st.cf || !st.cb)) { $('#modal').classList.remove('on'); return err('Suba las fotos de su cédula: el frente y la parte de atrás.'); }
+      if (st.cf && st.cb) {
+        prog('Subiendo su cédula…', 0.2);
+        var cf = await shrink(st.cf, 1600), cb = await shrink(st.cb, 1600);
+        var fp = uid + '/cedula-frente-' + Date.now() + '.' + ext(cf), bp = uid + '/cedula-reverso-' + Date.now() + '.' + ext(cb);
+        await upload(fp, cf, tok); await upload(bp, cb, tok);
+        var u = await fetch(SB + '/rest/v1/hd_client_ids', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json', Prefer: 'return=minimal,resolution=merge-duplicates' }, body: JSON.stringify({ user_id: uid, email: email, full_name: name, front_path: fp, back_path: bp, updated_at: new Date().toISOString() }) });
+        if (!u.ok) throw new Error('No se pudo guardar su cédula. Inténtelo de nuevo.');
+      }
+      prog('Subiendo el comprobante…', 0.45);
+      var vo = st.vo.size > 4e6 ? await shrink(st.vo, 2200) : st.vo;
+      var path = uid + '/' + Date.now() + '-' + rid() + '.' + ext(vo);
+      await upload(path, vo, tok);
+      prog('Verificando el pago… (puede tardar hasta 1 minuto)', 0.7);
+      var r = await call('/functions/v1/hd-pagos', { action: 'submit', doc_id: st.combo, months: 1, method: '', image_path: path, ocr_text: '', phone: phone, client_name: name }, tok);
+      if (!r.ok || r.d.error) throw new Error(msg(r.d, r.status));
+      var p = r.d.payment || {}, c = COMBOS[st.combo];
+      if (p.status === 'aprobado') {
+        modal('<div class="big">✅</div><h3>¡Pago aprobado!</h3><p>Su <b>' + c.name + '</b> ya está activo hasta el <b>' + fmt(p.new_expires) + '</b>.</p><p>Entre con su correo <b>' + email + '</b> para ver sus cuentas.</p><a class="btn red" href="../ver/">Abrir mi combo</a>');
+      } else {
+        modal('<div class="big">📩</div><h3>Comprobante recibido</h3><p>Lo revisaremos pronto y se le activará su <b>' + c.name + '</b>. Le avisaremos en la app, en «Mis pagos».</p><a class="btn red" href="../ver/">Ver mi cuenta</a><a class="btn green" href="https://wa.me/' + WA + '?text=' + encodeURIComponent('Hola, envié mi comprobante del ' + c.name + '. Mi correo es ' + email) + '">Avisar por WhatsApp</a>');
+      }
+    } catch (e) {
+      $('#modal').classList.remove('on');
+      err(e.message || 'No se pudo enviar. Revise su conexión e inténtelo de nuevo.');
+    }
+  });
+
+  // nieve
+  var cv = document.getElementById('snow');
+  if (!cv.getContext || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  var x = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1), w = 0, h = 0, f = [];
+  function size() { w = cv.width = innerWidth * dpr; h = cv.height = innerHeight * dpr; }
   size(); addEventListener('resize', size);
-  for (var i = 0; i < 36; i++) f.push({ x: Math.random() * w, y: Math.random() * h, r: (Math.random() * 2 + 0.8) * dpr, s: (Math.random() * 0.6 + 0.35) * dpr, d: Math.random() * 6.3 });
+  for (var i = 0; i < 32; i++) f.push({ x: Math.random() * w, y: Math.random() * h, r: (Math.random() * 2 + 0.8) * dpr, s: (Math.random() * 0.6 + 0.35) * dpr, d: Math.random() * 6.3 });
   function step() {
     if (!document.hidden) {
       x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.8)'; x.beginPath();
