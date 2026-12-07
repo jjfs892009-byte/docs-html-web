@@ -1,7 +1,7 @@
 {
-  "version": 28,
-  "nombre": "1.0.28",
+  "version": 29,
+  "nombre": "1.0.29",
   "minimo": 14,
   "apk": "DocsHTML.apk",
-  "notas": "Página de cobros con adornos de Navidad."
+  "notas": "Pago más sencillo con las imágenes de los combos y nuevo botón «Administrar» en el menú."
 }
