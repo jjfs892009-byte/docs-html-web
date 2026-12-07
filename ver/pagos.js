@@ -195,19 +195,14 @@ const Pagos = {
           ? `<div class="pp-status off">${ic('block')}<span>Su <b>${esc(c.name)}</b> está vencido. Páguelo y se activa al instante.</span></div>`
           : `<div class="pp-status new">${ic('bolt')}<span>Va a cambiarse al <b>${esc(c.name)}</b>.</span></div>`;
       body.innerHTML = `${status}
-        ${step('Elija su combo', 'Toque la imagen del combo que quiere pagar')}
+        ${step('Elija su combo', 'Un toque para elegirlo · doble toque o «Ver» para verlo grande')}
         <div class="pp-combos">${this.combos.map((x) => `<button class="pp-combo ${x.doc_id === c.doc_id ? 'on' : ''}" data-doc="${esc(x.doc_id)}">
           ${x.poster_mini ? `<img src="${esc(x.poster_mini)}" alt="${esc(x.name)}" loading="lazy" decoding="async">` : `<div class="pp-noimg">${esc(x.name)}</div>`}
           <span class="pp-check">${ic('check')}</span>
-          ${x.poster ? `<span class="pp-zoom" data-img="${esc(x.poster)}" role="button" aria-label="Ver grande">${ic('search')}</span>` : ''}
+          ${x.poster ? `<span class="pp-zoom" data-img="${esc(x.poster)}" role="button">${ic('eye')}Ver</span>` : ''}
           <span class="pp-cname"><b>${esc(x.name)}</b><small>${money(priceOf(x, 'NIO'), 'NIO')} al mes${x.owned ? ' · Su combo' : ''}</small></span></button>`).join('')}</div>
-        ${step(renew ? '¿Cuántos meses quiere aumentar?' : '¿Cuántos meses quiere pagar?', renew ? `Se suman a su fecha actual (${esc(fmtDay(c.expires_at))})` : 'Empiezan a contar desde hoy')}
-        <div class="pay-months">${[1, 2, 3].map((k) => `<button class="pay-month ${k === m ? 'on' : ''}" data-m="${k}">
-          <b>${renew ? '+' : ''}${k} mes${k > 1 ? 'es' : ''}</b>
-          <span class="pm-price">${money(nio * k, 'NIO')}</span>${usd ? `<small>ó ${money(usd * k, 'USD')}</small>` : ''}
-          <span class="pm-due">Vence el<br><b>${esc(fmtDay(this.newDue(c, k)))}</b></span></button>`).join('')}</div>
         ${step('Pague a una de las cuentas')}
-        <div class="pp-total"><span>Total a pagar</span><b>${money(nio * m, 'NIO')}</b>${usd ? `<small>ó ${money(usd * m, 'USD')}</small>` : ''}</div>
+        <div class="pp-total"><span>Total a pagar · 1 mes</span><b>${money(nio * m, 'NIO')}</b>${usd ? `<small>ó ${money(usd * m, 'USD')}</small>` : ''}<em>${ic('bolt')}Si paga ahora, su combo vence el <b>${esc(fmtDay(this.newDue(c, m)))}</b></em></div>
         ${bank ? `<button class="pp-bank" data-img="${esc(bank)}"><img src="${esc(bank.replace(/\.jpg$/, '-mini.jpg'))}" alt="Cuentas bancarias" loading="lazy" decoding="async"><span>${ic('search')} Toque para ver grande</span></button>` : ''}
         <details class="pp-nums" ${bank ? '' : 'open'}><summary>${ic('copy')} Copiar un número de cuenta</summary>
           <div class="pp-accs">${(c.accounts || []).map((a) => `<div class="pp-acc" style="--bk:${bankOf(a).color}"><span class="pay-acc-logo">${esc(bankOf(a).short)}</span><div><b>${esc(a.label)}</b><span class="pp-num">${esc(a.number)}</span></div><button class="icon-btn small cp" data-v="${esc(a.number)}" aria-label="Copiar">${ic('copy')}</button></div>`).join('')}</div>
@@ -223,9 +218,10 @@ const Pagos = {
         : `<div class="pay-card"><div class="pay-ced-ok">${ic('shield')}<span>Cédula ya registrada</span><button class="btn-text ced-change">Cambiar</button></div></div>`}
         ${step('Foto del comprobante', 'Que se vean el monto y la fecha')}
         <label class="pp-tile wide ${st.file ? 'done' : ''}">${st.file ? `<img src="${thumb(st.file)}" alt="">` : ic('upload')}<b>${st.file ? 'Comprobante listo ✓' : 'Subir comprobante'}</b><small>${st.file ? 'Toque para cambiarlo' : 'Captura o foto de la transferencia'}</small><input type="file" accept="image/*" class="vou" hidden></label>
+        <p class="pay-safe pp-safe">${ic('bolt')}Si todo está bien, se activa al instante. ${ic('lock')}Sus fotos son privadas.</p>
+        <div class="pp-help"><button class="btn-tonal pp-wa">${ic('chat')}WhatsApp</button><button class="btn-tonal pp-share">${ic('share')}Compartir</button></div>
         <div class="pp-foot"><p class="form-err"></p>
-          <button class="pay-send">${ic('send')}<span>Enviar pago · ${money(nio * m, 'NIO')}</span></button>
-          <p class="pay-safe">${ic('bolt')}Si todo está bien, se activa al instante. ${ic('lock')}Sus fotos son privadas.</p></div>`;
+          <button class="pay-send">${ic('send')}<span>Enviar pago · ${money(nio * m, 'NIO')}</span></button></div>`;
       const ph = $('.ph', body), nm = $('.nm', body);
       ph.value = st.phone != null ? st.phone : fmtPhone(normPhone(c.phone)) || '';
       nm.value = st.name != null ? st.name : (ced && ced.full_name) || c.client_name || Auth.name || '';
@@ -234,16 +230,21 @@ const Pagos = {
       $$('.pp-combo', body).forEach((b) => b.addEventListener('click', (e) => {
         const z = e.target.closest('.pp-zoom');
         if (z) { this.viewImg(z.dataset.img); return; }
+        const x = this.combos.find((k) => k.doc_id === b.dataset.doc);
+        const now = Date.now(), dbl = st.lastTap && st.lastTap.doc === b.dataset.doc && now - st.lastTap.t < 380;
+        st.lastTap = { doc: b.dataset.doc, t: now };
+        if (dbl && x && x.poster) { this.viewImg(x.poster); return; }
         if (b.dataset.doc === st.combo.doc_id) return;
         st.combo = this.combos.find((x) => x.doc_id === b.dataset.doc); draw();
       }));
       const bk = $('.pp-bank', body); if (bk) bk.addEventListener('click', () => this.viewImg(bk.dataset.img));
       $$('.pp-acc .cp', body).forEach((b) => b.addEventListener('click', () => copyVal(b.dataset.v)));
-      $$('.pay-month', body).forEach((b) => b.addEventListener('click', () => { st.months = Number(b.dataset.m) || 1; draw(); }));
-      const onFile = (sel, key) => { const i = $(sel, body); if (i) i.addEventListener('change', () => { if (i.files && i.files[0]) { st[key] = i.files[0]; draw(); } }); };
+            const onFile = (sel, key) => { const i = $(sel, body); if (i) i.addEventListener('change', () => { if (i.files && i.files[0]) { st[key] = i.files[0]; draw(); } }); };
       onFile('input.vou', 'file'); onFile('input.ced-f', 'cedF'); onFile('input.ced-b', 'cedB');
       const cc = $('.ced-change', body); if (cc) cc.addEventListener('click', () => { st.cedEdit = true; draw(); });
       $('.pay-send', body).addEventListener('click', () => this.send(st, body, L));
+      $('.pp-wa', body).addEventListener('click', () => openWa(PAY_WA, `Hola, quiero contratar el ${c.name}.`));
+      $('.pp-share', body).addEventListener('click', () => Native.shareText(`🎄 *Streaming Nicaragua*\nVea los combos y contrate aquí:\n${typeof CONTRACT_URL !== 'undefined' ? CONTRACT_URL : ''}\n\n💬 WhatsApp: https://wa.me/505${PAY_WA.replace(/^505/, '')}`));
     };
     draw();
   },

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Streaming Nicaragua · Contrate su combo</title>
+<meta name="description" content="Todas sus plataformas en un solo combo. Elija su combo, pague y se activa al instante.">
+<meta property="og:title" content="🎄 Streaming Nicaragua · Contrate su combo">
+<meta property="og:description" content="Combo 380 (24 plataformas) y Combo 180. Pague, suba su comprobante y se activa al instante.">
+<meta property="og:image" content="https://jjfs892009-byte.github.io/docs-html-web/ver/img/combo-380-mini.jpg">
+<meta name="theme-color" content="#0b1a12">
+<link rel="icon" href="../icono.png">
+<style>
+*{box-sizing:border-box}
+html{color-scheme:dark}
+html,body{margin:0;min-height:100%;color:#f4efe6;font-family:Roboto,system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+body{position:relative;overflow-x:hidden;background:radial-gradient(600px 420px at 10% 0%,#c6282840,transparent 70%),radial-gradient(560px 420px at 95% 18%,#1b8a3a45,transparent 70%),#0b1a12}
+.lights{position:absolute;top:-6px;left:0;right:0;margin:0;padding:0;list-style:none;display:flex;justify-content:space-between;overflow:hidden;height:46px;z-index:4;pointer-events:none}
+.lights:before{content:"";position:absolute;left:-10px;right:-10px;top:4px;height:16px;border-bottom:2px solid #3b4a3b;border-radius:0 0 50% 50%/0 0 100% 100%}
+.lights li{position:relative;flex:none;width:10px;height:17px;margin-top:16px;border-radius:50%;background:var(--c);box-shadow:0 3px 14px 2px var(--c);animation:blink 1.6s ease-in-out infinite;animation-delay:var(--d)}
+.lights li:nth-child(odd){margin-top:12px}
+.lights li:before{content:"";position:absolute;top:-6px;left:2px;width:6px;height:6px;border-radius:2px;background:#555}
+@keyframes blink{50%{opacity:.35}}
+.pine{position:absolute;top:22px;width:92px;opacity:.85;z-index:1;pointer-events:none}
+.pine svg{width:100%;height:auto;display:block}
+.pine.l{left:-6px}.pine.r{right:-6px;transform:scaleX(-1)}
+main{position:relative;z-index:2;max-width:560px;margin:0 auto;padding:60px 14px 30px}
+header{text-align:center;margin-bottom:14px}
+header small{display:block;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#a5d6a7}
+header h1{font:700 30px/1.15 Georgia,"Times New Roman",serif;color:#ffe082;margin:6px 0 4px}
+header p{margin:0;color:#d7cfc0;font-size:15px}
+h2{font-size:19px;margin:22px 4px 10px;color:#fff;display:flex;align-items:center;gap:8px}
+h2 i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:14px;background:radial-gradient(circle at 35% 30%,#ffffff70 0 3px,transparent 4px),#c62828;box-shadow:0 0 0 2px #f6c453}
+.combos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.combo{display:flex;flex-direction:column;border-radius:20px;overflow:hidden;background:linear-gradient(180deg,#17301f,#11231a);border:2px solid #f6c45399;box-shadow:0 10px 24px #0008}
+.poster{position:relative;display:block;padding:0;border:0;background:#000;cursor:zoom-in}
+.poster img{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;object-position:top}
+.ver{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;gap:4px;height:30px;padding:0 12px 0 8px;border-radius:20px;background:#000a;color:#fff;font-size:13px;font-weight:700}
+.ver svg{width:18px;height:18px;fill:#fff}
+.info{padding:10px 12px 4px}
+.info b{display:block;font-size:17px;color:#fff}
+.info small{display:block;font-size:12px;color:#c9c2b2;margin-top:2px;line-height:1.35}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:10px;border-radius:100px;font-weight:700;font-size:15px;text-decoration:none;color:#fff;border:2px solid #f6c453;text-align:center;cursor:pointer;font-family:inherit}
+.btn svg{width:20px;height:20px;fill:currentColor}
+.red{background:linear-gradient(180deg,#ef5350,#c62828 60%,#9a1b1b);box-shadow:0 6px 16px #c6282855}
+.green{background:linear-gradient(180deg,#34c759,#1e9e46);box-shadow:0 6px 16px #1e9e4655}
+.dark{background:#ffffff14;border-color:#ffffff33}
+.bank{display:block;width:100%;padding:0;border:2px solid #f6c453;border-radius:20px;overflow:hidden;background:#fff;position:relative;cursor:zoom-in}
+.bank img{display:block;width:100%;height:auto}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:#ffffff0d;border:1px solid #ffffff1a;font-size:15px;line-height:1.45;color:#e8e2d6}
+.steps li:before{content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:#2e7d32;box-shadow:0 0 0 2px #f6c45399}
+.steps b{color:#fff}
+.actions{display:grid;gap:4px;margin-top:16px}
+.actions .btn{margin:6px 0;min-height:54px;font-size:16px}
+.note{text-align:center;font-size:13px;color:#bdb5a6;margin:16px 6px 0;line-height:1.5}
+.viewer{position:fixed;inset:0;z-index:50;display:none;place-items:center;padding:12px;background:#000e}
+.viewer.on{display:grid}
+.viewer img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px}
+.viewer button{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;border:0;background:#ffffff26;color:#fff;font-size:24px}
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#323232;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:60;display:none}
+@media (prefers-reduced-motion:reduce){.lights li{animation:none}#snow{display:none}}
+</style>
+</head>
+<body>
+<ul class="lights" aria-hidden="true"><li style="--c:#ff3b3b;--d:0.00s"></li><li style="--c:#ffd23f;--d:0.37s"></li><li style="--c:#3ddc84;--d:0.74s"></li><li style="--c:#3fa9ff;--d:1.11s"></li><li style="--c:#ff7ad9;--d:1.48s"></li><li style="--c:#ff3b3b;--d:0.25s"></li><li style="--c:#ffd23f;--d:0.62s"></li><li style="--c:#3ddc84;--d:0.99s"></li><li style="--c:#3fa9ff;--d:1.36s"></li><li style="--c:#ff7ad9;--d:0.13s"></li><li style="--c:#ff3b3b;--d:0.50s"></li><li style="--c:#ffd23f;--d:0.87s"></li><li style="--c:#3ddc84;--d:1.24s"></li><li style="--c:#3fa9ff;--d:0.01s"></li><li style="--c:#ff7ad9;--d:0.38s"></li><li style="--c:#ff3b3b;--d:0.75s"></li><li style="--c:#ffd23f;--d:1.12s"></li><li style="--c:#3ddc84;--d:1.49s"></li><li style="--c:#3fa9ff;--d:0.26s"></li><li style="--c:#ff7ad9;--d:0.63s"></li><li style="--c:#ff3b3b;--d:1.00s"></li><li style="--c:#ffd23f;--d:1.37s"></li></ul>
+<div class="pine l" aria-hidden="true"><svg viewBox="0 0 160 120" aria-hidden="true"><g stroke="#1b5e20" stroke-width="3" stroke-linecap="round"><path d="M0 6 C40 14 80 30 150 40" fill="none"/><path d="M14 8 l8 14" /><path d="M14 8 l12 -6" /><path d="M34 12 l9 15" /><path d="M34 12 l13 -5" /><path d="M54 17 l9 15" /><path d="M54 17 l13 -4" /><path d="M74 23 l9 14" /><path d="M74 23 l13 -4" /><path d="M94 28 l8 14" /><path d="M94 28 l12 -4" /><path d="M114 33 l8 13" /><path d="M114 33 l12 -3" /><path d="M132 37 l7 12" /><path d="M132 37 l10 -3" /></g><g stroke="#2e7d32" stroke-width="2.2" stroke-linecap="round"><path d="M22 10 l5 13" /><path d="M44 15 l6 13" /><path d="M64 20 l6 13" /><path d="M84 25 l6 12" /><path d="M104 30 l5 12" /><path d="M122 35 l5 11" /></g><line x1="40" y1="14" x2="40" y2="58" stroke="#e0c068" stroke-width="1.2"/><circle cx="40" cy="66" r="9" fill="#d32f2f"/><circle cx="37" cy="63" r="2.5" fill="#fff" opacity=".7"/><line x1="86" y1="27" x2="86" y2="52" stroke="#e0c068" stroke-width="1.2"/><circle cx="86" cy="59" r="7.5" fill="#fbc02d"/><circle cx="83.5" cy="56.5" r="2" fill="#fff" opacity=".7"/><line x1="124" y1="36" x2="124" y2="66" stroke="#e0c068" stroke-width="1.2"/><circle cx="124" cy="73" r="8" fill="#1e88e5"/><circle cx="121.5" cy="70.5" r="2.2" fill="#fff" opacity=".7"/><g fill="#c62828"><circle cx="62" cy="22" r="3.4"/><circle cx="67" cy="25" r="3.4"/><circle cx="61" cy="27" r="3.4"/></g></svg></div><div class="pine r" aria-hidden="true"><svg viewBox="0 0 160 120" aria-hidden="true"><g stroke="#1b5e20" stroke-width="3" stroke-linecap="round"><path d="M0 6 C40 14 80 30 150 40" fill="none"/><path d="M14 8 l8 14" /><path d="M14 8 l12 -6" /><path d="M34 12 l9 15" /><path d="M34 12 l13 -5" /><path d="M54 17 l9 15" /><path d="M54 17 l13 -4" /><path d="M74 23 l9 14" /><path d="M74 23 l13 -4" /><path d="M94 28 l8 14" /><path d="M94 28 l12 -4" /><path d="M114 33 l8 13" /><path d="M114 33 l12 -3" /><path d="M132 37 l7 12" /><path d="M132 37 l10 -3" /></g><g stroke="#2e7d32" stroke-width="2.2" stroke-linecap="round"><path d="M22 10 l5 13" /><path d="M44 15 l6 13" /><path d="M64 20 l6 13" /><path d="M84 25 l6 12" /><path d="M104 30 l5 12" /><path d="M122 35 l5 11" /></g><line x1="40" y1="14" x2="40" y2="58" stroke="#e0c068" stroke-width="1.2"/><circle cx="40" cy="66" r="9" fill="#d32f2f"/><circle cx="37" cy="63" r="2.5" fill="#fff" opacity=".7"/><line x1="86" y1="27" x2="86" y2="52" stroke="#e0c068" stroke-width="1.2"/><circle cx="86" cy="59" r="7.5" fill="#fbc02d"/><circle cx="83.5" cy="56.5" r="2" fill="#fff" opacity=".7"/><line x1="124" y1="36" x2="124" y2="66" stroke="#e0c068" stroke-width="1.2"/><circle cx="124" cy="73" r="8" fill="#1e88e5"/><circle cx="121.5" cy="70.5" r="2.2" fill="#fff" opacity=".7"/><g fill="#c62828"><circle cx="62" cy="22" r="3.4"/><circle cx="67" cy="25" r="3.4"/><circle cx="61" cy="27" r="3.4"/></g></svg></div>
+<canvas id="snow" aria-hidden="true"></canvas>
+<main>
+  <header><small>Streaming Nicaragua</small><h1>🎄 Contrate su combo</h1><p>Todas sus plataformas en un solo plan. Se activa al instante.</p></header>
+
+  <h2><i>1</i>Elija su combo</h2>
+  <div class="combos">
+    <article class="combo">
+      <button class="poster" data-img="../ver/img/combo-380.jpg" aria-label="Ver Combo 380 en grande"><img src="../ver/img/combo-380-mini.jpg" alt="Combo 380" width="440" height="586" decoding="async"><span class="ver"><svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>Ver</span></button>
+      <div class="info"><b>Combo 380</b><small>C$380 al mes · 24 plataformas</small></div>
+      <a class="btn red" href="../ver/?pagar=f1e93b0b-246c-4e2e-884f-0b3d4cf00e37">Contratar 380</a>
+    </article>
+    <article class="combo">
+      <button class="poster" data-img="../ver/img/combo-180.jpg" aria-label="Ver Combo 180 en grande"><img src="../ver/img/combo-180-mini.jpg" alt="Combo 180" width="440" height="586" decoding="async"><span class="ver"><svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>Ver</span></button>
+      <div class="info"><b>Combo 180</b><small>C$180 al mes · Netflix, HBO, ViX y más</small></div>
+      <a class="btn red" href="../ver/?pagar=32af0068-d7e0-40f9-ad5d-c7ac2b14e475">Contratar 180</a>
+    </article>
+  </div>
+
+  <h2><i>2</i>Pague a una de las cuentas</h2>
+  <button class="bank" data-img="../ver/img/cuentas.jpg" aria-label="Ver cuentas en grande"><img src="../ver/img/cuentas-mini.jpg" alt="Cuentas bancarias" width="440" height="587" loading="lazy" decoding="async"><span class="ver"><svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>Ver</span></button>
+
+  <h2><i>3</i>¿Cómo contratar?</h2>
+  <ol class="steps">
+    <li><span>Toque <b>«Contratar»</b> en el combo que eligió.</span></li>
+    <li><span><b>Cree su cuenta</b> con su correo y una contraseña (o inicie sesión).</span></li>
+    <li><span>Suba su <b>cédula</b> (las 2 caras) y la <b>foto del comprobante</b>. Si todo está bien, <b>se activa al instante</b>.</span></li>
+  </ol>
+
+  <div class="actions">
+    <a class="btn green" href="https://wa.me/50588449696?text=Hola%2C%20quiero%20contratar%20un%20combo%20%F0%9F%8E%84"><svg viewBox="0 0 24 24"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z"/></svg>WhatsApp 8844 9696</a>
+    <button class="btn dark" id="share"><svg viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11A2.99 2.99 0 0 0 21 5a3 3 0 1 0-5.91.7L8.04 9.81A2.99 2.99 0 0 0 3 12a3 3 0 0 0 5.04 2.19l7.12 4.16c-.05.21-.08.43-.08.65A2.92 2.92 0 1 0 18 16.08z"/></svg>Compartir este enlace</button>
+  </div>
+  <p class="note">¿Tiene dudas? Escríbanos por WhatsApp al <b>8844 9696</b> y le ayudamos.</p>
+</main>
+<div class="viewer" id="viewer"><img alt=""><button aria-label="Cerrar">×</button></div>
+<div class="toast" id="toast">Enlace copiado</div>
+<script>
+(function () {
+  var v = document.getElementById('viewer'), vi = v.querySelector('img');
+  function show(src) { vi.src = src; v.classList.add('on'); }
+  v.addEventListener('click', function () { v.classList.remove('on'); vi.removeAttribute('src'); });
+  document.querySelectorAll('[data-img]').forEach(function (b) { b.addEventListener('click', function () { show(b.getAttribute('data-img')); }); });
+  var url = 'https://jjfs892009-byte.github.io/docs-html-web/contratar/', text = '🎄 Streaming Nicaragua: todas sus plataformas en un solo combo. Vea los combos y contrate aquí: ' + url;
+  document.getElementById('share').addEventListener('click', function () {
+    if (navigator.share) { navigator.share({ title: 'Streaming Nicaragua', text: text }).catch(function () {}); return; }
+    var done = function () { var t = document.getElementById('toast'); t.style.display = 'block'; setTimeout(function () { t.style.display = 'none'; }, 2200); };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () { prompt('Copie el enlace:', url); }); else prompt('Copie el enlace:', url);
+  });
+  var c = document.getElementById('snow');
+  if (!c.getContext || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  var x = c.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1), w = 0, h = 0, f = [];
+  function size() { w = c.width = innerWidth * dpr; h = c.height = innerHeight * dpr; }
+  size(); addEventListener('resize', size);
+  for (var i = 0; i < 36; i++) f.push({ x: Math.random() * w, y: Math.random() * h, r: (Math.random() * 2 + 0.8) * dpr, s: (Math.random() * 0.6 + 0.35) * dpr, d: Math.random() * 6.3 });
+  function step() {
+    if (!document.hidden) {
+      x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.8)'; x.beginPath();
+      for (var i = 0; i < f.length; i++) { var p = f[i]; p.d += 0.012; p.y += p.s; p.x += Math.sin(p.d) * 0.45 * dpr; if (p.y > h + 4) { p.y = -4; p.x = Math.random() * w; } x.moveTo(p.x + p.r, p.y); x.arc(p.x, p.y, p.r, 0, 6.3); }
+      x.fill();
+    }
+    requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>

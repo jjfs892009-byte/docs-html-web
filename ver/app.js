@@ -807,12 +807,15 @@ function go(screen) {
     renderAvatar(); loadHome();
     const pc = store.get('hd_pending_code', null);
     if (pc) { store.del('hd_pending_code'); setTimeout(() => openCode(pc), 300); }
+    const pp = store.get('hd_pending_pay', null);
+    if (pp && !pc && typeof Pagos !== 'undefined') { store.del('hd_pending_pay'); setTimeout(() => Pagos.openPay(pp === '1' ? undefined : pp), 400); }
   }
   if (screen === 'login') {
     const t = $('.seg-btn[data-tab=in]'); if (t) t.click();
-    const note = $('#login-note'), pc = store.get('hd_pending_code', null);
+    const note = $('#login-note'), pc = store.get('hd_pending_code', null), pp = store.get('hd_pending_pay', null);
     if (note) {
-      note.hidden = !pc;
+      note.hidden = !pc && !pp;
+      if (pp && !pc) note.innerHTML = `${ic('lock')}<div>Para contratar su combo, <b>inicia sesión</b> o <b>crea tu cuenta</b> con tu correo y una contraseña.</div>`;
       if (pc) note.innerHTML = `${ic('lock')}<div>Para ver el documento que te compartieron, <b>inicia sesión</b> o <b>crea tu cuenta</b> con tu correo y una contraseña.</div>`;
     }
   }
@@ -1327,8 +1330,14 @@ function openManage() {
   if (!docs.length) { snack('No hay combos para administrar.'); return; }
   sheet({
     title: 'Administrar', sub: '¿Qué combo quiere administrar?',
-    items: docs.map((d) => ({ icon: 'people', label: pr[d.id].name || d.title, sub: `${pr[d.id].NIO ? 'C$' + pr[d.id].NIO + ' al mes · ' : ''}Clientes, vencidos y pagos`, onClick: () => openShare(d, () => loadHome()) })),
+    items: [...docs.map((d) => ({ icon: 'people', label: pr[d.id].name || d.title, sub: `${pr[d.id].NIO ? 'C$' + pr[d.id].NIO + ' al mes · ' : ''}Clientes, vencidos y pagos`, onClick: () => openShare(d, () => loadHome()) })),
+      '-', { icon: 'share', label: 'Compartir enlace para contratar', sub: 'Página con los combos, las cuentas y su WhatsApp', onClick: shareContract },
+      { icon: 'copy', label: 'Copiar enlace para contratar', onClick: () => { try { Native.copyText(CONTRACT_URL); } catch (e) {} snack('Enlace copiado'); } }],
   });
+}
+const CONTRACT_URL = 'https://jjfs892009-byte.github.io/docs-html-web/contratar/';
+function shareContract() {
+  Native.shareText(`🎄 *Streaming Nicaragua*\nTodas sus plataformas en un solo combo.\n\n👉 Vea los combos y contrate aquí:\n${CONTRACT_URL}\n\n💬 WhatsApp: https://wa.me/50588449696`);
 }
 function openAccount() {
   const body = el(`<div style="text-align:center;padding:4px 24px 12px">${avatar(Auth.name, Auth.email, 'big')}<div style="font-size:18px">${esc(Auth.name)}</div><div style="color:var(--on-2);font-size:14px">${esc(Auth.email)}</div></div>`);
@@ -2602,6 +2611,8 @@ function init() {
   const qk = qs ? (qs.get('k') || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8) : '';
   if (qk) store.set('hd_pending_key', qk);
   if (qc) { store.set('hd_pending_code', qc.toUpperCase()); history.replaceState(null, '', location.pathname); }
+  const qp = qs ? (qs.get('pagar') || '') : '';
+  if (qp) { store.set('hd_pending_pay', /^[0-9a-f-]{36}$/.test(qp) ? qp : '1'); history.replaceState(null, '', location.pathname); }
   if (Auth.s && Auth.s.refresh_token) go('home'); else go('login');
   if (IS_WEB) {
     const dl = $('#web-app-link'); if (dl) dl.hidden = false;
