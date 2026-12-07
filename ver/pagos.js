@@ -164,7 +164,7 @@ const Pagos = {
 
   // ================================================================ CLIENTE: renovar
   async openPay(docId) {
-    const node = el(`<div class="full xmas-pay"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Agregar más días</h2><button class="btn-text pay-mine">Mis pagos</button>${XMAS_LIGHTS}</div><div class="full-body"><div class="spinner"></div></div></div>`);
+    const node = el(`<div class="full xmas-pay pp"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Pagar mi combo</h2><button class="btn-text pay-mine">Mis pagos</button>${XMAS_LIGHTS}</div><div class="full-body"><div class="spinner"></div></div></div>`);
     const L = pushLayer(node);
     $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
     $('.pay-mine', node).addEventListener('click', () => this.openMine());
@@ -178,80 +178,80 @@ const Pagos = {
     }
     let ced = null;
     try { ced = (await db.select('hd_client_ids', `user_id=eq.${Auth.uid}&select=*`))[0] || null; } catch (e) {}
-    const st = { months: 1, more: {}, combo: this.combos.find((c) => c.doc_id === docId) || this.combos[0], acc: null, file: null, ced, cedF: null, cedB: null, cedEdit: !ced || !ced.back_path };
+    const pick = this.combos.find((c) => c.doc_id === docId) || this.combos.find((c) => c.owned && !c.expired) || this.combos.find((c) => c.owned) || this.combos[0];
+    const st = { months: 1, combo: pick, acc: '', file: null, ced, cedF: null, cedB: null, cedEdit: !ced || !ced.back_path };
+    const priceOf = (x, cur) => (x.prices && x.prices[cur]) || (cur === 'NIO' ? x.price : null);
+    const thumb = (f) => (f ? URL.createObjectURL(f) : '');
     const draw = () => {
-      const c = st.combo;
-      const priceOf = (x, cur) => (x.prices && x.prices[cur]) || (cur === 'NIO' ? x.price : null);
+      const c = st.combo, m = st.months;
+      const renew = c.owned && !c.expired;
+      const nio = priceOf(c, 'NIO'), usd = priceOf(c, 'USD');
+      const bank = c.bank_image || (this.combos.find((x) => x.bank_image) || {}).bank_image || '';
       let n = 1;
-      const step = (t) => `<div class="pay-step st${n % 3}"><i>${n++}</i><span>${t}</span></div>`;
-      const m = st.months;
-      const usd = priceOf(c, 'USD');
-      const nd = this.newDue(c, m);
-      body.innerHTML = `${XMAS_BANNER}
-        <div class="pay-hero">${XMAS_HAT}
-          <div class="pay-hero-top">${ic('receipt')}<span>Renovar y extender</span></div>
-          <div class="pay-hero-name">${esc(c.name)} · ${m} mes${m > 1 ? 'es' : ''}</div>
-          <div class="pay-hero-price"><b>${money(priceOf(c, 'NIO') * m, 'NIO')}</b>${usd ? `<span>ó ${money(usd * m, 'USD')}</span>` : ''}<small>en total</small></div>
-          <div class="pay-hero-due ${c.expired ? 'off' : ''}">${ic(c.expired ? 'block' : 'check')}<span>${esc(c.expired ? 'Servicio vencido' : dueText(c.expires_at))}</span></div>
-          <div class="pay-hero-new">${ic('bolt')}<span>Si paga ahora, su servicio vence el <b>${esc(fmtDay(nd))}</b></span></div>
-        </div>
-        ${step(this.combos.length > 1 ? 'Elija el combo que va a pagar' : 'Lo que incluye su combo')}
-        <div class="pay-opts">${this.combos.map((x) => this.comboCard(x, { on: x.doc_id === c.doc_id, more: st.more[x.doc_id], pick: this.combos.length > 1 })).join('')}</div>
-        ${step('Renovar y extender: ¿cuántos meses?')}
+      const step = (t, sub) => `<div class="pp-step"><i>${n++}</i><div><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</div></div>`;
+      const status = renew
+        ? `<div class="pp-status ok">${ic('check')}<span>Su <b>${esc(c.name)}</b> vence el <b>${esc(fmtDay(c.expires_at))}</b></span></div>`
+        : c.owned
+          ? `<div class="pp-status off">${ic('block')}<span>Su <b>${esc(c.name)}</b> está vencido. Páguelo y se activa al instante.</span></div>`
+          : `<div class="pp-status new">${ic('bolt')}<span>Va a cambiarse al <b>${esc(c.name)}</b>.</span></div>`;
+      body.innerHTML = `${status}
+        ${step('Elija su combo', 'Toque la imagen del combo que quiere pagar')}
+        <div class="pp-combos">${this.combos.map((x) => `<button class="pp-combo ${x.doc_id === c.doc_id ? 'on' : ''}" data-doc="${esc(x.doc_id)}">
+          ${x.poster_mini ? `<img src="${esc(x.poster_mini)}" alt="${esc(x.name)}" loading="lazy" decoding="async">` : `<div class="pp-noimg">${esc(x.name)}</div>`}
+          <span class="pp-check">${ic('check')}</span>
+          ${x.poster ? `<span class="pp-zoom" data-img="${esc(x.poster)}" role="button" aria-label="Ver grande">${ic('search')}</span>` : ''}
+          <span class="pp-cname"><b>${esc(x.name)}</b><small>${money(priceOf(x, 'NIO'), 'NIO')} al mes${x.owned ? ' · Su combo' : ''}</small></span></button>`).join('')}</div>
+        ${step(renew ? '¿Cuántos meses quiere aumentar?' : '¿Cuántos meses quiere pagar?', renew ? `Se suman a su fecha actual (${esc(fmtDay(c.expires_at))})` : 'Empiezan a contar desde hoy')}
         <div class="pay-months">${[1, 2, 3].map((k) => `<button class="pay-month ${k === m ? 'on' : ''}" data-m="${k}">
-          <b>${k} mes${k > 1 ? 'es' : ''}</b>
-          <span class="pm-price">${money(priceOf(c, 'NIO') * k, 'NIO')}</span>${usd ? `<small>ó ${money(usd * k, 'USD')}</small>` : ''}
+          <b>${renew ? '+' : ''}${k} mes${k > 1 ? 'es' : ''}</b>
+          <span class="pm-price">${money(nio * k, 'NIO')}</span>${usd ? `<small>ó ${money(usd * k, 'USD')}</small>` : ''}
           <span class="pm-due">Vence el<br><b>${esc(fmtDay(this.newDue(c, k)))}</b></span></button>`).join('')}</div>
-        ${step('Pague a una de estas cuentas')}
-        <div class="pay-accs">${this.accList(c, st.acc, m)}</div>
-        <p class="pay-hint">Pague el monto de los meses que eligió y <b>toque la cuenta que usó</b>.</p>
+        ${step('Pague a una de las cuentas')}
+        <div class="pp-total"><span>Total a pagar</span><b>${money(nio * m, 'NIO')}</b>${usd ? `<small>ó ${money(usd * m, 'USD')}</small>` : ''}</div>
+        ${bank ? `<button class="pp-bank" data-img="${esc(bank)}"><img src="${esc(bank.replace(/\.jpg$/, '-mini.jpg'))}" alt="Cuentas bancarias" loading="lazy" decoding="async"><span>${ic('search')} Toque para ver grande</span></button>` : ''}
+        <details class="pp-nums" ${bank ? '' : 'open'}><summary>${ic('copy')} Copiar un número de cuenta</summary>
+          <div class="pp-accs">${(c.accounts || []).map((a) => `<div class="pp-acc" style="--bk:${bankOf(a).color}"><span class="pay-acc-logo">${esc(bankOf(a).short)}</span><div><b>${esc(a.label)}</b><span class="pp-num">${esc(a.number)}</span></div><button class="icon-btn small cp" data-v="${esc(a.number)}" aria-label="Copiar">${ic('copy')}</button></div>`).join('')}</div>
+          <p class="pp-holder">A nombre de <b>${esc(c.holder || '')}</b></p></details>
         ${step('Sus datos')}
         <div class="pay-card"><label class="field"><span>Su número de celular</span><input class="ph" type="tel" inputmode="tel" placeholder="8888 8888" autocomplete="tel"></label>
         <label class="field" style="margin-bottom:0"><span>Su nombre completo</span><input class="nm" type="text" autocomplete="name"></label></div>
-        ${step('Su cédula de identidad')}
-        <div class="pay-card">${st.cedEdit ? `
-          <p class="pay-hint" style="padding:0;margin-top:0">Se pide una sola vez para registrarse como cliente: <b>frente y parte de atrás</b>. Solo la ve el vendedor.</p>
-          <div class="pay-ced">
-            <label class="pay-tile ${st.cedF ? 'done' : ''}">${ic(st.cedF ? 'check' : 'camera')}<b>Frente</b><small>${st.cedF ? 'Lista' : 'Obligatorio'}</small><input type="file" accept="image/*" class="ced-f" hidden></label>
-            <label class="pay-tile ${st.cedB ? 'done' : ''}">${ic(st.cedB ? 'check' : 'camera')}<b>Reverso</b><small>${st.cedB ? 'Lista' : 'Obligatorio'}</small><input type="file" accept="image/*" class="ced-b" hidden></label>
-          </div><div class="pay-prev ced-prev"></div>`
-        : `<div class="pay-ced-ok">${ic('shield')}<span>Cédula registrada</span><button class="btn-text ced-change">Cambiar</button></div>`}</div>
-        ${step('Foto del comprobante')}
-        <div class="pay-card">
-          <label class="pay-tile big ${st.file ? 'done' : ''}">${ic(st.file ? 'check' : 'upload')}<b>${st.file ? 'Comprobante listo' : 'Subir captura o foto'}</b><small>${st.file ? 'Toque para cambiarla' : 'Que se vean monto, fecha, cuenta y referencia'}</small><input type="file" accept="image/*" class="vou" hidden></label>
-          <div class="pay-prev"></div>
-        </div>
-        <div class="pay-foot"><p class="form-err"></p>
-        <button class="pay-send">${ic('send')}<span>Enviar comprobante</span></button>
-        <p class="pay-safe">${ic('lock')}Sus fotos se guardan de forma privada.</p></div>`;
+        ${step('Su cédula (las 2 caras)', st.cedEdit ? 'Se pide una sola vez. Solo la ve el vendedor.' : '')}
+        ${st.cedEdit ? `<div class="pp-tiles">
+            <label class="pp-tile ${st.cedF ? 'done' : ''}">${st.cedF ? `<img src="${thumb(st.cedF)}" alt="">` : ic('camera')}<b>Frente</b><small>${st.cedF ? 'Lista ✓' : 'Toque para subir'}</small><input type="file" accept="image/*" class="ced-f" hidden></label>
+            <label class="pp-tile ${st.cedB ? 'done' : ''}">${st.cedB ? `<img src="${thumb(st.cedB)}" alt="">` : ic('camera')}<b>Atrás</b><small>${st.cedB ? 'Lista ✓' : 'Toque para subir'}</small><input type="file" accept="image/*" class="ced-b" hidden></label>
+          </div>`
+        : `<div class="pay-card"><div class="pay-ced-ok">${ic('shield')}<span>Cédula ya registrada</span><button class="btn-text ced-change">Cambiar</button></div></div>`}
+        ${step('Foto del comprobante', 'Que se vean el monto y la fecha')}
+        <label class="pp-tile wide ${st.file ? 'done' : ''}">${st.file ? `<img src="${thumb(st.file)}" alt="">` : ic('upload')}<b>${st.file ? 'Comprobante listo ✓' : 'Subir comprobante'}</b><small>${st.file ? 'Toque para cambiarlo' : 'Captura o foto de la transferencia'}</small><input type="file" accept="image/*" class="vou" hidden></label>
+        <div class="pp-foot"><p class="form-err"></p>
+          <button class="pay-send">${ic('send')}<span>Enviar pago · ${money(nio * m, 'NIO')}</span></button>
+          <p class="pay-safe">${ic('bolt')}Si todo está bien, se activa al instante. ${ic('lock')}Sus fotos son privadas.</p></div>`;
       const ph = $('.ph', body), nm = $('.nm', body);
       ph.value = st.phone != null ? st.phone : fmtPhone(normPhone(c.phone)) || '';
-      nm.value = st.name != null ? st.name : c.client_name || Auth.name || '';
+      nm.value = st.name != null ? st.name : (ced && ced.full_name) || c.client_name || Auth.name || '';
       ph.addEventListener('input', () => { st.phone = ph.value; });
       nm.addEventListener('input', () => { st.name = nm.value; });
-      $$('.pay-opt', body).forEach((b) => b.addEventListener('click', (e) => {
-        if (e.target.closest('.po-more')) { st.more[b.dataset.doc] = !st.more[b.dataset.doc]; draw(); return; }
+      $$('.pp-combo', body).forEach((b) => b.addEventListener('click', (e) => {
+        const z = e.target.closest('.pp-zoom');
+        if (z) { this.viewImg(z.dataset.img); return; }
         if (b.dataset.doc === st.combo.doc_id) return;
-        st.combo = this.combos.find((x) => x.doc_id === b.dataset.doc); st.acc = null; draw();
+        st.combo = this.combos.find((x) => x.doc_id === b.dataset.doc); draw();
       }));
+      const bk = $('.pp-bank', body); if (bk) bk.addEventListener('click', () => this.viewImg(bk.dataset.img));
+      $$('.pp-acc .cp', body).forEach((b) => b.addEventListener('click', () => copyVal(b.dataset.v)));
       $$('.pay-month', body).forEach((b) => b.addEventListener('click', () => { st.months = Number(b.dataset.m) || 1; draw(); }));
-      $$('.pay-acc', body).forEach((b) => b.addEventListener('click', (e) => {
-        const a = c.accounts.find((x) => x.id === b.dataset.acc);
-        if (e.target.closest('.cp')) { copyVal(a.number); return; }
-        st.acc = a.id; $$('.pay-acc', body).forEach((x) => x.classList.toggle('on', x === b));
-      }));
-      const inp = $('input.vou', body);
-      inp.addEventListener('change', () => { if (inp.files && inp.files[0]) { st.file = inp.files[0]; draw(); } });
-      if (st.file) { const u = URL.createObjectURL(st.file); $('.pay-prev:not(.ced-prev)', body).innerHTML = `<img src="${u}" alt="Comprobante">`; }
-      const cf = $('input.ced-f', body), cb = $('input.ced-b', body), cc = $('.ced-change', body);
-      if (cf) cf.addEventListener('change', () => { if (cf.files && cf.files[0]) { st.cedF = cf.files[0]; draw(); } });
-      if (cb) cb.addEventListener('change', () => { if (cb.files && cb.files[0]) { st.cedB = cb.files[0]; draw(); } });
-      if (cc) cc.addEventListener('click', () => { st.cedEdit = true; draw(); });
-      const cp = $('.ced-prev', body);
-      if (cp) cp.innerHTML = [st.cedF, st.cedB].filter(Boolean).map((f) => `<img src="${URL.createObjectURL(f)}" alt="Cédula">`).join('');
+      const onFile = (sel, key) => { const i = $(sel, body); if (i) i.addEventListener('change', () => { if (i.files && i.files[0]) { st[key] = i.files[0]; draw(); } }); };
+      onFile('input.vou', 'file'); onFile('input.ced-f', 'cedF'); onFile('input.ced-b', 'cedB');
+      const cc = $('.ced-change', body); if (cc) cc.addEventListener('click', () => { st.cedEdit = true; draw(); });
       $('.pay-send', body).addEventListener('click', () => this.send(st, body, L));
     };
     draw();
+  },
+  // ver una imagen en grande (combos, cuentas)
+  viewImg(src) {
+    const node = el(`<div class="pp-viewer"><img src="${esc(src)}" alt=""><button class="icon-btn" aria-label="Cerrar">${ic('close')}</button></div>`);
+    const L = pushLayer(node);
+    node.addEventListener('click', () => L.close());
   },
 
   // tarjeta bonita de un combo: nombre, precio y lo que incluye
@@ -292,11 +292,10 @@ const Pagos = {
         <div class="pay-acc-check">${ic('check')}</div></div>`;
     }).join('');
   },
-  // caja "Formas de pago" para la pantalla de servicio vencido
+  // caja de pago en la pantalla de servicio vencido: el mismo pago que «Renovar», con un botón
   payBox(docId, preview) {
-    const box = el(`<div class="pay-box xmas-pay">${XMAS_LIGHTS}<div class="pay-box-head">${ic('money')}<b>🎄 Formas de pago</b><button class="btn-text pb-toggle">Ocultar</button></div><div class="pay-box-body"><div class="spinner" style="margin:20px auto"></div></div></div>`);
+    const box = el(`<div class="pay-box xmas-pay pp-box">${XMAS_LIGHTS}<div class="pay-box-body"><div class="spinner" style="margin:20px auto"></div></div></div>`);
     const bodyEl = $('.pay-box-body', box);
-    $('.pb-toggle', box).addEventListener('click', () => { const h = box.classList.toggle('closed'); $('.pb-toggle', box).textContent = h ? 'Ver' : 'Ocultar'; });
     (async () => {
       let combos = [];
       try {
@@ -305,18 +304,13 @@ const Pagos = {
       } catch (e) { combos = []; }
       const c = combos.find((x) => x.doc_id === docId) || combos[0];
       if (!c) { box.remove(); return; }
-      const more = {};
-      const draw = () => {
-        bodyEl.innerHTML = `<div class="pay-opts">${this.comboCard(c, { on: true, more: more[c.doc_id] })}</div>
-          <p class="pay-hint" style="margin-top:12px">Pague el monto exacto a una de estas cuentas:</p>
-          <div class="pay-accs">${this.accList(c, null)}</div>
-          <button class="pay-send pb-go">${ic('upload')}<span>Ya pagué: subir comprobante</span></button>
-          <p class="pay-safe">${ic('bolt')}Si todo está bien, se le activa 1 mes al instante.</p>`;
-        $$('.pay-acc', bodyEl).forEach((b) => b.addEventListener('click', (e) => { const a = c.accounts.find((x) => x.id === b.dataset.acc); if (a) copyVal(a.number); }));
-        const po = $('.pay-opt', bodyEl); if (po) po.addEventListener('click', (e) => { if (e.target.closest('.po-more')) { more[c.doc_id] = !more[c.doc_id]; draw(); } });
-        $('.pb-go', bodyEl).addEventListener('click', () => (preview ? snack('Así le aparece al cliente vencido.') : this.openPay(c.doc_id)));
-      };
-      draw();
+      const nio = (c.prices && c.prices.NIO) || c.price;
+      bodyEl.innerHTML = `<div class="pp-box-head">🎄 <b>Active su combo de nuevo</b></div>
+        ${c.poster_mini ? `<button class="pp-box-img" data-img="${esc(c.poster)}"><img src="${esc(c.poster_mini)}" alt="${esc(c.name)}" loading="lazy" decoding="async"></button>` : this.comboCard(c, { on: true })}
+        <button class="pay-send pb-go">${ic('money')}<span>Pagar y activar · ${money(nio, 'NIO')} al mes</span></button>
+        <p class="pay-safe">${ic('bolt')}Elija los meses, suba su comprobante y se activa al instante.</p>`;
+      const im = $('.pp-box-img', bodyEl); if (im) im.addEventListener('click', () => this.viewImg(im.dataset.img));
+      $('.pb-go', bodyEl).addEventListener('click', () => (preview ? snack('Así le aparece al cliente vencido.') : this.openPay(c.doc_id)));
     })();
     return box;
   },
@@ -325,7 +319,7 @@ const Pagos = {
     const out = [];
     for (const [id, pr] of Object.entries(this.prices || {})) {
       const d = (state.docs || []).find((x) => x.id === id);
-      out.push({ doc_id: id, title: d ? d.title : '', name: pr.name || (d ? d.title : 'Combo'), tag: pr.tag || '', theme: pr.theme || '', includes: pr.includes || [], price: pr.NIO || null, prices: { NIO: pr.NIO || null, USD: pr.USD || null }, holder: this.holder, accounts: this.accounts || [] });
+      out.push({ doc_id: id, title: d ? d.title : '', name: pr.name || (d ? d.title : 'Combo'), tag: pr.tag || '', theme: pr.theme || '', includes: pr.includes || [], price: pr.NIO || null, prices: { NIO: pr.NIO || null, USD: pr.USD || null }, poster: pr.poster || '', poster_mini: pr.poster_mini || pr.poster || '', owned: true, holder: this.holder, accounts: this.accounts || [] });
     }
     return out.sort((a, b) => (a.doc_id === docId ? -1 : b.doc_id === docId ? 1 : 0));
   },
@@ -351,8 +345,7 @@ const Pagos = {
   async send(st, body, L) {
     const err = $('.form-err', body); err.textContent = '';
     const phone = String(st.phone != null ? st.phone : $('.ph', body).value).replace(/\D/g, '').replace(/^505(?=\d{8}$)/, '');
-    if (!st.acc) { err.textContent = 'Toque la cuenta a la que pagó.'; return; }
-    if (phone.length < 8) { err.textContent = 'Escriba su número de celular.'; return; }
+        if (phone.length < 8) { err.textContent = 'Escriba su número de celular.'; return; }
     if (st.cedEdit && !st.cedF) { err.textContent = 'Suba la foto del frente de su cédula.'; return; }
     if (st.cedEdit && !st.cedB) { err.textContent = 'Suba la foto de la parte de atrás de su cédula.'; return; }
     if (!st.file) { err.textContent = 'Elija la foto del comprobante.'; return; }
@@ -387,7 +380,7 @@ const Pagos = {
       } catch (e) { text = ''; }
       setP('Verificando el pago…', 0.95);
       const name = String(st.name != null ? st.name : $('.nm', body).value).trim();
-      const r = await this.fn({ action: 'submit', doc_id: st.combo.doc_id, months: st.months, method: st.acc, image_path: path, ocr_text: text, phone, client_name: name });
+      const r = await this.fn({ action: 'submit', doc_id: st.combo.doc_id, months: st.months, method: st.acc || '', image_path: path, ocr_text: text, phone, client_name: name });
       D.close();
       const p = r.payment;
       if (p.status === 'aprobado') {

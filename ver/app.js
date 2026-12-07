@@ -1293,6 +1293,7 @@ function openDrawer() {
     <button class="drawer-item active" data-a="docs">${ic('doc')}Documentos</button>
     <button class="drawer-item" data-a="code">${ic('key')}Abrir con código</button>
     <button class="drawer-item" data-a="req">${ic('inbox')}Solicitudes de acceso${n ? `<span class="badge">${n}</span>` : ''}</button>
+    ${typeof Pagos !== 'undefined' && Pagos.owner && Object.keys(Pagos.prices || {}).length ? `<button class="drawer-item" data-a="admin">${ic('people')}Administrar<span class="drawer-sub">Combos</span></button>` : ''}
     ${typeof Pagos !== 'undefined' && Pagos.owner ? `<button class="drawer-item" data-a="pagos">${ic('receipt')}Pagos de clientes${Pagos.badgeOwner ? `<span class="badge">${Pagos.badgeOwner}</span>` : ''}</button>` : ''}
     ${typeof Pagos !== 'undefined' ? `<button class="drawer-item" data-a="pagar">${ic('money')}Pagar / renovar</button><button class="drawer-item" data-a="mispagos">${ic('receipt')}Mis pagos${Pagos.badgeClient ? `<span class="badge">${Pagos.badgeClient}</span>` : ''}</button>` : ''}
     <button class="drawer-item" data-a="refresh">${ic('refresh')}Actualizar</button>
@@ -1308,6 +1309,7 @@ function openDrawer() {
     const a = b.dataset.a;
     if (a === 'code') openByCode();
     if (a === 'req') openRequests();
+    if (a === 'admin') openManage();
     if (a === 'pagos') Pagos.openAdmin();
     if (a === 'pagar') Pagos.openPay();
     if (a === 'mispagos') Pagos.openMine();
@@ -1316,6 +1318,17 @@ function openDrawer() {
     if (a === 'wa') chooseWaApp();
     if (a === 'out') signOut();
   }));
+}
+// «Administrar»: elegir el combo (380, 180…) y abrir directo su pantalla de clientes
+function openManage() {
+  const pr = (typeof Pagos !== 'undefined' && Pagos.prices) || {};
+  const docs = Object.keys(pr).map((id) => (state.docs || []).find((d) => d.id === id)).filter(Boolean)
+    .sort((a, b) => (pr[b.id].NIO || 0) - (pr[a.id].NIO || 0));
+  if (!docs.length) { snack('No hay combos para administrar.'); return; }
+  sheet({
+    title: 'Administrar', sub: '¿Qué combo quiere administrar?',
+    items: docs.map((d) => ({ icon: 'people', label: pr[d.id].name || d.title, sub: `${pr[d.id].NIO ? 'C$' + pr[d.id].NIO + ' al mes · ' : ''}Clientes, vencidos y pagos`, onClick: () => openShare(d, () => loadHome()) })),
+  });
 }
 function openAccount() {
   const body = el(`<div style="text-align:center;padding:4px 24px 12px">${avatar(Auth.name, Auth.email, 'big')}<div style="font-size:18px">${esc(Auth.name)}</div><div style="color:var(--on-2);font-size:14px">${esc(Auth.email)}</div></div>`);
