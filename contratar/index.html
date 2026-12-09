@@ -182,8 +182,13 @@ label.f input:focus{outline:2px solid #f6c453;border-color:transparent}
   var toast = function (t) { var e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { e.style.display = 'none'; }, 2200); };
   // ver imágenes en grande
   var v = $('#viewer'), vi = v.querySelector('img');
-  function show(src) { vi.src = src; v.classList.add('on'); }
-  v.addEventListener('click', function () { v.classList.remove('on'); vi.removeAttribute('src'); });
+  // al abrir una imagen se agrega un paso al historial: el botón «atrás» del celular solo la cierra
+  function closeViewer() { v.classList.remove('on'); vi.removeAttribute('src'); }
+  function show(src) { vi.src = src; v.classList.add('on'); try { history.pushState({ visor: 1 }, ''); } catch (e) {} }
+  v.addEventListener('click', function () {
+    if (history.state && history.state.visor) history.back(); else closeViewer();
+  });
+  window.addEventListener('popstate', function () { if (v.classList.contains('on')) closeViewer(); });
   document.querySelectorAll('[data-img]').forEach(function (b) { b.addEventListener('click', function () { show(b.getAttribute('data-img')); }); });
   // elegir combo
   function pick(id, scroll) {
