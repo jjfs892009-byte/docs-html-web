@@ -229,8 +229,9 @@ const P = {
   sun: 'M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37a.996.996 0 0 0-1.41 0 .996.996 0 0 0 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0a.996.996 0 0 0 0-1.41l-1.06-1.06zm1.06-10.96a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06zM7.05 18.36a.996.996 0 0 0 0-1.41.996.996 0 0 0-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z',
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+// logo de Streaming Nicaragua (pantalla de TV con botón de play)
 function docIcon() {
-  return `<svg viewBox="0 0 30 36" aria-hidden="true"><path d="M3 0h17l10 10v23a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3V3a3 3 0 0 1 3-3z" fill="#4285f4"/><path d="M20 0l10 10h-7a3 3 0 0 1-3-3z" fill="#a1c2fa"/><path d="M11.6 16.4 8 20.5l3.6 4.1M18.4 16.4l3.6 4.1-3.6 4.1M16.2 15l-2.4 11" stroke="#fff" stroke-width="2.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  return `<svg viewBox="0 0 30 36" aria-hidden="true"><defs><linearGradient id="stg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e50914"/><stop offset="1" stop-color="#7b1fa2"/></linearGradient></defs><rect x="0" y="3" width="30" height="30" rx="8" fill="url(#stg)"/><rect x="4.5" y="9" width="21" height="14" rx="3" fill="none" stroke="#fff" stroke-width="2"/><path d="M12.6 12.4v7.2l6-3.6z" fill="#fff"/><path d="M11 27.5h8" stroke="#ffe082" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 }
 
 // ===================================================================== avisos
@@ -889,8 +890,9 @@ const Cobros = {
   lastShown: 0,
   update(active, expired) {
     this.schedule(active);
-    // pantalla de cobro sola: si tiene un servicio vencido, se le muestra al abrir la app
-    if (expired.length && !layers.length && state.screen === 'home' && Date.now() - this.lastShown > 15 * 60 * 1000) {
+    // pantalla de cobro sola: solo si NO tiene ningún servicio activo (un cliente con su combo al día
+    // puede tener accesos viejos vencidos de otros documentos: a ese no se le muestra el cobro)
+    if (expired.length && !active.length && !layers.length && state.screen === 'home' && Date.now() - this.lastShown > 15 * 60 * 1000) {
       this.lastShown = Date.now();
       expiredPage(null, expired[0].doc_id);
     }
@@ -1292,7 +1294,7 @@ function openDetails(d) {
 function openDrawer() {
   const n = state.requests.length;
   const node = el(`<div class="layer"><div class="scrim"></div><nav class="drawer">
-    <div class="drawer-head">${docIcon()}<span>Docs HTML</span></div>
+    <div class="drawer-head">${docIcon()}<span>Streaming</span></div>
     <button class="drawer-item active" data-a="docs">${ic('doc')}Documentos</button>
     <button class="drawer-item" data-a="code">${ic('key')}Abrir con código</button>
     <button class="drawer-item" data-a="req">${ic('inbox')}Solicitudes de acceso${n ? `<span class="badge">${n}</span>` : ''}</button>
