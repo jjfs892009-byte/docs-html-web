@@ -1,7 +1,7 @@
 {
-  "version": 30,
-  "nombre": "1.0.30",
+  "version": 31,
+  "nombre": "1.0.31",
   "minimo": 14,
   "apk": "DocsHTML.apk",
-  "notas": "Enlace para contratar, ver imágenes en grande con doble toque y pago más corto."
+  "notas": "Arreglo: ya no sale el aviso de vencido a clientes con su combo activo. Nuevo logo de Streaming."
 }
