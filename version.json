@@ -1,7 +1,7 @@
 {
-  "version": 31,
-  "nombre": "1.0.31",
+  "version": 33,
+  "nombre": "1.0.33",
   "minimo": 14,
   "apk": "DocsHTML.apk",
-  "notas": "Arreglo: ya no sale el aviso de vencido a clientes con su combo activo. Nuevo logo de Streaming."
+  "notas": "Al registrar un cliente con la foto del pago, el nombre se pone solo."
 }
