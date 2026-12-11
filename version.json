@@ -1,7 +1,7 @@
 {
-  "version": 35,
-  "nombre": "1.0.35",
+  "version": 36,
+  "nombre": "1.0.36",
   "minimo": 14,
   "apk": "DocsHTML.apk",
-  "notas": "Nuevo nombre y logo: Streaming Nicaragua."
+  "notas": "El mensaje de cobro ahora lleva directo a la página de renovación."
 }
