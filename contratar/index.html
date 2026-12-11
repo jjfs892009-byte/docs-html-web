@@ -214,8 +214,16 @@ label.f input:focus{outline:2px solid #f6c453;border-color:transparent}
     a.querySelector('.info').addEventListener('click', function () { pick(a.getAttribute('data-id'), true); });
   });
   $('#change').addEventListener('click', function () { document.querySelector('.combos').scrollIntoView({ behavior: 'smooth' }); });
-  var q = new URLSearchParams(location.search).get('combo');
-  if (q && COMBOS[q]) pick(q, false);
+  var qs = new URLSearchParams(location.search), q = qs.get('combo');
+  // viene del aviso de "su servicio venció": es una renovación
+  if (qs.get('renovar') === '1') {
+    document.title = 'Renueve su combo · Streaming Nicaragua';
+    document.querySelector('header h1').textContent = '🎄 Renueve su combo';
+    document.querySelector('header p').textContent = 'Elija su combo, pague y suba el comprobante: se activa al instante.';
+    var hint = document.querySelector('.card .hint');
+    if (hint) hint.innerHTML = '<b>Use el mismo correo y la misma contraseña con los que entra a ver su combo.</b> Así se le suman los días a su cuenta.';
+  }
+  if (q && COMBOS[q]) pick(q, qs.get('renovar') === '1');
   // copiar cuentas
   document.querySelectorAll('.cp').forEach(function (b) { b.addEventListener('click', function () {
     var t = b.getAttribute('data-v');
