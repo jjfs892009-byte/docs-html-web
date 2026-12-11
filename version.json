@@ -1,7 +1,7 @@
 {
-  "version": 33,
-  "nombre": "1.0.33",
+  "version": 34,
+  "nombre": "1.0.34",
   "minimo": 14,
   "apk": "DocsHTML.apk",
-  "notas": "Al registrar un cliente con la foto del pago, el nombre se pone solo."
+  "notas": "Generar clave nueva, cambiar fechas de vencimiento y el nombre del cliente se lee de la foto del pago."
 }
