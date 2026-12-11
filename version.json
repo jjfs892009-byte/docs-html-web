@@ -1,7 +1,7 @@
 {
-  "version": 34,
-  "nombre": "1.0.34",
+  "version": 35,
+  "nombre": "1.0.35",
   "minimo": 14,
   "apk": "DocsHTML.apk",
-  "notas": "Generar clave nueva, cambiar fechas de vencimiento y el nombre del cliente se lee de la foto del pago."
+  "notas": "Nuevo nombre y logo: Streaming Nicaragua."
 }
