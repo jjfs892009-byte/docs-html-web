@@ -43,6 +43,62 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch (e) {} },
 };
 function el(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+
+// ===================================================================== dispositivo (cada cliente: 1 solo celular o computadora)
+const Device = {
+  id: (() => {
+    const ok = (v) => typeof v === 'string' && /^[A-Za-z0-9-]{16,80}$/.test(v);
+    let v = store.get('hd_dev', '');
+    if (!ok(v)) { try { const m = document.cookie.match(/(?:^|;\s*)hd_dev=([A-Za-z0-9-]{16,80})/); if (m) v = m[1]; } catch (e) {} }
+    if (!ok(v)) {
+      const a = new Uint8Array(16);
+      try { crypto.getRandomValues(a); } catch (e) { for (let i = 0; i < 16; i++) a[i] = Math.floor(Math.random() * 256); }
+      v = Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    store.set('hd_dev', v);
+    try { document.cookie = `hd_dev=${v}; max-age=34560000; path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`; } catch (e) {}
+    return v;
+  })(),
+  state: '', at: 0,
+  os() {
+    const u = navigator.userAgent || '';
+    if (window.Android || /Android/i.test(u)) return 'android';
+    if (IS_IOS) return 'ios';
+    if (/Windows/i.test(u)) return 'windows';
+    if (/CrOS/i.test(u)) return 'chromeos';
+    if (/Macintosh|Mac OS X/i.test(u)) return 'mac';
+    if (/Linux/i.test(u)) return 'linux';
+    return 'otro';
+  },
+  // huella del equipo (sirve si el navegador borra el identificador)
+  fp() {
+    const s = screen || {};
+    let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+    const parts = [navigator.userAgent, Math.min(s.width || 0, s.height || 0), Math.max(s.width || 0, s.height || 0), window.devicePixelRatio || 1,
+      tz, navigator.language, navigator.hardwareConcurrency || 0, navigator.platform || '', navigator.maxTouchPoints || 0].join('|');
+    let h1 = 0x811c9dc5, h2 = 0x01000193;
+    for (let i = 0; i < parts.length; i++) { const c = parts.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = Math.imul(h2 ^ c, 2246822519); }
+    return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+  },
+  // registra este equipo; devuelve 'ok', 'otro' (la cuenta es de otro dispositivo) o 'libre' (no es cliente)
+  async claim(force) {
+    if (!Auth.s) return 'libre';
+    if (!force && this.state && Date.now() - this.at < 5 * 60000) return this.state;
+    try {
+      const r = await db.rpc('hd_device_claim', { p_device: this.id, p_fp: this.fp(), p_os: this.os(), p_ua: String(navigator.userAgent || '').slice(0, 300) });
+      if (typeof r === 'string') { this.state = r; this.at = Date.now(); }
+    } catch (e) { /* sin conexión: decide el servidor al leer */ }
+    return this.state || 'error';
+  },
+};
+// "Android · Chrome", "iPhone · Safari"… para que el vendedor reconozca el equipo
+function deviceLabel(ua, os) {
+  const u = String(ua || '');
+  const sys = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /CrOS/.test(u) ? 'Chromebook' : /Mac OS X|Macintosh/.test(u) ? 'Mac' : /Linux/.test(u) ? 'Linux' : ({ android: 'Android', ios: 'iPhone', windows: 'Windows', mac: 'Mac', linux: 'Linux' }[os] || 'Otro equipo');
+  const model = (u.match(/Android [\d.]+; (?:[a-z]{2}[-_][A-Z]{2}; )?([^;)]+?)(?: Build|\))/) || [])[1] || '';
+  const app = /; wv\)/.test(u) ? 'App' : /SamsungBrowser/.test(u) ? 'Samsung Internet' : /EdgA?\//.test(u) ? 'Edge' : /OPR\//.test(u) ? 'Opera' : /Firefox|FxiOS/.test(u) ? 'Firefox' : /CriOS|Chrome/.test(u) ? 'Chrome' : /Safari/.test(u) ? 'Safari' : '';
+  return [sys, model && model !== 'K' ? model : '', app].filter(Boolean).join(' · ');
+}
 function fmtDate(s) {
   if (!s) return '';
   const d = new Date(s), now = new Date();
@@ -156,7 +212,7 @@ function timeLeftBar(due) {
 function chargeMessage(name, title, expires, docId) {
   const venc = expires && daysLeft(expires) <= 0 ? ` el ${fmtDay(expires)}` : '';
   const pay = typeof Pagos !== 'undefined' && docId ? Pagos.payText(docId) : '';
-  if (pay) return `${name ? `Hola ${name} 👋` : 'Hola 👋'}\n\nLe informamos que su servicio *${title}* ha vencido${venc}.\n\n${pay}\n\nCuando pague, abra su documento y toque *«Agregar más días a mi plan»* para subir su comprobante: si todo está bien se activa al instante. También puede enviárnoslo por aquí. ¡Gracias por su preferencia!`;
+  if (pay) return `${name ? `Hola ${name} 👋` : 'Hola 👋'}\n\nLe informamos que su servicio *${title}* ha vencido${venc}.\n\n${pay}\n\n📲 Renueve aquí: elija su combo, suba su comprobante (y su cédula si es la primera vez) y se activa al instante 👇\n${WEB_URL}contratar/?combo=${encodeURIComponent(docId)}&renovar=1\n\nTambién puede enviarnos el comprobante por aquí. ¡Gracias por su preferencia!`;
   return `${name ? `Hola ${name} 👋` : 'Hola 👋'}\n\nLe informamos que su servicio *${title}* ha vencido${venc}.\n\nSi desea renovar nuestro servicio puede pagar al número *${PAY_PHONE}*. Cuando pague, envíenos su comprobante por aquí. ¡Gracias por su preferencia!`;
 }
 function initial(nameOrEmail) { return (String(nameOrEmail || '?').trim()[0] || '?').toUpperCase(); }
@@ -318,7 +374,7 @@ const Auth = {
 
 async function api(path, opt = {}, retry = true) {
   const t = await Auth.token();
-  const h = Object.assign({ apikey: SB_KEY, Authorization: 'Bearer ' + t }, opt.headers || {});
+  const h = Object.assign({ apikey: SB_KEY, Authorization: 'Bearer ' + t, 'x-client-info': 'hd/1 dev:' + Device.id }, opt.headers || {});
   let body = opt.body;
   if (body !== undefined && !(body instanceof Blob)) { h['Content-Type'] = 'application/json'; body = JSON.stringify(body); }
   if (opt.prefer) h.Prefer = opt.prefer;
@@ -674,6 +730,82 @@ function promptBox({ title, text, label, value = '', placeholder = '', ok = 'Ace
     setTimeout(() => { inp.focus(); if (!multiline) inp.select(); }, 60);
   });
 }
+// ===================================================================== leer el nombre del cliente en la foto del pago
+const FotoTexto = {
+  waits: {},
+  native() { return !!(window.Android && window.Android.readImageText); },
+  // en la app: lector de Google en el celular (rápido); en la página web: el lector de pagos.js (más lento)
+  can() { return this.native() || typeof OCR !== 'undefined'; },
+  // Achica la foto (máx. 1600 px) y la manda a Google ML Kit en el celular
+  async read(file) {
+    if (!file) return '';
+    if (!this.native()) { try { return typeof OCR !== 'undefined' ? await OCR.read(file) : ''; } catch (e) { return ''; } }
+    const b64 = await new Promise((res) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        res(c.toDataURL('image/jpeg', 0.88).split(',')[1] || '');
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); res(''); };
+      img.src = url;
+    });
+    if (!b64) return '';
+    const id = 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    return new Promise((res) => {
+      const t = setTimeout(() => { delete this.waits[id]; res(''); }, 20000);
+      this.waits[id] = (text) => { clearTimeout(t); delete this.waits[id]; res(text || ''); };
+      try { window.Android.readImageText(CFG.token || '', id, b64); } catch (e) { this.waits[id](''); }
+    });
+  },
+};
+window.hdOcr = (id, text) => { const f = FotoTexto.waits[id]; if (f) f(text); };
+
+// Tu nombre (el de quien recibe los pagos): nunca se toma como nombre del cliente.
+const OWNER_NAMES = ['Javier de Jesús Flores Sánchez'];
+function ownerNames() {
+  const holder = (typeof Pagos !== 'undefined' && Pagos.holder) || '';
+  return [Auth.name, holder, ...OWNER_NAMES].filter(Boolean).join(' ');
+}
+// Busca en el texto del recibo el nombre de quien pagó (no el tuyo, que es quien recibe).
+function nameFromReceipt(text, ownerName) {
+  const strip = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const lines = String(text || '').split(/\n+/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const owner = strip(ownerName || '').split(/\s+/).filter((w) => w.length > 2);
+  const STOP = /\b(banco|bancentro|banpro|lafise|bac|avanz|ficohsa|bdf|credomatic|tigo|claro|money|billetera|transferencia|transferiste|enviaste|pagaste|recibiste|depositaste|transaccion|comprobante|exitosa|exitoso|cuenta|ahorro|corriente|cordobas|dolares|monto|total|fecha|hora|referencia|numero|codigo|concepto|descripcion|detalle|pago|pagos|envio|enviado|recibido|recarga|saldo|comision|nicaragua|managua|aprobada|aprobado|autorizacion|operacion|servicio|cliente|nombre|titular|origen|destino|beneficiario|para|desde|propia|tercero|terceros|ach|sinpe|internet|movil|app|compartir|descargar|inicio|cerrar|gracias|combo|streaming|netflix)\b/;
+  const looksName = (s) => {
+    const c = s.replace(/^[^A-Za-zÁÉÍÓÚÑáéíóúñÜü]+|[^A-Za-zÁÉÍÓÚÑáéíóúñÜü.]+$/g, '').replace(/\.$/, '').trim();
+    if (!c || /\d|@|\$|%|#|\*/.test(s)) return '';
+    const w = c.split(/\s+/);
+    if (w.length < 2 || w.length > 5 || c.length < 5 || c.length > 50) return '';
+    if (!w.every((x) => /^[A-Za-zÁÉÍÓÚÑáéíóúñÜü][A-Za-zÁÉÍÓÚÑáéíóúñÜü'.-]*$/.test(x))) return '';
+    if (STOP.test(strip(c))) return '';
+    const sw = strip(c).split(/\s+/);
+    if (owner.length && sw.filter((x) => owner.includes(x)).length >= Math.min(2, owner.length)) return ''; // es tu nombre
+    return c;
+  };
+  const nice = (s) => s.toLowerCase().replace(/(^|[\s'-])([a-záéíóúñü])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(De|Del|La|Los|Las|Y)\b/g, (m) => m.toLowerCase()).replace(/^./, (m) => m.toUpperCase());
+  const PAYER = /^(de|desde|ordenante|remitente|enviad[oa] por|pagad[oa] por|realizad[oa] por|depositante|emisor|titular|nombre del titular|nombre del cliente|nombre del remitente|nombre del ordenante|cliente|cuenta origen|cuenta de origen|origen|nombre)\b\s*[:\-]?\s*(.*)$/i;
+  const PAYEE = /^(para|a|beneficiario|destinatario|destino|cuenta destino|cuenta de destino|enviad[oa] a|recibe|nombre del beneficiario|nombre del destinatario)\b/i;
+  // 1) junto a una palabra como «De:», «Ordenante», «Remitente»…
+  for (let i = 0; i < lines.length; i++) {
+    const m = strip(lines[i]).match(PAYER);
+    if (!m || PAYEE.test(strip(lines[i]))) continue;
+    const rest = lines[i].slice(lines[i].length - m[2].length);
+    const cand = looksName(rest) || (lines[i + 1] && !PAYEE.test(strip(lines[i + 1])) && looksName(lines[i + 1])) || (lines[i + 2] && !PAYEE.test(strip(lines[i + 1] || '')) && looksName(lines[i + 2]));
+    if (cand) return nice(cand);
+  }
+  // 2) si en todo el recibo hay un solo nombre de persona (que no sea el tuyo), ese es
+  const skip = new Set();
+  lines.forEach((l, i) => { if (PAYEE.test(strip(l))) { skip.add(i); skip.add(i + 1); } });
+  const found = [...new Set(lines.filter((l, i) => !skip.has(i)).map(looksName).filter(Boolean).map((x) => strip(x)))];
+  if (found.length === 1) return nice(lines.map(looksName).find((x) => x && strip(x) === found[0]));
+  return '';
+}
+
 // Pide nombre y celular del cliente. Devuelve { name, phone } o null si cancela.
 function clientBox({ title = 'Datos del cliente', text = '', name = '', phone = '', ok = 'Guardar', skip = '', photo = false } = {}) {
   return new Promise((res) => {
@@ -682,11 +814,38 @@ function clientBox({ title = 'Datos del cliente', text = '', name = '', phone = 
     const body = el(`<div>
       <label class="field"><span>Nombre del cliente</span><input class="c-name" maxlength="80" autocomplete="off" placeholder="Ej. María López"></label>
       <div class="field"><span>Celular (WhatsApp)</span><div class="phone-row"><input class="c-phone" type="tel" inputmode="tel" maxlength="25" autocomplete="off" placeholder="Ej. 8844 9696"><button type="button" class="btn-tonal paste-btn">${ic('paste')}Pegar</button></div></div>
-      ${withPhoto ? `<label class="pay-tile c-photo" style="min-height:76px;margin-bottom:10px">${ic('camera')}<b>Foto del pago (opcional)</b><small>Queda guardada como registro</small><input type="file" accept="image/*" hidden></label>` : ''}
+      ${withPhoto ? `<label class="pay-tile c-photo" style="min-height:76px;margin-bottom:10px">${ic('camera')}<b>Foto del pago (opcional)</b><small>Queda guardada como registro</small><input type="file" accept="image/*" hidden></label><p class="ocr-warn" hidden></p>` : ''}
       <p class="form-err" style="margin-top:-6px"></p></div>`);
     if (withPhoto) {
       const t = $('.c-photo', body), fi = $('input', t);
-      fi.addEventListener('change', () => { if (fi.files && fi.files[0]) { file = fi.files[0]; t.classList.add('done'); $('b', t).textContent = 'Foto del pago lista'; $('small', t).textContent = file.name || 'Toque para cambiarla'; } });
+      let autoName = '';
+      fi.addEventListener('change', async () => {
+        if (!(fi.files && fi.files[0])) return;
+        file = fi.files[0]; t.classList.add('done'); $('b', t).textContent = 'Foto del pago lista';
+        const sm = $('small', t), warn = $('.ocr-warn', body);
+        sm.textContent = file.name || 'Toque para cambiarla';
+        warn.hidden = true;
+        // el nombre se pone solo: se lee del recibo (nunca se toma tu nombre)
+        if (!FotoTexto.can() || (nIn.value.trim() && nIn.value.trim() !== autoName)) return;
+        const mine = file;
+        sm.textContent = FotoTexto.native() ? 'Leyendo el nombre en el recibo…' : 'Leyendo el nombre en el recibo… (puede tardar)';
+        const found = nameFromReceipt(await FotoTexto.read(file), ownerNames());
+        if (file !== mine) return;
+        if (found && (!nIn.value.trim() || nIn.value.trim() === autoName)) {
+          nIn.value = found; autoName = found;
+          sm.textContent = '✓ Nombre leído del recibo. Revísalo.';
+          nIn.classList.add('auto-filled'); setTimeout(() => nIn.classList.remove('auto-filled'), 1800);
+          if (!pIn.value.trim()) pIn.focus();
+        } else if (!found) {
+          // el recibo no trae el nombre del cliente (solo el tuyo): avisar para buscarlo
+          sm.textContent = file.name || 'Foto lista';
+          if (autoName && nIn.value.trim() === autoName) { nIn.value = ''; autoName = ''; }
+          warn.textContent = '⚠️ Este recibo no trae el nombre del cliente. Búscalo en el chat de WhatsApp y escríbelo aquí.';
+          warn.hidden = false;
+          snack('El recibo no trae el nombre del cliente. Escríbelo tú.', 4000);
+          nIn.focus();
+        } else sm.textContent = file.name || 'Foto lista';
+      });
     }
     const nIn = $('.c-name', body), pIn = $('.c-phone', body), err = $('.form-err', body);
     nIn.value = name; pIn.value = phone ? fmtPhone(phone) : '';
@@ -704,6 +863,43 @@ function clientBox({ title = 'Datos del cliente', text = '', name = '', phone = 
     const L = dialog({ title, text, body, onClose: () => res(v), actions });
     pIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (submit()) L.close(); } });
     setTimeout(() => (name ? pIn : nIn).focus(), 60);
+  });
+}
+// Cambiar la fecha de vencimiento: sumar o quitar días/meses, o elegir la fecha. Devuelve la fecha (ISO) o null.
+function dueDialog({ title = 'Cambiar fecha de vencimiento', name = '', due = null } = {}) {
+  return new Promise((res) => {
+    let v = null;
+    let cur = due ? new Date(due) : new Date();
+    const toInput = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const body = el(`<div>
+      <p style="margin-top:0">${name ? `<b>${esc(name)}</b><br>` : ''}Ahora: ${due ? esc(dueText(due)) : 'sin fecha'}</p>
+      <div class="due-btns">
+        <button type="button" class="btn-tonal" data-m="-1">−1 mes</button><button type="button" class="btn-tonal" data-d="-7">−1 semana</button><button type="button" class="btn-tonal" data-d="-1">−1 día</button>
+        <button type="button" class="btn-tonal" data-d="1">+1 día</button><button type="button" class="btn-tonal" data-d="7">+1 semana</button><button type="button" class="btn-tonal" data-m="1">+1 mes</button>
+      </div>
+      <label class="field"><span>Nueva fecha</span><input type="date" class="inp due-inp"></label>
+      <p class="due-prev"></p></div>`);
+    const inp = $('.due-inp', body), prev = $('.due-prev', body);
+    const show = () => {
+      inp.value = toInput(cur);
+      const past = cur.getTime() <= Date.now();
+      prev.innerHTML = `<b class="${past ? 'st-off' : dueCls(cur.toISOString())}">${esc(dueText(cur.toISOString()))}</b>${past ? '<br><small>Con esta fecha queda vencido: verá la pantalla de cobro.</small>' : ''}`;
+    };
+    for (const b of $$('.due-btns button', body)) b.addEventListener('click', () => {
+      const d = new Date(cur);
+      if (b.dataset.m) { const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + Number(b.dataset.m)); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); }
+      else d.setDate(d.getDate() + Number(b.dataset.d));
+      cur = d; show();
+    });
+    inp.addEventListener('change', () => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(inp.value);
+      if (!m) return;
+      const d = new Date(cur); d.setFullYear(+m[1], +m[2] - 1, +m[3]);
+      if (d.getTime() <= Date.now() && toInput(d) === toInput(new Date())) d.setHours(23, 59, 0, 0); // hoy: hasta el final del día
+      cur = d; show();
+    });
+    show();
+    dialog({ title, body, onClose: () => res(v), actions: [{ label: 'Cancelar' }, { label: 'Guardar fecha', primary: true, onClick: () => { v = cur.toISOString(); } }] });
   });
 }
 function progressBox(title) {
@@ -936,6 +1132,8 @@ async function loadHome(quiet) {
       if (mine.has(s.doc_id) && !isOff(s)) state.sharedDocs.add(s.doc_id);
     }
     Cobros.update(myActive, myExpired);
+    if (myActive.length) Device.claim().then((r) => { if (r === 'otro') devicePage(); });
+    if (mine.size) Promise.all([ClientIdx.load(), Devices.load()]).then(() => { if (state.screen === 'home') renderList(); }).catch(() => {});
     if (typeof Pagos !== 'undefined') Pagos.refresh();
     state.requests = (reqs || []).filter((r) => mine.has(r.doc_id));
     store.set('hd_cache_' + Auth.uid, { docs: state.docs, myShares: state.myShares, shared: [...state.sharedDocs] });
@@ -967,7 +1165,7 @@ const ClientIdx = {
     const inn = `doc_id=in.(${ids.join(',')})`;
     this.loading = Promise.all([
       db.select('hd_shares', `${inn}&select=doc_id,email,role,created_at,client_name,phone,expires_at,revoked_at`),
-      db.select('hd_invites', `${inn}&select=id,doc_id,key,role,client_name,phone,used_by,uses,max_uses,revoked,created_at&order=created_at.desc`).catch(() => []),
+      db.select('hd_invites', `${inn}&select=id,doc_id,key,role,client_name,phone,used_by,uses,max_uses,revoked,created_at,expires_at&order=created_at.desc`).catch(() => []),
     ]).then(([s, i]) => { this.shares = s || []; this.invites = i || []; this.at = Date.now(); })
       .catch(() => {}).finally(() => { this.loading = null; });
     return this.loading;
@@ -1031,6 +1229,40 @@ function clientHitRow({ s, inv }) {
   row.addEventListener('click', () => clientSheet(d, s, inv));
   return row;
 }
+// Muestra la clave recién creada con los botones para mandarla.
+function showKeyDialog(d, inv) {
+  const who = inv.client_name ? `Para <b>${esc(inv.client_name)}</b>${inv.phone ? ` (${esc(fmtPhone(inv.phone))})` : ''}. ` : inv.phone ? `Para ${esc(fmtPhone(inv.phone))}. ` : '';
+  const body = el(`<div style="text-align:center"><div class="key-big">${esc(inv.key)}</div><p>${who}${inv.role === 'editor' ? 'Podrá ver y editar.' : 'Solo podrá ver.'} ${inv.max_uses === 1 ? 'Sirve para <b>una sola persona</b>.' : inv.max_uses > 1 ? `Sirve para <b>${inv.max_uses} personas</b>.` : 'Sirve para <b>todas las personas</b> que la tengan.'}${inv.expires_at ? `<br>Vencerá el <b>${esc(fmtDay(inv.expires_at))}</b>.` : ''}</p></div>`);
+  dialog({ title: 'Clave de acceso', body, actions: [
+    { label: 'Copiar', onClick: () => { Native.copyText(inv.key); snack('Clave copiada.'); return false; } },
+    inv.phone && { label: 'Otra app', onClick: () => Native.shareText(inviteMessage(d, inv)) },
+    { label: inv.phone ? 'Enviar por WhatsApp' : 'Enviar enlace y clave', primary: true, onClick: () => (inv.phone ? openWa(inv.phone, inviteMessage(d, inv)) : Native.shareText(inviteMessage(d, inv))) },
+  ].filter(Boolean) });
+}
+// Generar clave nueva (por ejemplo si el cliente compartió la suya): la vieja deja de servir,
+// quien entró con ella pierde el acceso y la nueva conserva el cliente y su fecha de vencimiento.
+async function regenKey(d, inv, ks = []) {
+  const active = ks.filter((s) => !isOff(s));
+  const due = ks.length ? dueOf(active[0] || ks[0]) : (inv.expires_at || null);
+  const who = inv.client_name || (inv.phone ? fmtPhone(inv.phone) : 'el cliente');
+  const text = ks.length
+    ? `La clave ${inv.key} deja de servir y se le quita el acceso a ${ks.map((s) => s.email).join(', ')}. Se crea una clave nueva para ${who}${due ? ` con la misma fecha de vencimiento (${fmtDay(due)})` : ''}. Úsalo si compartió su acceso.`
+    : `La clave ${inv.key} deja de servir y se crea una clave nueva para ${who}. Solo funcionará la nueva.`;
+  if (!(await confirmBox('¿Generar clave nueva?', text, 'Generar clave nueva'))) return null;
+  const stop = busy('Generando clave nueva…');
+  try {
+    for (const s of ks) await db.remove('hd_shares', `doc_id=eq.${d.id}&email=eq.${encodeURIComponent(s.email)}`);
+    if (!inv.revoked) { await db.update('hd_invites', `id=eq.${inv.id}`, { revoked: true }); inv.revoked = true; }
+    const [n] = await db.insert('hd_invites', {
+      doc_id: d.id, role: inv.role || 'lector', max_uses: inv.max_uses === 0 ? 0 : Math.max(1, inv.max_uses || 1),
+      client_name: inv.client_name || '', phone: inv.phone || '', expires_at: due || null,
+    });
+    stop();
+    if (typeof ClientIdx !== 'undefined') ClientIdx.at = 0;
+    showKeyDialog(d, n);
+    return n;
+  } catch (e) { stop(); snack(e.message); return null; }
+}
 function clientSheet(d, s, inv) {
   if (!d) return;
   const phone = (s && s.phone) || (inv && inv.phone) || '';
@@ -1056,13 +1288,110 @@ function clientSheet(d, s, inv) {
     '-',
     phone && { icon: 'money', label: 'Cobrar por WhatsApp', sub: 'Mensaje con las formas de pago', onClick: () => openWa(phone, chargeMessage(s.client_name, d.title, dueOf(s), d.id)) },
     phone && { icon: 'phone', label: 'Escribirle por WhatsApp', onClick: () => openWa(phone, '') },
+    { icon: 'edit', label: 'Cambiar fecha de vencimiento', sub: 'Aumentar o disminuir días', onClick: async () => {
+      const iso = await dueDialog({ name, due: dueOf(s) });
+      if (!iso) return;
+      const patch = { expires_at: iso }; if (new Date(iso).getTime() > Date.now()) patch.revoked_at = null;
+      try { await db.update('hd_shares', `doc_id=eq.${d.id}&email=eq.${encodeURIComponent(s.email)}`, patch); Object.assign(s, patch); snack(`${name}: ${dueText(iso)}.`, 4000); refresh(); } catch (e) { snack(e.message); }
+    } },
+    inv && { icon: 'key', label: 'Generar clave nueva', sub: 'Si compartió su acceso: la vieja deja de servir', onClick: async () => { if (await regenKey(d, inv, [s])) refresh(); } },
     { icon: 'people', label: 'Abrir «Compartir» del documento', onClick: () => openShare(d) },
   ] : [
     { icon: 'share', label: phone ? 'Enviar enlace y clave por WhatsApp' : 'Enviar enlace y clave', onClick: () => (phone ? openWa(phone, inviteMessage(d, inv)) : Native.shareText(inviteMessage(d, inv))) },
     { icon: 'copy', label: 'Copiar clave', onClick: () => { Native.copyText(inv.key); snack('Clave copiada.'); } },
+    { icon: 'key', label: 'Generar clave nueva y compartirla', sub: `La clave ${inv.key} deja de servir`, onClick: async () => { if (await regenKey(d, inv, [])) refresh(); } },
     { icon: 'people', label: 'Abrir «Compartir» del documento', onClick: () => openShare(d) },
   ];
+  const dv = s && Devices.of(s.email);
+  if (s) items.splice(items.length - 1, 0, dv
+    ? { icon: 'lock', label: 'Liberar su dispositivo', sub: `${deviceLabel(dv.ua, dv.os)} · visto ${timeAgo(dv.last_seen)}. Para cuando cambie de celular`, onClick: () => Devices.release(dv.email, name) }
+    : { icon: 'lock', label: 'Dispositivo', sub: 'Todavía no ha abierto su combo: se registrará el primero que use' });
   sheet({ title: name, sub, items: items.filter(Boolean) });
+}
+
+// ===================================================================== dispositivos de los clientes (1 por cliente)
+const Devices = {
+  rows: [], attempts: [], at: 0,
+  async load() {
+    if (!state.docs.some((d) => d.owner_id === Auth.uid)) return;
+    const [r, a] = await Promise.all([
+      db.select('hd_devices', 'select=*&order=last_seen.desc&limit=2000'),
+      db.select('hd_device_attempts', 'select=*&order=last_at.desc&limit=500'),
+    ]);
+    this.rows = (r || []).filter((x) => x.email !== Auth.email); this.attempts = a || []; this.at = Date.now();
+  },
+  of(email) { return this.rows.find((r) => r.email === email) || null; },
+  pending() { return this.attempts.filter((x) => x.status === 'bloqueado'); },
+  pendingClients() { return new Set(this.pending().map((x) => x.email)).size; },
+  // cuántos equipos distintos intentaron entrar con la misma cuenta en los últimos 30 días
+  others(email) { const lim = Date.now() - 30 * 86400000; return this.attempts.filter((x) => x.email === email && new Date(x.last_at).getTime() > lim).length; },
+  who(email) {
+    const ss = ClientIdx.shares.filter((s) => s.email === email);
+    const s = ss.find((x) => x.client_name) || ss[0] || {};
+    const combos = ss.map((x) => { const d = state.docs.find((y) => y.id === x.doc_id); return d ? (((typeof Pagos !== 'undefined' && Pagos.prices && Pagos.prices[d.id]) || {}).name || d.title) : ''; }).filter(Boolean);
+    return { name: s.client_name || email, phone: (ss.find((x) => x.phone) || {}).phone || '', combos: [...new Set(combos)].join(', '), share: s.doc_id ? s : null };
+  },
+  async release(email, name) {
+    if (!(await confirmBox('¿Liberar su dispositivo?', `${name || email} podrá abrir su combo en el próximo celular o computadora que use (el de ahora deja de funcionar). Úsalo cuando cambie de celular.`, 'Liberar'))) return;
+    try { await db.remove('hd_devices', `email=eq.${encodeURIComponent(email)}`); this.rows = this.rows.filter((r) => r.email !== email); snack('Listo: se registrará el próximo dispositivo que use.', 4500); }
+    catch (e) { snack(e.message); }
+  },
+  async approve(a, name) {
+    if (!(await confirmBox('¿Pasar su cuenta a este dispositivo?', `${name} podrá abrir su combo en ${deviceLabel(a.ua, a.os)}. El dispositivo anterior deja de funcionar.`, 'Pasar la cuenta'))) return false;
+    try { await db.rpc('hd_device_switch', { p_attempt: a.id }); snack('Listo: ya puede entrar desde el dispositivo nuevo.', 4500); await this.load(); return true; }
+    catch (e) { snack(e.message); return false; }
+  },
+  async ignore(a) {
+    try { await db.update('hd_device_attempts', `id=eq.${a.id}`, { status: 'ignorado' }); a.status = 'ignorado'; snack('Se queda bloqueado.'); return true; }
+    catch (e) { snack(e.message); return false; }
+  },
+};
+async function openDevices() {
+  const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('close')}</button><h2>Dispositivos de clientes</h2></div><div class="full-body dev-list"><div class="spinner" style="margin-top:60px"></div></div></div>`);
+  const L = pushLayer(node, () => { if (state.screen === 'home') renderList(); });
+  $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
+  const box = $('.dev-list', node);
+  const draw = () => {
+    box.innerHTML = '';
+    box.appendChild(el(`<p class="dev-intro">Cada cliente puede abrir su combo en <b>un solo celular o computadora</b>: el primero que usa queda registrado. Si entra desde otro, se bloquea y aparece aquí.</p>`));
+    const pend = Devices.pending();
+    const byMail = new Map(); for (const a of pend) { if (!byMail.has(a.email)) byMail.set(a.email, []); byMail.get(a.email).push(a); }
+    box.appendChild(el(`<div class="sec-title">Intentos desde otro dispositivo · ${byMail.size}</div>`));
+    if (!byMail.size) box.appendChild(el('<div class="dev-empty">Nadie ha intentado entrar desde otro dispositivo. 👍</div>'));
+    for (const [email, list] of byMail) {
+      const w = Devices.who(email), cur = Devices.of(email), n = Devices.others(email);
+      const card = el(`<div class="dev-card">
+        <div class="person">${avatar(w.name, email)}<div class="person-txt"><div>${esc(w.name)}</div><small>${esc([w.phone ? fmtPhone(w.phone) : '', w.combos].filter(Boolean).join(' · '))}</small><small>${esc(email)}</small></div></div>
+        ${n >= 2 ? `<div class="dev-warn">⚠️ Posible reventa: ${n} dispositivos distintos intentaron entrar con esta cuenta.</div>` : ''}
+        <div class="dev-line">✅ Registrado: <b>${esc(cur ? deviceLabel(cur.ua, cur.os) : 'ninguno')}</b>${cur ? ` · visto ${esc(timeAgo(cur.last_seen))}` : ''}</div>
+        <div class="dev-tries"></div>
+        ${w.phone ? `<button class="btn-text dev-wa">${ic('chat')}Escribirle por WhatsApp</button>` : ''}
+      </div>`);
+      for (const a of list) {
+        const row = el(`<div class="dev-try"><div>🚫 <b>${esc(deviceLabel(a.ua, a.os))}</b><small>${a.tries > 1 ? `${a.tries} intentos · ` : ''}último ${esc(timeAgo(a.last_at))}</small></div>
+          <div class="dev-btns"><button class="btn-tonal ok">Pasar a este</button><button class="btn-text no">Dejar bloqueado</button></div></div>`);
+        $('.ok', row).addEventListener('click', async () => { if (await Devices.approve(a, w.name)) draw(); });
+        $('.no', row).addEventListener('click', async () => { if (await Devices.ignore(a)) draw(); });
+        $('.dev-tries', card).appendChild(row);
+      }
+      const wa = $('.dev-wa', card); if (wa) wa.addEventListener('click', () => openWa(w.phone, `Hola ${w.name !== email ? w.name : ''} 👋 Vimos que su cuenta se intentó abrir en otro dispositivo (${deviceLabel(list[0].ua, list[0].os)}). Cada cuenta funciona en un solo celular. ¿Cambió de celular?`));
+      box.appendChild(card);
+    }
+    const reg = Devices.rows;
+    box.appendChild(el(`<div class="sec-title">Clientes con dispositivo registrado · ${reg.length}</div>`));
+    if (!reg.length) box.appendChild(el('<div class="dev-empty">Se registran solos cuando cada cliente abre su combo.</div>'));
+    for (const r of reg.slice(0, 400)) {
+      const w = Devices.who(r.email);
+      const row = el(`<div class="person client-hit">${avatar(w.name, r.email)}<div class="person-txt"><div>${esc(w.name)}</div><small>${esc(deviceLabel(r.ua, r.os))} · visto ${esc(timeAgo(r.last_seen))}</small><small>${esc(w.combos || r.email)}</small></div><button class="icon-btn small" aria-label="Opciones">${ic('more')}</button></div>`);
+      row.addEventListener('click', () => sheet({ title: w.name, sub: `${r.email}\n${deviceLabel(r.ua, r.os)}\nRegistrado ${fmtFull(r.bound_at)}`, items: [
+        { icon: 'lock', label: 'Liberar su dispositivo', sub: 'Para cuando cambie de celular: se registra el próximo que use', onClick: async () => { await Devices.release(r.email, w.name); draw(); } },
+        w.phone && { icon: 'chat', label: 'Escribirle por WhatsApp', onClick: () => openWa(w.phone, '') },
+      ].filter(Boolean) }));
+      box.appendChild(row);
+    }
+  };
+  try { await Promise.all([ClientIdx.load(true), Devices.load()]); draw(); }
+  catch (e) { box.innerHTML = `<div class="empty"><h3>No se pudo cargar</h3>${esc(e.message)}</div>`; }
 }
 function renderDocs() {
   const q = $('#search').value.trim().toLowerCase();
@@ -1077,6 +1406,11 @@ function renderDocs() {
   const n = state.requests.length;
   const rb = $('#req-banner'); rb.hidden = !n;
   if (n) rb.innerHTML = `${ic('inbox')}<div><b>${n === 1 ? '1 persona pide' : n + ' personas piden'} acceso</b> a tus documentos. Toca para revisar.</div>`;
+  let dvb = $('#dev-banner');
+  if (!dvb) { dvb = el('<div class="req-banner dev-banner" id="dev-banner" hidden></div>'); rb.after(dvb); dvb.addEventListener('click', openDevices); }
+  const nd = Devices.pendingClients();
+  dvb.hidden = !nd;
+  if (nd) dvb.innerHTML = `${ic('lock')}<div><b>${nd === 1 ? '1 cliente intentó' : nd + ' clientes intentaron'} entrar desde otro dispositivo.</b> Toca para aprobar o dejar bloqueado.</div>`;
   if (!list.length) {
     box.className = 'doc-list';
     box.innerHTML = q
@@ -1301,6 +1635,7 @@ function openDrawer() {
     ${typeof Pagos !== 'undefined' && Pagos.owner && Object.keys(Pagos.prices || {}).length ? `<button class="drawer-item" data-a="admin">${ic('people')}Administrar<span class="drawer-sub">Combos</span></button>` : ''}
     ${typeof Pagos !== 'undefined' && Pagos.owner ? `<button class="drawer-item" data-a="pagos">${ic('receipt')}Pagos de clientes${Pagos.badgeOwner ? `<span class="badge">${Pagos.badgeOwner}</span>` : ''}</button>` : ''}
     ${typeof Pagos !== 'undefined' ? `<button class="drawer-item" data-a="pagar">${ic('money')}Pagar / renovar</button><button class="drawer-item" data-a="mispagos">${ic('receipt')}Mis pagos${Pagos.badgeClient ? `<span class="badge">${Pagos.badgeClient}</span>` : ''}</button>` : ''}
+    ${state.docs.some((d) => d.owner_id === Auth.uid) ? `<button class="drawer-item" data-a="devs">${ic('lock')}Dispositivos de clientes${Devices.pendingClients() ? `<span class="badge">${Devices.pendingClients()}</span>` : ''}</button>` : ''}
     <button class="drawer-item" data-a="refresh">${ic('refresh')}Actualizar</button>
     <button class="drawer-item" data-a="sec">${ic('shield')}Seguridad</button>
     ${window.Android && window.Android.openWhatsApp ? `<button class="drawer-item" data-a="wa">${ic('chat')}WhatsApp para enviar${store.get('hd_wa_app', '') ? `<span class="drawer-sub">${esc(WA_APPS[store.get('hd_wa_app', '')] || '')}</span>` : ''}</button>` : ''}
@@ -1320,6 +1655,7 @@ function openDrawer() {
     if (a === 'mispagos') Pagos.openMine();
     if (a === 'refresh') loadHome();
     if (a === 'sec') openSecurity();
+    if (a === 'devs') openDevices();
     if (a === 'wa') chooseWaApp();
     if (a === 'out') signOut();
   }));
@@ -1434,6 +1770,55 @@ function wireKeyBox(node, code, L) {
   b.addEventListener('click', redeem);
   kin.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); redeem(); } });
 }
+// Lo que ve un cliente que abre su cuenta en un segundo celular o computadora.
+let devicePageL = null;
+function devicePage() {
+  if (devicePageL && layers.includes(devicePageL)) return;
+  if (state.screen === 'doc') { Doc.loadToken++; Doc.stopLive(); go('home'); }
+  const msg = `Hola, necesito abrir mi combo en este dispositivo (${deviceLabel(navigator.userAgent, Device.os())}). Mi correo es ${Auth.email}`;
+  const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('close')}</button><h2></h2></div><div class="full-body"><div class="access-page expired-page dev-page">
+    ${ic('lock', 'big')}
+    <h2>Cuenta abierta en otro dispositivo</h2>
+    <p class="exp-main">Esta cuenta ya está abierta en otro dispositivo.</p>
+    <p>Cada cuenta funciona en <b>un solo celular o computadora</b>. Si cambió de celular, usa otro navegador o borró los datos del navegador, escríbale al vendedor para pasar su cuenta a este dispositivo.</p>
+    <button class="btn-filled wide wa-btn">${ic('chat')}Escribirle al vendedor</button>
+    <button class="btn-text wide retry">Ya me lo aprobaron · intentar de nuevo</button>
+    <p class="dev-note">Este dispositivo: <b>${esc(deviceLabel(navigator.userAgent, Device.os()))}</b><br>Cuenta: <b>${esc(Auth.email)}</b></p>
+  </div></div></div>`);
+  const L = devicePageL = pushLayer(node, () => { devicePageL = null; });
+  $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
+  $('.wa-btn', node).addEventListener('click', () => openWa(PAY_WA, msg));
+  $('.retry', node).addEventListener('click', async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    const r = await Device.claim(true);
+    b.disabled = false;
+    if (r === 'otro') { snack('Todavía no está aprobado. Escríbale al vendedor.', 4500); return; }
+    L.close(); loadHome();
+  });
+}
+
+// El cliente que no tiene su WhatsApp registrado: se le pide una vez (para avisarle antes de que venza)
+function askContact(s) {
+  if (state.askedContact || store.get('hd_contact_skip', 0) > Date.now()) return;
+  state.askedContact = true;
+  const body = el(`<div><p style="margin-top:0">Escriba su número de WhatsApp para avisarle antes de que venza su plan y enviarle sus renovaciones.</p>
+    ${s.client_name ? '' : '<input class="inp c-nm" maxlength="80" autocomplete="name" placeholder="Su nombre y apellido" style="margin-bottom:10px">'}
+    <input class="inp c-ph" type="tel" inputmode="numeric" maxlength="16" autocomplete="tel" placeholder="Ej. 8888 8888">
+    <div class="c-err" style="color:#d93025;font-size:13px;margin-top:6px;min-height:16px"></div></div>`);
+  dialog({ title: 'Su número de WhatsApp', body, dismiss: false, actions: [
+    { label: 'Ahora no', onClick: () => { store.set('hd_contact_skip', Date.now() + 3 * 86400000); } },
+    { label: 'Guardar', primary: true, onClick: async (b) => {
+      const ph = $('.c-ph', body).value, nm = ($('.c-nm', body) || {}).value || '';
+      const digits = ph.replace(/\D/g, '').replace(/^505(?=\d{8}$)/, '');
+      if (!/^[2-9]\d{7}$/.test(digits)) { $('.c-err', body).textContent = 'Escriba su número de 8 dígitos.'; return false; }
+      b.disabled = true;
+      try { await db.rpc('hd_set_my_contact', { p_phone: digits, p_name: nm.trim() }); snack('¡Listo! Le avisaremos por WhatsApp.'); s.phone = digits; if (!s.client_name) s.client_name = nm.trim(); if (state.screen === 'doc') Doc.watermark(s); }
+      catch (e) { b.disabled = false; $('.c-err', body).textContent = e.message; return false; }
+    } },
+  ] });
+  setTimeout(() => { const i = $('.c-nm', body) || $('.c-ph', body); if (i) i.focus(); }, 120);
+}
+
 // Lo que ve un cliente al que se le quitó el acceso.
 // Si el dueño tiene "página de pago", se muestra esa página (combos, precios, WhatsApp).
 async function expiredPage(code, docId, previewHtml) {
@@ -1802,6 +2187,33 @@ function openShare(d, onChange) {
       snack(`${wasOff ? 'Acceso devuelto' : 'Renovado'}: ${s.client_name || s.email} vence el ${fmtDay(exp)}.`, 4500);
     } catch (e) { snack(e.message); }
   };
+  // cambiar la fecha de vencimiento (aumentar o disminuir)
+  const setDue = async (list, name, now) => {
+    const iso = await dueDialog({ name, due: now });
+    if (!iso) return;
+    const patch = { expires_at: iso };
+    if (new Date(iso).getTime() > Date.now()) patch.revoked_at = null;
+    try {
+      for (const s of list) { await db.update('hd_shares', `doc_id=eq.${d.id}&email=eq.${encodeURIComponent(s.email)}`, patch); Object.assign(s, patch); }
+      if (shares.some((s) => !isOff(s))) state.sharedDocs.add(d.id); else state.sharedDocs.delete(d.id);
+      renderKeys(); render(); snack(`${name}: ${dueText(iso)}.`, 4000);
+    } catch (e) { snack(e.message); }
+  };
+  // clave sin usar: con qué fecha quedará cuando entre
+  const setKeyDue = async (inv) => {
+    const iso = await dueDialog({ title: 'Fecha de vencimiento al entrar', name: inv.client_name || '', due: inv.expires_at || addMonth(null) });
+    if (!iso) return;
+    try { await db.update('hd_invites', `id=eq.${inv.id}`, { expires_at: iso }); inv.expires_at = iso; renderKeys(); snack(`Cuando entre con ${inv.key}: ${dueText(iso)}.`, 4000); } catch (e) { snack(e.message); }
+  };
+  // generar clave nueva (si la compartió): la vieja deja de servir
+  const newKey = async (inv, ks) => {
+    const n = await regenKey(d, inv, ks);
+    if (!n) return;
+    shares = shares.filter((s) => !ks.includes(s));
+    invites.unshift(n);
+    if (!shares.some((s) => !isOff(s))) state.sharedDocs.delete(d.id);
+    renderKeys(); render();
+  };
   // quitar acceso = servicio vencido (el cliente verá el aviso de pago)
   const expire = async (list) => {
     list = list.filter((s) => !isOff(s));
@@ -1862,6 +2274,9 @@ function openShare(d, onChange) {
         items: [
           !spent && { icon: 'share', label: inv.phone ? 'Enviar enlace y clave por WhatsApp' : 'Enviar enlace y clave', onClick: () => sendInvite(inv) },
           { icon: 'copy', label: 'Copiar clave', sub: 'Para buscar al cliente en WhatsApp', onClick: copyKey },
+          { icon: 'key', label: 'Generar clave nueva y compartirla', sub: ks.length ? 'Si compartió su acceso: la vieja deja de servir' : `La clave ${inv.key} deja de servir`, onClick: () => newKey(inv, ks) },
+          ks.length && { icon: 'edit', label: 'Cambiar fecha de vencimiento', sub: 'Aumentar o disminuir días', onClick: () => setDue(ks, who || ks[0].email, due || dueOf(ks[0])) },
+          !ks.length && !spent && { icon: 'edit', label: 'Fecha de vencimiento al entrar', sub: inv.expires_at ? `Vencerá el ${fmtDay(inv.expires_at)}` : '1 mes desde que entre', onClick: () => setKeyDue(inv) },
           { icon: 'money', label: 'Cobrar por WhatsApp', sub: inv.phone ? `Avisar a ${fmtPhone(inv.phone)} que su servicio venció` : 'Primero registra su celular', onClick: () => charge(inv, 'key', due) },
           { icon: 'phone', label: inv.phone ? 'Editar cliente (nombre y celular)' : 'Registrar cliente (nombre y celular)', onClick: () => editClient(inv, 'key') },
           active.length && { icon: 'refresh', label: 'Renovar 1 mes', sub: dueText(due), onClick: () => active.forEach(renew) },
@@ -1927,6 +2342,7 @@ function openShare(d, onChange) {
       title, sub: s.client_name ? s.email : '',
       items: off ? [
         { icon: 'refresh', label: 'Devolver acceso por 1 mes', sub: 'Ya pagó', onClick: () => renew(s) },
+        { icon: 'edit', label: 'Cambiar fecha de vencimiento', sub: 'Aumentar o disminuir días', onClick: () => setDue([s], title, due) },
         typeof Pagos !== 'undefined' && { icon: 'receipt', label: 'Registrar pago con foto', sub: 'Guarda el comprobante y le devuelve el acceso', onClick: () => Pagos.manualDialog(d, s, (add) => (add ? renew(s) : null)) },
         { icon: 'money', label: 'Cobrar por WhatsApp', sub: s.phone ? `Enviar aviso a ${fmtPhone(s.phone)}` : 'Primero registra su celular', onClick: () => charge(s, 'share', due) },
         { icon: 'phone', label: s.phone ? 'Editar cliente (nombre y celular)' : 'Registrar cliente (nombre y celular)', onClick: () => editClient(s, 'share') },
@@ -1938,6 +2354,7 @@ function openShare(d, onChange) {
         '-',
         { icon: 'money', label: 'Cobrar por WhatsApp', sub: s.phone ? `Avisar a ${fmtPhone(s.phone)} que su servicio venció` : 'Primero registra su celular', onClick: () => charge(s, 'share', due) },
         { icon: 'refresh', label: 'Renovar 1 mes', sub: dueText(due), onClick: () => renew(s) },
+        { icon: 'edit', label: 'Cambiar fecha de vencimiento', sub: 'Aumentar o disminuir días', onClick: () => setDue([s], title, due) },
         typeof Pagos !== 'undefined' && { icon: 'receipt', label: 'Registrar pago con foto', sub: 'Guarda el comprobante y puede sumar el mes', onClick: () => Pagos.manualDialog(d, s, (add) => (add ? renew(s) : null)) },
         { icon: 'phone', label: s.phone ? 'Editar cliente (nombre y celular)' : 'Registrar cliente (nombre y celular)', onClick: () => editClient(s, 'share') },
         '-',
@@ -2033,11 +2450,15 @@ const Doc = {
     $('#doc-body').innerHTML = '<div class="spinner" style="margin-top:80px"></div>'; $('#doc-body').classList.remove('has-bar', 'has-pay', 'has-time');
     $('#fab-edit').hidden = true; $('#fmt-bar').hidden = true;
     try {
+      // cada cliente solo puede abrir sus combos desde su dispositivo
+      const dev = opt.fresh ? 'libre' : await Device.claim();
+      if (token !== this.loadToken) return;
       const [rows, role] = await Promise.all([
         opt.fresh ? Promise.resolve([opt.fresh]) : db.select('hd_documents', `id=eq.${id}&select=*`),
         opt.fresh ? Promise.resolve('propietario') : db.rpc('hd_role', { p_doc: id }),
       ]);
       if (token !== this.loadToken) return;
+      if ((!rows || !rows[0]) && role && dev === 'otro') { devicePage(); return; }
       if (!rows || !rows[0] || !role) {
         let expired = false;
         try { expired = await db.rpc('hd_is_expired', { p_doc: id }); } catch (e) {}
@@ -2136,7 +2557,8 @@ const Doc = {
       if (rows && rows[0] && rows[0].updated_at !== d.updated_at) rows = await db.select('hd_documents', `id=eq.${d.id}&select=*`);
       if (token !== this.loadToken || this.mode !== 'view') return;
       if (!rows || !rows[0]) {
-        // le quitaron el acceso mientras lo veía
+        // le quitaron el acceso mientras lo veía (o el vendedor pasó la cuenta a otro dispositivo)
+        if ((await Device.claim(true)) === 'otro') { if (token === this.loadToken) devicePage(); return; }
         let expired = false;
         try { expired = await db.rpc('hd_is_expired', { p_doc: d.id }); } catch (e) {}
         if (expired === true) expiredPage(null, d.id);
@@ -2214,8 +2636,15 @@ const Doc = {
       };
       const known = state.myDue && state.myDue[docId];
       if (known) put(known);
-      db.select('hd_shares', `doc_id=eq.${docId}&email=eq.${encodeURIComponent(Auth.email)}&select=expires_at,created_at,revoked_at`)
-        .then((r) => { const s = r && r[0]; if (s) { const due = dueOf(s); if (state.myDue) state.myDue[docId] = due; if (due !== known || !$('.time-bar', body)) put(due); } })
+      db.select('hd_shares', `doc_id=eq.${docId}&email=eq.${encodeURIComponent(Auth.email)}&select=expires_at,created_at,revoked_at,client_name,phone,role`)
+        .then((r) => {
+          const s = r && r[0]; if (!s) return;
+          const due = dueOf(s); if (state.myDue) state.myDue[docId] = due; if (due !== known || !$('.time-bar', body)) put(due);
+          if (this.d && this.d.id === docId) {
+            if (s.role === 'lector') this.watermark(s);
+            if (!s.phone && s.role === 'lector') askContact(s);
+          }
+        })
         .catch(() => {});
     }
     this.startLive();
@@ -2231,8 +2660,19 @@ const Doc = {
       const chip = el(`<div class="ro-chip">${ic('lock')}Solo lectura · protegido</div>`);
       body.appendChild(chip);
       setTimeout(() => { chip.style.opacity = '0'; }, 2600);
+      this.watermark(null);
     }
     const fab = $('#fab-edit'); fab.innerHTML = ic('edit'); fab.hidden = !this.canEdit;
+  },
+  // marca de agua con el nombre y el número del cliente: si toma foto o captura y la pasa, se sabe de quién es
+  watermark(s) {
+    const body = $('#doc-body'); if (!body || !this.frame) return;
+    const name = (s && s.client_name) || Auth.name || '';
+    const phone = s && s.phone ? fmtPhone(s.phone) : '';
+    const text = [name && name !== Auth.email ? name : '', phone, !phone ? Auth.email : ''].filter(Boolean).join(' · ') || Auth.email;
+    let wm = $('.watermark', body);
+    if (!wm) { wm = el('<div class="watermark" aria-hidden="true"></div>'); body.appendChild(wm); }
+    wm.style.backgroundImage = watermarkBg(text);
   },
 
   // ---------------------------------------------------------------- editar
