@@ -1711,10 +1711,11 @@ async function openCampanas() {
     $('.cp-closing', f).addEventListener('input', (e) => { draft.closing = e.target.value; save(); prev(); });
     $('.cp-link', f).addEventListener('input', (e) => { draft.link = e.target.value; save(); prev(); });
     $('.cp-send', f).addEventListener('click', async (e) => {
+      const b = e.currentTarget;
       const n = check && (check.enviar || []).length; if (!n) return;
       if (!draft.body.trim()) { snack('Escribe el mensaje de la oferta.'); return; }
       if (!(await confirmBox(`¿Enviar la oferta a ${n} número${n > 1 ? 's' : ''}?`, `El bot de la PC la irá mandando poco a poco (máximo 100 por día). Puedes pausarla o cancelarla en «Enviadas».`, 'Enviar'))) return;
-      const b = e.currentTarget; b.disabled = true;
+      b.disabled = true;
       try {
         const r = await db.rpc('hd_campaign_create', { p_phones: campPhones(draft.list), p_title: draft.title.trim() || `Campaña ${fmtDay(new Date().toISOString())}`, p_body: draft.body, p_closing: draft.closing, p_images: draft.images.slice(0, 5), p_link: draft.link.trim(), p_skip_active: draft.skip, p_dry: false });
         if (!r || !r.campana) throw new Error('No quedó ningún número para enviar.');
