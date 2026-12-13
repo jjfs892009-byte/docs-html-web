@@ -1,7 +1,7 @@
 {
-  "version": 36,
-  "nombre": "1.0.36",
-  "minimo": 14,
+  "version": 40,
+  "nombre": "1.0.40",
+  "minimo": 40,
   "apk": "DocsHTML.apk",
-  "notas": "El mensaje de cobro ahora lleva directo a la página de renovación."
+  "notas": "Panel de cuentas por plataforma, cobros por SMS, 1 dispositivo por cliente y marca de agua."
 }
