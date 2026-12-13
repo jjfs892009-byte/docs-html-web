@@ -803,6 +803,7 @@ html.dark .ocr-warn { background: #3d2e00; color: #fdd663; }
 .camp-c.ok { background: #e6f4ea; color: #137333; font-weight: 600; } .camp-c.warn { background: #fff4e5; color: #8a4b00; } .camp-c.bad { background: #fdecea; color: #b3261e; }
 .dark .camp-c { background: #333; color: #ddd; }
 .camp-imgs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+@media (min-width: 560px) { .camp-imgs { grid-template-columns: repeat(5, 1fr); } }
 .camp-img { border: 1px solid var(--line, #ddd); border-radius: 10px; overflow: hidden; text-align: center; }
 .camp-img img, .camp-img-empty { width: 100%; aspect-ratio: 1; object-fit: cover; display: flex; align-items: center; justify-content: center; background: #f2f2f2; color: #999; }
 .dark .camp-img-empty { background: #2a2a2a; }

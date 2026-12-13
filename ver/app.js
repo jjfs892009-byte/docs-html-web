@@ -1637,7 +1637,7 @@ async function openCampanas() {
   try { const r = await db.select('hd_campaigns', 'select=body,closing,images,link&order=id.desc&limit=1'); last = r && r[0]; } catch (e) {}
   const draft = Object.assign({ title: '', list: '', skip: true }, {
     body: (last && last.body) || CAMP_DEF.body, closing: (last && last.closing) || CAMP_DEF.closing,
-    images: (last && last.images && last.images.length ? last.images : CAMP_DEF.images).slice(0, 3), link: (last && last.link) || `${WEB_URL}contratar/`,
+    images: (last && last.images && last.images.length ? last.images : CAMP_DEF.images).slice(0, 5), link: (last && last.link) || `${WEB_URL}contratar/`,
   }, store.get('hd_camp_draft', {}) || {});
   const save = () => store.set('hd_camp_draft', { title: draft.title, list: draft.list, body: draft.body, closing: draft.closing, images: draft.images, link: draft.link, skip: draft.skip });
   let check = null;
@@ -1651,7 +1651,7 @@ async function openCampanas() {
       <div class="camp-check"><div class="camp-sum">Pega tu lista para ver cuántos números encontré.</div></div>
       <label class="acc-ck"><input type="checkbox" class="cp-skip" ${draft.skip ? 'checked' : ''}> No mandar a clientes que tienen su combo activo</label>
       <label class="field"><span>Mensaje de la oferta (va después del saludo, que es distinto para cada uno)</span><textarea class="cp-body" rows="8">${esc(draft.body)}</textarea></label>
-      <div class="field"><span>Imágenes (hasta 3, van después del mensaje)</span><div class="camp-imgs"></div></div>
+      <div class="field"><span>Imágenes (hasta 5, van después del mensaje)</span><div class="camp-imgs"></div></div>
       <label class="field"><span>Despedida ({enlace} se cambia por el enlace)</span><textarea class="cp-closing" rows="4">${esc(draft.closing)}</textarea></label>
       <label class="field"><span>Enlace para contratar</span><input class="cp-link" value="${esc(draft.link)}" autocapitalize="off" spellcheck="false"></label>
       <div class="field"><span>Así le llega a cada cliente</span><div class="camp-prev"></div></div>
@@ -1661,7 +1661,7 @@ async function openCampanas() {
     box.appendChild(f);
     const imgs = () => {
       const g = $('.camp-imgs', f); g.innerHTML = '';
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 5; i++) {
         const u = draft.images[i];
         const s = el(`<div class="camp-img">${u ? `<img src="${esc(u)}" alt="">` : `<div class="camp-img-empty">${ic('add')}</div>`}
           <div class="camp-img-btns"><label class="btn-text">${u ? 'Cambiar' : 'Agregar'}<input type="file" accept="image/*" hidden></label>${u ? '<button class="btn-text rm">Quitar</button>' : ''}</div></div>`);
@@ -1716,7 +1716,7 @@ async function openCampanas() {
       if (!(await confirmBox(`¿Enviar la oferta a ${n} número${n > 1 ? 's' : ''}?`, `El bot de la PC la irá mandando poco a poco (máximo 100 por día). Puedes pausarla o cancelarla en «Enviadas».`, 'Enviar'))) return;
       const b = e.currentTarget; b.disabled = true;
       try {
-        const r = await db.rpc('hd_campaign_create', { p_phones: campPhones(draft.list), p_title: draft.title.trim() || `Campaña ${fmtDay(new Date().toISOString())}`, p_body: draft.body, p_closing: draft.closing, p_images: draft.images.slice(0, 3), p_link: draft.link.trim(), p_skip_active: draft.skip, p_dry: false });
+        const r = await db.rpc('hd_campaign_create', { p_phones: campPhones(draft.list), p_title: draft.title.trim() || `Campaña ${fmtDay(new Date().toISOString())}`, p_body: draft.body, p_closing: draft.closing, p_images: draft.images.slice(0, 5), p_link: draft.link.trim(), p_skip_active: draft.skip, p_dry: false });
         if (!r || !r.campana) throw new Error('No quedó ningún número para enviar.');
         snack(`Listo: ${(r.enviar || []).length} números en cola. El bot los irá mandando.`, 4500);
         draft.list = ''; draft.title = ''; save(); tab('lista');
