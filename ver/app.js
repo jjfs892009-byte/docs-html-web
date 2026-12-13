@@ -1133,7 +1133,8 @@ async function loadHome(quiet) {
     }
     Cobros.update(myActive, myExpired);
     if (myActive.length) Device.claim().then((r) => { if (r === 'otro') devicePage(); });
-    if (mine.size) Promise.all([ClientIdx.load(), Devices.load()]).then(() => { if (state.screen === 'home') renderList(); }).catch(() => {});
+    if (mine.size) Promise.all([ClientIdx.load(), Devices.load(), Cuentas.soon()]).then(() => { if (state.screen === 'home') renderList(); }).catch(() => {});
+    if (mine.size && /panel/.test(location.hash || '') && !state.panelOpened) { state.panelOpened = true; setTimeout(openCuentas, 300); }
     if (typeof Pagos !== 'undefined') Pagos.refresh();
     state.requests = (reqs || []).filter((r) => mine.has(r.doc_id));
     store.set('hd_cache_' + Auth.uid, { docs: state.docs, myShares: state.myShares, shared: [...state.sharedDocs] });
@@ -1393,6 +1394,182 @@ async function openDevices() {
   try { await Promise.all([ClientIdx.load(true), Devices.load()]); draw(); }
   catch (e) { box.innerHTML = `<div class="empty"><h3>No se pudo cargar</h3>${esc(e.message)}</div>`; }
 }
+
+// ===================================================================== panel privado de cuentas (solo el vendedor)
+// Lee las tarjetas de plataformas de cada combo (<code id="paramount-email">…) y, al poner una cuenta nueva,
+// la cambia en todos los combos donde va esa plataforma. Guarda cuándo se ingresó y cuándo vence.
+const Cuentas = {
+  docs: [], items: [], rows: [], at: 0,
+  comboName(doc) {
+    const pr = (typeof Pagos !== 'undefined' && Pagos.prices && Pagos.prices[doc.id]) || {};
+    const n = (String(pr.name || doc.title).match(/\b(\d{3})\b/) || [])[1];
+    return n ? `Combo ${n}` : (pr.name || doc.title);
+  },
+  parse(html) {
+    const d = new DOMParser().parseFromString(html || '', 'text/html');
+    const out = [];
+    for (const a of d.querySelectorAll('article')) {
+      const codes = [...a.querySelectorAll('code[id]')].filter((c) => /^[a-z0-9-]{2,60}$/.test(c.id));
+      if (!codes.length) continue;
+      const cls = [...a.classList];
+      let key = cls.includes('netflix-panel') ? 'netflix' : cls.find((c) => !['panel', 'service-card', 'lightning-host'].includes(c) && !/^platform-/.test(c)) || codes[0].id.split('-')[0];
+      key = String(key).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40) || 'plataforma';
+      if (out.some((p) => p.key === key)) continue;
+      const h = a.querySelector('h3');
+      const name = key === 'netflix' ? 'Netflix' : (h ? h.textContent.trim() : key);
+      const fields = codes.map((c) => {
+        const f = c.closest('.access-field'); const l = f && f.querySelector('.field-label');
+        return { id: c.id, label: (l ? l.textContent.trim() : '') || c.id, value: c.textContent.trim() };
+      });
+      out.push({ key, name, fields });
+    }
+    return out;
+  },
+  async load() {
+    const pr = (typeof Pagos !== 'undefined' && Pagos.prices) || {};
+    let ids = Object.keys(pr);
+    if (!ids.length) ids = state.docs.filter((d) => d.owner_id === Auth.uid).map((d) => d.id);
+    if (!ids.length) { this.docs = []; this.items = []; return; }
+    const [docs, rows] = await Promise.all([
+      db.select('hd_documents', `id=in.(${ids.join(',')})&owner_id=eq.${Auth.uid}&select=id,title,content`),
+      db.select('hd_accounts', 'select=*&order=entered_at.desc&limit=1000'),
+    ]);
+    this.rows = rows || [];
+    this.docs = (docs || []).map((d) => ({ id: d.id, title: d.title, plats: this.parse(d.content) })).filter((d) => d.plats.length)
+      .sort((a, b) => ((pr[b.id] || {}).NIO || 0) - ((pr[a.id] || {}).NIO || 0));
+    // misma plataforma con los mismos datos en varios combos = una sola cuenta; si son distintos (Netflix) = una por combo
+    const byKey = new Map();
+    for (const doc of this.docs) for (const p of doc.plats) { if (!byKey.has(p.key)) byKey.set(p.key, []); byKey.get(p.key).push({ doc, p }); }
+    const sig = (p) => p.fields.map((f) => f.id + '=' + f.value).join('|');
+    this.items = [];
+    for (const [key, list] of byKey) {
+      if (list.every((x) => sig(x.p) === sig(list[0].p))) this.items.push({ key, name: list[0].p.name, docs: list.map((x) => x.doc), fields: list[0].p.fields, all: list.map((x) => x.doc) });
+      else for (const x of list) this.items.push({ key, name: list[0].p.name, docs: [x.doc], fields: x.p.fields, all: list.map((y) => y.doc), split: true });
+    }
+    this.at = Date.now();
+  },
+  last(it) { const ids = it.docs.map((d) => d.id); return this.rows.find((r) => r.status === 'activa' && r.platform === it.key && (r.doc_ids || []).some((x) => ids.includes(x))) || null; },
+  // cuentas activas que vencen en los próximos 3 días o ya vencieron (para el aviso del inicio)
+  async soon() {
+    try {
+      const lim = new Date(Date.now() + 3 * 86400000).toISOString();
+      const r = await db.select('hd_accounts', `status=eq.activa&expires_at=lte.${encodeURIComponent(lim)}&select=id,name,platform,expires_at&order=expires_at.asc&limit=50`);
+      this.soonList = r || [];
+    } catch (e) { this.soonList = []; }
+    return this.soonList;
+  },
+};
+function accState(row) {
+  if (!row) return { cls: 'none', txt: 'Sin registrar en el panel' };
+  if (!row.expires_at) return { cls: 'none', txt: 'Sin fecha de vencimiento' };
+  const n = daysLeft(row.expires_at);
+  if (n < 0) return { cls: 'off', txt: `Venció el ${fmtDay(row.expires_at)}` };
+  if (n === 0) return { cls: 'warn', txt: 'Vence hoy' };
+  if (n <= 3) return { cls: 'warn', txt: `Vence ${n === 1 ? 'mañana' : `en ${n} días`} (${fmtDay(row.expires_at)})` };
+  return { cls: 'ok', txt: `Vence el ${fmtDay(row.expires_at)} (en ${n} días)` };
+}
+// saca correo y contraseña de un texto copiado ("DISNEY PLUS - correo@x.com CLAVE: ABC123")
+function accFromText(text) {
+  const t = String(text || '');
+  const email = (t.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/) || [])[0] || '';
+  const pass = (t.match(/(?:clave|contrase[ñn]a|password|pass|pin)\s*[:=\-]?\s*([^\s"'”]+)/i) || [])[1] || '';
+  const user = (t.match(/(?:usuario|user)\s*[:=\-]?\s*([^\s"'”]+)/i) || [])[1] || '';
+  return { email, pass, user };
+}
+async function openCuentas() {
+  const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('close')}</button><h2>Panel de cuentas</h2><button class="icon-btn acc-refresh" aria-label="Actualizar">${ic('refresh')}</button></div><div class="full-body acc-list"><div class="spinner" style="margin-top:60px"></div></div></div>`);
+  const L = pushLayer(node, () => { if (state.screen === 'home') { Cuentas.soon().then(() => renderList()); } });
+  $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
+  const box = $('.acc-list', node);
+  const draw = () => {
+    box.innerHTML = '';
+    if (!Cuentas.items.length) { box.innerHTML = '<div class="empty"><h3>No encontré plataformas</h3>Tus combos necesitan tarjetas con campos (correo, contraseña) para poder cambiarlos desde aquí.</div>'; return; }
+    const order = { off: 0, warn: 1, none: 2, ok: 3 };
+    const list = Cuentas.items.map((it) => ({ it, row: Cuentas.last(it) })).map((x) => ({ ...x, st: accState(x.row) }))
+      .sort((a, b) => (order[a.st.cls] - order[b.st.cls]) || ((a.row && a.row.expires_at ? new Date(a.row.expires_at) : Infinity) - (b.row && b.row.expires_at ? new Date(b.row.expires_at) : Infinity)) || a.it.name.localeCompare(b.it.name));
+    const cnt = (c) => list.filter((x) => x.st.cls === c).length;
+    box.appendChild(el(`<div class="acc-sum"><span class="acc-chip off">${cnt('off')} vencidas</span><span class="acc-chip warn">${cnt('warn')} por vencer</span><span class="acc-chip ok">${cnt('ok')} al día</span><span class="acc-chip none">${cnt('none')} sin fecha</span></div>`));
+    box.appendChild(el(`<p class="dev-intro">🔒 Solo tú ves este panel. Cuando pones una cuenta nueva, se cambia sola en los combos marcados y tus clientes la ven al instante.</p>`));
+    for (const { it, row, st } of list) {
+      const combos = it.docs.map((d) => `<span class="acc-combo">${esc(Cuentas.comboName(d))}</span>`).join('');
+      const first = it.fields[0];
+      const card = el(`<div class="acc-card ${st.cls}">
+        <div class="acc-head"><b>${esc(it.name)}</b>${combos}${it.docs.length === 1 && it.all.length === 1 && Cuentas.docs.length > 1 ? '<span class="acc-only">solo aquí</span>' : ''}</div>
+        <div class="acc-val">${esc(first.label)}: <code>${esc(first.value || '—')}</code></div>
+        <div class="acc-st">${row ? `Ingresada el ${esc(fmtDay(row.entered_at))} · ` : ''}<b>${esc(st.txt)}</b></div>
+        <div class="acc-btns"><button class="btn-tonal acc-new">${ic('add')}Cuenta nueva</button><button class="btn-text acc-hist">Historial</button></div>
+      </div>`);
+      $('.acc-new', card).addEventListener('click', () => accForm(it, row, async () => { await Cuentas.load(); draw(); }));
+      $('.acc-hist', card).addEventListener('click', () => accHistory(it));
+      box.appendChild(card);
+    }
+  };
+  const reload = async () => {
+    box.innerHTML = '<div class="spinner" style="margin-top:60px"></div>';
+    try { await Cuentas.load(); draw(); } catch (e) { box.innerHTML = `<div class="empty"><h3>No se pudo cargar</h3>${esc(e.message)}</div>`; }
+  };
+  $('.acc-refresh', node).addEventListener('click', reload);
+  reload();
+}
+function accForm(it, row, done) {
+  const today = new Date(); const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const plus = (n) => { const d = new Date(); d.setMonth(d.getMonth() + n); return iso(d); };
+  const body = el(`<div class="acc-form">
+    <button class="btn-tonal wide acc-paste">${ic('copy')}Pegar datos copiados</button>
+    ${it.fields.map((f, i) => `<label class="field"><span>${esc(f.label)}</span><input class="acc-f" data-i="${i}" value="${esc(f.value)}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>`).join('')}
+    <div class="field"><span>¿En qué combos va?</span>${it.all.map((d) => `<label class="acc-ck"><input type="checkbox" value="${esc(d.id)}" ${it.docs.some((x) => x.id === d.id) ? 'checked' : ''}> ${esc(Cuentas.comboName(d))}</label>`).join('')}
+      ${it.split ? '<small class="acc-hint">Esta plataforma tiene una cuenta distinta en cada combo.</small>' : ''}</div>
+    <div class="acc-2"><label class="field"><span>Fecha de ingreso</span><input type="date" class="acc-in" value="${iso(today)}"></label>
+    <label class="field"><span>Vence</span><input type="date" class="acc-exp" value="${plus(1)}"></label></div>
+    <div class="due-btns"><button class="btn-text" data-m="1">1 mes</button><button class="btn-text" data-m="2">2 meses</button><button class="btn-text" data-m="3">3 meses</button><button class="btn-text" data-m="0">Sin fecha</button></div>
+    <label class="field"><span>Notas (proveedor, perfil, PIN…)</span><input class="acc-notes" maxlength="500" value=""></label>
+    <div class="c-err acc-err"></div></div>`);
+  $$('.due-btns button', body).forEach((b) => b.addEventListener('click', () => { $('.acc-exp', body).value = b.dataset.m === '0' ? '' : plus(+b.dataset.m); }));
+  $('.acc-paste', body).addEventListener('click', async () => {
+    const t = await readClip();
+    if (!t) { snack('No hay texto copiado.'); return; }
+    const p = accFromText(t), ins = $$('.acc-f', body);
+    let n = 0;
+    it.fields.forEach((f, i) => {
+      const L = f.label.toLowerCase() + ' ' + f.id;
+      const v = /contrase|clave|password|pass/.test(L) && !/panel/.test(L) ? p.pass : /usuario|user/.test(L) && !/correo|mail/.test(L) && !/panel/.test(L) ? (p.user || p.email) : /correo|mail|email/.test(L) && !/panel|buz/.test(L) ? p.email : '';
+      if (v) { ins[i].value = v; ins[i].classList.add('auto-filled'); n++; }
+    });
+    snack(n ? `Listo: se llenaron ${n} campo${n > 1 ? 's' : ''}. Revísalos antes de guardar.` : 'No reconocí correo ni clave en el texto copiado.');
+  });
+  dialog({ title: `${it.name} · cuenta nueva`, body, dismiss: false, actions: [
+    { label: 'Cancelar' },
+    { label: 'Guardar y cambiar', primary: true, onClick: async (b) => {
+      const err = $('.acc-err', body); err.textContent = '';
+      const vals = {}; $$('.acc-f', body).forEach((inp) => { vals[it.fields[+inp.dataset.i].id] = inp.value.trim(); });
+      if (!Object.values(vals).some(Boolean)) { err.textContent = 'Escribe los datos de la cuenta.'; return false; }
+      const docs = $$('.acc-ck input:checked', body).map((c) => c.value);
+      if (!docs.length) { err.textContent = 'Marca al menos un combo.'; return false; }
+      const dIn = $('.acc-in', body).value, dExp = $('.acc-exp', body).value;
+      const at = (s, h, m) => { if (!s) return null; const [y, mo, d] = s.split('-').map(Number); return new Date(y, mo - 1, d, h, m).toISOString(); };
+      b.disabled = true;
+      try {
+        const r = await db.rpc('hd_account_save', { p_platform: it.key, p_name: it.name, p_docs: docs, p_vals: vals, p_expires: at(dExp, 23, 59), p_notes: $('.acc-notes', body).value.trim(), p_entered: dIn === iso(today) ? null : at(dIn, 12, 0) });
+        const names = ((r && r.detalle) || []).filter((x) => x.campos > 0).map((x) => Cuentas.comboName({ id: x.doc, title: x.title }));
+        const miss = (r && r.no_encontrados) || [];
+        snack(names.length ? `${it.name}: cambiada en ${names.join(' y ')}.` : `${it.name}: guardada.`, 4500);
+        if (miss.length) dialog({ title: 'Ojo: algunos campos no estaban', text: `No encontré estos campos y no se cambiaron: ${miss.join(', ')}.`, actions: [{ label: 'Entendido', primary: true }] });
+        ClientIdx.at = 0;
+        if (done) done();
+      } catch (e) { b.disabled = false; err.textContent = e.message; return false; }
+    } },
+  ] });
+}
+function accHistory(it) {
+  const ids = it.docs.map((d) => d.id);
+  const rows = Cuentas.rows.filter((r) => r.platform === it.key && (r.doc_ids || []).some((x) => ids.includes(x)));
+  const body = el(`<div class="acc-histlist">${rows.length ? rows.map((r) => {
+    const st = r.status === 'activa' ? accState(r) : { cls: 'old', txt: 'Reemplazada' };
+    const v = Object.values(r.vals || {}).filter(Boolean);
+    return `<div class="acc-h ${st.cls}"><b>${esc(fmtFull(r.entered_at))}</b><small>${r.status === 'activa' ? '✅ En uso · ' : ''}${esc(r.expires_at ? 'Vence ' + fmtDay(r.expires_at) : 'Sin fecha')}${r.status !== 'activa' ? ' · reemplazada' : ''}</small><code>${esc(v.join('  ·  '))}</code>${r.notes ? `<small>📝 ${esc(r.notes)}</small>` : ''}</div>`;
+  }).join('') : '<p>Todavía no has puesto cuentas de esta plataforma desde el panel.</p>'}</div>`);
+  dialog({ title: `Historial · ${it.name}`, body, actions: [{ label: 'Cerrar', primary: true }] });
+}
 function renderDocs() {
   const q = $('#search').value.trim().toLowerCase();
   let list = state.docs;
@@ -1411,6 +1588,14 @@ function renderDocs() {
   const nd = Devices.pendingClients();
   dvb.hidden = !nd;
   if (nd) dvb.innerHTML = `${ic('lock')}<div><b>${nd === 1 ? '1 cliente intentó' : nd + ' clientes intentaron'} entrar desde otro dispositivo.</b> Toca para aprobar o dejar bloqueado.</div>`;
+  let acb = $('#acc-banner');
+  if (!acb) { acb = el('<div class="req-banner acc-banner" id="acc-banner" hidden></div>'); dvb.after(acb); acb.addEventListener('click', openCuentas); }
+  const sl = Cuentas.soonList || [];
+  acb.hidden = !sl.length;
+  if (sl.length) {
+    const off = sl.filter((r) => daysLeft(r.expires_at) < 0).length;
+    acb.innerHTML = `${ic('key')}<div><b>${off ? `${off} cuenta${off > 1 ? 's' : ''} vencida${off > 1 ? 's' : ''}` : ''}${off && sl.length > off ? ' y ' : ''}${sl.length > off ? `${sl.length - off} por vencer` : ''}</b>: ${esc(sl.slice(0, 4).map((r) => r.name || r.platform).join(', '))}. Toca para poner la cuenta nueva.</div>`;
+  }
   if (!list.length) {
     box.className = 'doc-list';
     box.innerHTML = q
@@ -1635,7 +1820,9 @@ function openDrawer() {
     ${typeof Pagos !== 'undefined' && Pagos.owner && Object.keys(Pagos.prices || {}).length ? `<button class="drawer-item" data-a="admin">${ic('people')}Administrar<span class="drawer-sub">Combos</span></button>` : ''}
     ${typeof Pagos !== 'undefined' && Pagos.owner ? `<button class="drawer-item" data-a="pagos">${ic('receipt')}Pagos de clientes${Pagos.badgeOwner ? `<span class="badge">${Pagos.badgeOwner}</span>` : ''}</button>` : ''}
     ${typeof Pagos !== 'undefined' ? `<button class="drawer-item" data-a="pagar">${ic('money')}Pagar / renovar</button><button class="drawer-item" data-a="mispagos">${ic('receipt')}Mis pagos${Pagos.badgeClient ? `<span class="badge">${Pagos.badgeClient}</span>` : ''}</button>` : ''}
+    ${state.docs.some((d) => d.owner_id === Auth.uid) ? `<button class="drawer-item" data-a="cuentas">${ic('key')}Panel de cuentas${(Cuentas.soonList || []).length ? `<span class="badge">${Cuentas.soonList.length}</span>` : '<span class="drawer-sub">Plataformas</span>'}</button>` : ''}
     ${state.docs.some((d) => d.owner_id === Auth.uid) ? `<button class="drawer-item" data-a="devs">${ic('lock')}Dispositivos de clientes${Devices.pendingClients() ? `<span class="badge">${Devices.pendingClients()}</span>` : ''}</button>` : ''}
+    ${window.Android && window.Android.smsState && state.docs.some((d) => d.owner_id === Auth.uid) ? `<button class="drawer-item" data-a="sms">${ic('chat')}Cobros por SMS<span class="drawer-sub">${(smsInfo() || {}).on ? 'Activados' : 'Apagados'}</span></button>` : ''}
     <button class="drawer-item" data-a="refresh">${ic('refresh')}Actualizar</button>
     <button class="drawer-item" data-a="sec">${ic('shield')}Seguridad</button>
     ${window.Android && window.Android.openWhatsApp ? `<button class="drawer-item" data-a="wa">${ic('chat')}WhatsApp para enviar${store.get('hd_wa_app', '') ? `<span class="drawer-sub">${esc(WA_APPS[store.get('hd_wa_app', '')] || '')}</span>` : ''}</button>` : ''}
@@ -1656,10 +1843,56 @@ function openDrawer() {
     if (a === 'refresh') loadHome();
     if (a === 'sec') openSecurity();
     if (a === 'devs') openDevices();
+    if (a === 'cuentas') openCuentas();
+    if (a === 'sms') openSms();
     if (a === 'wa') chooseWaApp();
     if (a === 'out') signOut();
   }));
 }
+// ---- cobros por SMS: el celular del vendedor los manda con su propio chip
+function smsInfo() { try { return JSON.parse(window.Android.smsState()); } catch (e) { return null; } }
+function openSms() {
+  if (!smsInfo()) { snack('Actualiza la app para usar los cobros por SMS.'); return; }
+  const body = el('<div class="sms-box"></div>');
+  let L = null;
+  const draw = () => {
+    const x = smsInfo() || {};
+    const on = x.on && x.perm;
+    body.innerHTML = `<p style="margin-top:0">Tu celular le manda un <b>SMS de cobro</b> a cada cliente que tiene su número guardado: <b>un día antes</b> de que venza y <b>cuando vence</b>, con el enlace para renovar. Sale de <b>tu propio chip</b> (cuesta lo que cobre tu plan).</p>
+      <div class="sms-st ${on ? 'on' : ''}">${on ? '✅ Activados' : '⏸️ Apagados'}${x.sent ? ` · ${x.sent} SMS enviados` : ''}${x.last ? `<small>Último: ${esc(x.last)}</small>` : ''}</div>
+      ${x.tel === false ? '<p class="c-err">Este celular no tiene línea para mandar SMS.</p>' : ''}
+      ${!x.watching ? '<p class="c-err">Activa también los avisos de pagos en este celular (se activan solos al abrir «Pagos de clientes»).</p>' : ''}
+      ${x.on && !x.perm ? `<p class="c-err">Android no dio el permiso de SMS. Toca «Abrir ajustes» → Permisos → SMS → Permitir. Si sale bloqueado, toca ⋮ arriba a la derecha → «Permitir ajustes restringidos» y vuelve a intentarlo.</p>` : ''}
+      <p class="sms-note">Solo se mandan entre 8 am y 8 pm, uno por cliente en cada aviso. El celular revisa cada 15 minutos aunque la app esté cerrada.</p>`;
+    const b = L && $('.dialog-actions .btn-filled', L.node); if (b) b.textContent = on ? 'Apagar' : 'Activar';
+  };
+  window.hdSmsState = (r) => {
+    if (r === 'no') { const x = smsInfo() || {}; if (!x.perm) snack('Sin el permiso de SMS no se pueden mandar los cobros.', 4500); }
+    if (r === 'ok') snack('Cobros por SMS activados.');
+    draw();
+  };
+  draw();
+  L = dialog({ title: 'Cobros por SMS', body, onClose: () => { window.hdSmsState = null; }, actions: [
+    { label: 'Abrir ajustes', onClick: () => { try { window.Android.openAppSettings(CFG.token || ''); } catch (e) {} return false; } },
+    { label: 'Cerrar' },
+    { label: (smsInfo() || {}).on && (smsInfo() || {}).perm ? 'Apagar' : 'Activar', primary: true, onClick: () => {
+      const x = smsInfo() || {};
+      window.Android.setSms(CFG.token || '', !(x.on && x.perm));
+      setTimeout(draw, 300);
+      return false;
+    } },
+  ] });
+  draw();
+}
+// la app abre el panel o los dispositivos desde una notificación
+window.hdOpen = async (what) => {
+  for (let i = 0; i < 20 && !(Auth.s && state.docs.length); i++) await sleep(300);
+  if (!Auth.s) return;
+  closeAllLayers();
+  if (what === 'cuentas') openCuentas();
+  if (what === 'dispositivos') openDevices();
+};
+
 // «Administrar»: elegir el combo (380, 180…) y abrir directo su pantalla de clientes
 function openManage() {
   const pr = (typeof Pagos !== 'undefined' && Pagos.prices) || {};

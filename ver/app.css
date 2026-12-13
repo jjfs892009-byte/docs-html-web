@@ -736,3 +736,50 @@ html.dark .ocr-warn { background: #3d2e00; color: #fdd663; }
 .dev-try small { display: block; color: var(--on-2); font-size: 12px; margin-top: 2px; }
 .dev-btns { display: flex; gap: 6px; }
 .dev-wa { margin-top: 2px; }
+
+/* ---- panel de cuentas ---- */
+.acc-banner { background: #fff4e5; color: #8a4b00; }
+.dark .acc-banner { background: #4a3200; color: #ffddb3; }
+.acc-list { padding: 8px 12px 40px; }
+.acc-sum { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 2px 2px; }
+.acc-chip { font-size: 12px; font-weight: 600; border-radius: 100px; padding: 4px 10px; background: #eceff1; color: #37474f; }
+.acc-chip.off { background: #fdecea; color: #b3261e; } .acc-chip.warn { background: #fff4e5; color: #8a4b00; } .acc-chip.ok { background: #e6f4ea; color: #137333; }
+.dark .acc-chip { background: #333; color: #ddd; }
+.acc-card { border: 1px solid var(--line, #e0e0e0); border-left: 5px solid #b0bec5; border-radius: 14px; padding: 10px 12px 6px; margin: 10px 0; }
+.acc-card.off { border-left-color: #d93025; } .acc-card.warn { border-left-color: #f29900; } .acc-card.ok { border-left-color: #188038; }
+.acc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 16px; }
+.acc-head b { margin-right: 4px; }
+.acc-combo { font-size: 11px; font-weight: 600; border-radius: 100px; padding: 2px 8px; background: #f3e5f5; color: #6a1b9a; }
+.dark .acc-combo { background: #4a148c; color: #f3e5f5; }
+.acc-only { font-size: 11px; color: var(--on-2); }
+.acc-val { font-size: 13px; color: var(--on-2); margin-top: 6px; word-break: break-all; }
+.acc-val code { font-size: 13px; color: inherit; }
+.acc-st { font-size: 13px; margin-top: 4px; }
+.acc-card.off .acc-st b { color: #d93025; } .acc-card.warn .acc-st b { color: #b06000; } .acc-card.ok .acc-st b { color: #188038; }
+.acc-btns { display: flex; gap: 6px; margin-top: 6px; }
+.acc-form { max-height: 62vh; overflow-y: auto; padding-right: 2px; }
+.acc-form .acc-paste { margin-bottom: 12px; }
+.acc-ck { display: flex; align-items: center; gap: 8px; font-size: 15px; padding: 4px 2px; }
+.acc-ck input { width: 20px; height: 20px; }
+.acc-hint { display: block; font-size: 12px; color: var(--on-2); margin-top: 4px; }
+.acc-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.acc-f.auto-filled { background: #e6f4ea; }
+.acc-err { color: #d93025; font-size: 13px; min-height: 16px; }
+.acc-histlist { max-height: 60vh; overflow-y: auto; }
+.acc-h { border-left: 4px solid #b0bec5; padding: 6px 10px; margin: 8px 0; font-size: 14px; }
+.acc-h.ok { border-left-color: #188038; } .acc-h.warn { border-left-color: #f29900; } .acc-h.off { border-left-color: #d93025; }
+.acc-h small { display: block; color: var(--on-2); font-size: 12px; margin-top: 2px; }
+.acc-h code { display: block; font-size: 12px; margin-top: 4px; word-break: break-all; }
+.acc-btns .btn-tonal, .acc-paste, .dev-wa { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.acc-btns .btn-tonal svg.i, .acc-paste svg.i { width: 18px; height: 18px; }
+.acc-2 .field { min-width: 0; }
+.acc-2 input { width: 100%; min-width: 0; box-sizing: border-box; padding-left: 8px; padding-right: 4px; }
+
+/* ---- cobros por SMS ---- */
+.sms-box p { font-size: 14px; line-height: 1.5; }
+.sms-st { background: #eceff1; border-radius: 12px; padding: 10px 14px; font-weight: 600; }
+.sms-st.on { background: #e6f4ea; color: #137333; }
+.dark .sms-st { background: #333; } .dark .sms-st.on { background: #0d3b1e; color: #a8dab5; }
+.sms-st small { display: block; font-weight: 400; font-size: 12px; margin-top: 2px; }
+.sms-note { color: var(--on-2); font-size: 12px !important; }
+.sms-box .c-err { color: #b3261e; font-size: 13px; }
