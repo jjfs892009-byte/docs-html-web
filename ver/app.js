@@ -1655,7 +1655,7 @@ async function openCampanas() {
       <label class="field"><span>Despedida ({enlace} se cambia por el enlace)</span><textarea class="cp-closing" rows="4">${esc(draft.closing)}</textarea></label>
       <label class="field"><span>Enlace para contratar</span><input class="cp-link" value="${esc(draft.link)}" autocapitalize="off" spellcheck="false"></label>
       <div class="field"><span>Así le llega a cada cliente</span><div class="camp-prev"></div></div>
-      <p class="dev-intro">📲 Lo manda el bot de la PC del taller: de 8 am a 8 pm, máximo 40 por día, con 1½ a 4 minutos entre cada número. Cada número recibe <b>1 oferta cada 15 días</b> como máximo, y si responde <b>NO</b> ya no se le manda más.</p>
+      <p class="dev-intro">📲 Lo manda el bot de la PC del taller: de 8 am a 8 pm, máximo 100 por día (los números sin WhatsApp no cuentan), con 1½ a 4 minutos entre cada número. Cada número recibe <b>1 oferta cada 15 días</b> como máximo, y si responde <b>NO</b> ya no se le manda más.</p>
       <button class="btn-filled wide cp-send" disabled>Enviar oferta</button>
     </div>`);
     box.appendChild(f);
@@ -1699,7 +1699,7 @@ async function openCampanas() {
             ${a ? `<span class="camp-c">👤 ${a} con su combo activo</span>` : ''}
             ${no ? `<span class="camp-c bad">🚫 ${no} pidieron no recibir ofertas</span>` : ''}
             ${check.invalidos ? `<span class="camp-c bad">❌ ${check.invalidos} no válido${check.invalidos > 1 ? 's' : ''}</span>` : ''}
-            ${n ? `<small class="acc-hint">${n <= 40 ? 'Se manda en el día (con la PC prendida).' : `Con 40 por día tarda unos ${Math.ceil(n / 40)} días.`}</small>` : ''}`;
+            ${n ? `<small class="acc-hint">${n <= 100 ? 'Se manda en el día (con la PC prendida).' : `Con 100 por día tarda unos ${Math.ceil(n / 100)} días.`}</small>` : ''}`;
           btn.disabled = !n; btn.textContent = n ? `Enviar oferta a ${n} número${n > 1 ? 's' : ''}` : 'No hay números para enviar';
         } catch (e) { sum.textContent = e.message; btn.disabled = true; }
       }, 450);
@@ -1713,7 +1713,7 @@ async function openCampanas() {
     $('.cp-send', f).addEventListener('click', async (e) => {
       const n = check && (check.enviar || []).length; if (!n) return;
       if (!draft.body.trim()) { snack('Escribe el mensaje de la oferta.'); return; }
-      if (!(await confirmBox(`¿Enviar la oferta a ${n} número${n > 1 ? 's' : ''}?`, `El bot de la PC la irá mandando poco a poco (máximo 40 por día). Puedes pausarla o cancelarla en «Enviadas».`, 'Enviar'))) return;
+      if (!(await confirmBox(`¿Enviar la oferta a ${n} número${n > 1 ? 's' : ''}?`, `El bot de la PC la irá mandando poco a poco (máximo 100 por día). Puedes pausarla o cancelarla en «Enviadas».`, 'Enviar'))) return;
       const b = e.currentTarget; b.disabled = true;
       try {
         const r = await db.rpc('hd_campaign_create', { p_phones: campPhones(draft.list), p_title: draft.title.trim() || `Campaña ${fmtDay(new Date().toISOString())}`, p_body: draft.body, p_closing: draft.closing, p_images: draft.images.slice(0, 3), p_link: draft.link.trim(), p_skip_active: draft.skip, p_dry: false });
