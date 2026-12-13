@@ -1,7 +1,7 @@
 {
-  "version": 40,
-  "nombre": "1.0.40",
+  "version": 41,
+  "nombre": "1.0.41",
   "minimo": 40,
   "apk": "DocsHTML.apk",
-  "notas": "Panel de cuentas por plataforma, cobros por SMS, 1 dispositivo por cliente y marca de agua."
+  "notas": "Zona aproximada de cada acceso y alerta de reventa por ciudades."
 }
