@@ -1593,6 +1593,175 @@ function accForm(it, row, done) {
     } },
   ] });
 }
+// ===================================================================== campañas de WhatsApp (solo el vendedor)
+// Pega cualquier texto: el sistema saca solo los números, quita repetidos, respeta 15 días entre ofertas
+// y el bot de la PC le manda a cada uno: saludo distinto + mensaje + imágenes + despedida con enlace.
+const CAMP_DEF = {
+  body: 'Le saluda *Streaming Nicaragua* 📺✨\n\nLe compartimos nuestras ofertas de este mes:\n\n🔥 *Combo 380*: Netflix, Disney+, Prime Video, HBO Max, Paramount+, ViX, ESPN, YouTube Premium, IPTV y muchas más por solo *C$380 al mes*.\n\n⭐ *Combo 180*: Netflix, HBO Max, Paramount+, ViX e IPTV con canales en vivo por *C$180 al mes*.',
+  closing: 'Si desea contratar, hágalo aquí y se activa al instante 👉 {enlace}\nO escríbanos por aquí mismo 😊\n\n_Si no desea recibir más ofertas, responda NO._',
+  images: [`${WEB_URL}ver/img/combo-380.jpg`, `${WEB_URL}ver/img/combo-180.jpg`],
+};
+// saca solo los números de celular de Nicaragua (8 dígitos, con o sin +505); ignora enlaces y lo demás
+function campPhones(text) {
+  const t = String(text || '').replace(/https?:\/\/\S+/gi, ' ').replace(/\S+@\S+/g, ' ');
+  const out = [];
+  const re = /(?<![\d\w])(?:\+?\s?505[\s.-]?)?([578]\d{3})[\s.-]?(\d{4})(?![\d\w])/g;
+  let m; while ((m = re.exec(t))) out.push(m[1] + m[2]);
+  return out;
+}
+async function campUpload(file) {
+  // se achica la foto (máx. 1280 px) para que llegue rápido por WhatsApp
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+  const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.86));
+  const path = `${Auth.uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const t = await Auth.token();
+  const r = await fetch(`${SB_URL}/storage/v1/object/hd-campanas/${path}`, { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + t, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' }, body: blob });
+  if (!r.ok) throw new Error('No se pudo subir la imagen.');
+  return `${SB_URL}/storage/v1/object/public/hd-campanas/${path}`;
+}
+async function openCampanas() {
+  const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('close')}</button><h2>Campañas de WhatsApp</h2></div>
+    <div class="camp-tabs"><button class="camp-tab on" data-t="nueva">Nueva campaña</button><button class="camp-tab" data-t="lista">Enviadas</button></div>
+    <div class="full-body camp-body"></div></div>`);
+  const L = pushLayer(node);
+  $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
+  const box = $('.camp-body', node);
+  const tab = (t) => { $$('.camp-tab', node).forEach((b) => b.classList.toggle('on', b.dataset.t === t)); if (t === 'nueva') drawNueva(); else drawLista(); };
+  $$('.camp-tab', node).forEach((b) => b.addEventListener('click', () => tab(b.dataset.t)));
+
+  // borrador: lo último que usaste
+  let last = null;
+  try { const r = await db.select('hd_campaigns', 'select=body,closing,images,link&order=id.desc&limit=1'); last = r && r[0]; } catch (e) {}
+  const draft = Object.assign({ title: '', list: '', skip: true }, {
+    body: (last && last.body) || CAMP_DEF.body, closing: (last && last.closing) || CAMP_DEF.closing,
+    images: (last && last.images && last.images.length ? last.images : CAMP_DEF.images).slice(0, 3), link: (last && last.link) || `${WEB_URL}contratar/`,
+  }, store.get('hd_camp_draft', {}) || {});
+  const save = () => store.set('hd_camp_draft', { title: draft.title, list: draft.list, body: draft.body, closing: draft.closing, images: draft.images, link: draft.link, skip: draft.skip });
+  let check = null;
+
+  function drawNueva() {
+    box.innerHTML = '';
+    const f = el(`<div class="camp-form">
+      <label class="field"><span>Nombre de la campaña</span><input class="cp-title" maxlength="80" placeholder="Ej. Combo 180 diciembre" value="${esc(draft.title)}"></label>
+      <label class="field"><span>Pega aquí tu lista (puede llevar texto, enlaces y números: solo se toman los números)</span>
+        <textarea class="cp-list" rows="6" placeholder="+505 8504 5779&#10;8417 4830&#10;…">${esc(draft.list)}</textarea></label>
+      <div class="camp-check"><div class="camp-sum">Pega tu lista para ver cuántos números encontré.</div></div>
+      <label class="acc-ck"><input type="checkbox" class="cp-skip" ${draft.skip ? 'checked' : ''}> No mandar a clientes que tienen su combo activo</label>
+      <label class="field"><span>Mensaje de la oferta (va después del saludo, que es distinto para cada uno)</span><textarea class="cp-body" rows="8">${esc(draft.body)}</textarea></label>
+      <div class="field"><span>Imágenes (hasta 3, van después del mensaje)</span><div class="camp-imgs"></div></div>
+      <label class="field"><span>Despedida ({enlace} se cambia por el enlace)</span><textarea class="cp-closing" rows="4">${esc(draft.closing)}</textarea></label>
+      <label class="field"><span>Enlace para contratar</span><input class="cp-link" value="${esc(draft.link)}" autocapitalize="off" spellcheck="false"></label>
+      <div class="field"><span>Así le llega a cada cliente</span><div class="camp-prev"></div></div>
+      <p class="dev-intro">📲 Lo manda el bot de la PC del taller: de 8 am a 8 pm, máximo 40 por día, con 1½ a 4 minutos entre cada número. Cada número recibe <b>1 oferta cada 15 días</b> como máximo, y si responde <b>NO</b> ya no se le manda más.</p>
+      <button class="btn-filled wide cp-send" disabled>Enviar oferta</button>
+    </div>`);
+    box.appendChild(f);
+    const imgs = () => {
+      const g = $('.camp-imgs', f); g.innerHTML = '';
+      for (let i = 0; i < 3; i++) {
+        const u = draft.images[i];
+        const s = el(`<div class="camp-img">${u ? `<img src="${esc(u)}" alt="">` : `<div class="camp-img-empty">${ic('add')}</div>`}
+          <div class="camp-img-btns"><label class="btn-text">${u ? 'Cambiar' : 'Agregar'}<input type="file" accept="image/*" hidden></label>${u ? '<button class="btn-text rm">Quitar</button>' : ''}</div></div>`);
+        $('input', s).addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0]; if (!file) return;
+          const stop = busy('Subiendo imagen…');
+          try { const url = await campUpload(file); draft.images[i] = url; draft.images = draft.images.filter(Boolean); save(); imgs(); prev(); }
+          catch (er) { snack(er.message); } finally { stop(); }
+        });
+        const rm = $('.rm', s); if (rm) rm.addEventListener('click', () => { draft.images.splice(i, 1); save(); imgs(); prev(); });
+        g.appendChild(s);
+      }
+    };
+    const prev = () => {
+      const link = draft.link.trim();
+      let cierre = draft.closing; if (link) cierre = cierre.includes('{enlace}') ? cierre.split('{enlace}').join(link) : (cierre ? cierre + '\n' : '') + '👉 ' + link;
+      const wa = (s) => esc(s).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/_([^_\n]+)_/g, '<i>$1</i>').replace(/\n/g, '<br>');
+      $('.camp-prev', f).innerHTML = `<div class="wa-bub">${wa('¡Buenas tardes Ana! 😊\n\n' + draft.body)}</div>${draft.images.map((u) => `<div class="wa-bub img"><img src="${esc(u)}" alt=""></div>`).join('')}${cierre.trim() ? `<div class="wa-bub">${wa(cierre.trim())}</div>` : ''}
+        <small class="acc-hint">El saludo cambia para cada número («¡Hola!», «Buenos días», «¿Cómo está?»…) y lleva su nombre si es cliente tuyo.</small>`;
+    };
+    let tmr = 0;
+    const revisar = () => {
+      clearTimeout(tmr);
+      tmr = setTimeout(async () => {
+        const ph = campPhones(draft.list), sum = $('.camp-sum', f), btn = $('.cp-send', f);
+        if (!ph.length) { check = null; sum.textContent = draft.list.trim() ? 'No encontré números de celular en el texto.' : 'Pega tu lista para ver cuántos números encontré.'; btn.disabled = true; btn.textContent = 'Enviar oferta'; return; }
+        sum.textContent = 'Revisando números…';
+        try {
+          check = await db.rpc('hd_campaign_create', { p_phones: ph, p_title: '', p_body: '', p_closing: '', p_images: [], p_link: '', p_skip_active: draft.skip, p_dry: true });
+          const n = (check.enviar || []).length, a = (check.clientes_activos || []).length, q = (check.hace_menos_de_15_dias || []).length, no = (check.no_quieren || []).length;
+          sum.innerHTML = `<b>Encontré ${ph.length} número${ph.length > 1 ? 's' : ''}:</b>
+            <span class="camp-c ok">✅ ${n} para enviar</span>
+            ${check.repetidos ? `<span class="camp-c">🔁 ${check.repetidos} repetido${check.repetidos > 1 ? 's' : ''} (se manda 1 sola vez)</span>` : ''}
+            ${q ? `<span class="camp-c warn">⏳ ${q} ya recibieron oferta hace menos de 15 días</span>` : ''}
+            ${a ? `<span class="camp-c">👤 ${a} con su combo activo</span>` : ''}
+            ${no ? `<span class="camp-c bad">🚫 ${no} pidieron no recibir ofertas</span>` : ''}
+            ${check.invalidos ? `<span class="camp-c bad">❌ ${check.invalidos} no válido${check.invalidos > 1 ? 's' : ''}</span>` : ''}
+            ${n ? `<small class="acc-hint">${n <= 40 ? 'Se manda en el día (con la PC prendida).' : `Con 40 por día tarda unos ${Math.ceil(n / 40)} días.`}</small>` : ''}`;
+          btn.disabled = !n; btn.textContent = n ? `Enviar oferta a ${n} número${n > 1 ? 's' : ''}` : 'No hay números para enviar';
+        } catch (e) { sum.textContent = e.message; btn.disabled = true; }
+      }, 450);
+    };
+    $('.cp-title', f).addEventListener('input', (e) => { draft.title = e.target.value; save(); });
+    $('.cp-list', f).addEventListener('input', (e) => { draft.list = e.target.value; save(); revisar(); });
+    $('.cp-skip', f).addEventListener('change', (e) => { draft.skip = e.target.checked; save(); revisar(); });
+    $('.cp-body', f).addEventListener('input', (e) => { draft.body = e.target.value; save(); prev(); });
+    $('.cp-closing', f).addEventListener('input', (e) => { draft.closing = e.target.value; save(); prev(); });
+    $('.cp-link', f).addEventListener('input', (e) => { draft.link = e.target.value; save(); prev(); });
+    $('.cp-send', f).addEventListener('click', async (e) => {
+      const n = check && (check.enviar || []).length; if (!n) return;
+      if (!draft.body.trim()) { snack('Escribe el mensaje de la oferta.'); return; }
+      if (!(await confirmBox(`¿Enviar la oferta a ${n} número${n > 1 ? 's' : ''}?`, `El bot de la PC la irá mandando poco a poco (máximo 40 por día). Puedes pausarla o cancelarla en «Enviadas».`, 'Enviar'))) return;
+      const b = e.currentTarget; b.disabled = true;
+      try {
+        const r = await db.rpc('hd_campaign_create', { p_phones: campPhones(draft.list), p_title: draft.title.trim() || `Campaña ${fmtDay(new Date().toISOString())}`, p_body: draft.body, p_closing: draft.closing, p_images: draft.images.slice(0, 3), p_link: draft.link.trim(), p_skip_active: draft.skip, p_dry: false });
+        if (!r || !r.campana) throw new Error('No quedó ningún número para enviar.');
+        snack(`Listo: ${(r.enviar || []).length} números en cola. El bot los irá mandando.`, 4500);
+        draft.list = ''; draft.title = ''; save(); tab('lista');
+      } catch (er) { b.disabled = false; snack(er.message); }
+    });
+    imgs(); prev(); revisar();
+  }
+
+  async function drawLista() {
+    box.innerHTML = '<div class="spinner" style="margin-top:60px"></div>';
+    try {
+      const [camps, items] = await Promise.all([
+        db.select('hd_campaigns', 'select=*&order=id.desc&limit=50'),
+        db.select('hd_campaign_items', 'select=campaign_id,status&limit=20000'),
+      ]);
+      box.innerHTML = '';
+      if (!camps || !camps.length) { box.innerHTML = '<div class="empty"><h3>Todavía no hay campañas</h3>Crea la primera en «Nueva campaña».</div>'; return; }
+      const est = { activa: '▶️ Enviando', pausada: '⏸️ Pausada', terminada: '✅ Terminada', cancelada: '⛔ Cancelada' };
+      for (const c of camps) {
+        const its = (items || []).filter((x) => x.campaign_id === c.id), cnt = (s) => its.filter((x) => x.status === s).length;
+        const tot = its.length, env = cnt('enviado'), pen = cnt('pendiente');
+        const card = el(`<div class="acc-card ${c.status === 'activa' ? 'ok' : c.status === 'pausada' ? 'warn' : 'none'}">
+          <div class="acc-head"><b>${esc(c.title || 'Campaña')}</b><span class="acc-combo">${esc(est[c.status] || c.status)}</span></div>
+          <div class="acc-st">${esc(fmtFull(c.created_at))}</div>
+          <div class="camp-bar"><i style="width:${tot ? Math.round(env * 100 / tot) : 0}%"></i></div>
+          <div class="acc-val">📤 ${env} enviados · ⏳ ${c.status === 'activa' || c.status === 'pausada' ? pen : 0} en cola${cnt('sin_whatsapp') ? ` · 📵 ${cnt('sin_whatsapp')} sin WhatsApp` : ''}${cnt('omitido') + cnt('cancelado') ? ` · 🚫 ${cnt('omitido') + cnt('cancelado')} omitidos` : ''}${cnt('fallo') ? ` · ⚠️ ${cnt('fallo')} con error` : ''} · de ${tot}</div>
+          <div class="acc-btns">${c.status === 'activa' ? '<button class="btn-tonal pa">Pausar</button>' : c.status === 'pausada' ? '<button class="btn-tonal re">Reanudar</button>' : ''}${c.status === 'activa' || c.status === 'pausada' ? '<button class="btn-text ca">Cancelar</button>' : ''}<button class="btn-text ve">Ver números</button></div>
+        </div>`);
+        const set = async (s, msg) => { try { await db.update('hd_campaigns', `id=eq.${c.id}`, { status: s }); snack(msg); drawLista(); } catch (e) { snack(e.message); } };
+        const pa = $('.pa', card); if (pa) pa.addEventListener('click', () => set('pausada', 'Campaña pausada.'));
+        const re = $('.re', card); if (re) re.addEventListener('click', () => set('activa', 'Campaña reanudada.'));
+        const ca = $('.ca', card); if (ca) ca.addEventListener('click', async () => { if (await confirmBox('¿Cancelar la campaña?', 'Los números que faltan ya no recibirán esta oferta.', 'Cancelar campaña')) set('cancelada', 'Campaña cancelada.'); });
+        $('.ve', card).addEventListener('click', async () => {
+          const rows = await db.select('hd_campaign_items', `campaign_id=eq.${c.id}&select=phone,name,status,reason,sent_at&order=id.asc&limit=2000`).catch(() => []);
+          const lab = { pendiente: '⏳ En cola', enviado: '✅ Enviado', sin_whatsapp: '📵 Sin WhatsApp', omitido: '🚫 Omitido', fallo: '⚠️ Error', cancelado: '🚫 No quiere ofertas' };
+          const body = el(`<div class="acc-histlist">${(rows || []).map((r) => `<div class="acc-h ${r.status === 'enviado' ? 'ok' : r.status === 'pendiente' ? '' : 'off'}"><b>${esc(fmtPhone(r.phone))}${r.name ? ' · ' + esc(r.name) : ''}</b><small>${esc(lab[r.status] || r.status)}${r.sent_at ? ' · ' + esc(fmtFull(r.sent_at)) : ''}${r.reason ? ' · ' + esc(r.reason) : ''}</small></div>`).join('')}</div>`);
+          dialog({ title: c.title || 'Campaña', body, actions: [{ label: 'Cerrar', primary: true }] });
+        });
+        box.appendChild(card);
+      }
+    } catch (e) { box.innerHTML = `<div class="empty"><h3>No se pudo cargar</h3>${esc(e.message)}</div>`; }
+  }
+  drawNueva();
+}
+
 function accHistory(it) {
   const ids = it.docs.map((d) => d.id);
   const rows = Cuentas.rows.filter((r) => r.platform === it.key && (r.doc_ids || []).some((x) => ids.includes(x)));
@@ -1854,6 +2023,7 @@ function openDrawer() {
     ${typeof Pagos !== 'undefined' && Pagos.owner ? `<button class="drawer-item" data-a="pagos">${ic('receipt')}Pagos de clientes${Pagos.badgeOwner ? `<span class="badge">${Pagos.badgeOwner}</span>` : ''}</button>` : ''}
     ${typeof Pagos !== 'undefined' ? `<button class="drawer-item" data-a="pagar">${ic('money')}Pagar / renovar</button><button class="drawer-item" data-a="mispagos">${ic('receipt')}Mis pagos${Pagos.badgeClient ? `<span class="badge">${Pagos.badgeClient}</span>` : ''}</button>` : ''}
     ${state.docs.some((d) => d.owner_id === Auth.uid) ? `<button class="drawer-item" data-a="cuentas">${ic('key')}Panel de cuentas${(Cuentas.soonList || []).length ? `<span class="badge">${Cuentas.soonList.length}</span>` : '<span class="drawer-sub">Plataformas</span>'}</button>` : ''}
+    ${state.docs.some((d) => d.owner_id === Auth.uid) ? `<button class="drawer-item" data-a="camp">${ic('chat')}Campañas de WhatsApp<span class="drawer-sub">Ofertas</span></button>` : ''}
     ${state.docs.some((d) => d.owner_id === Auth.uid) ? `<button class="drawer-item" data-a="devs">${ic('lock')}Dispositivos de clientes${Devices.pendingClients() ? `<span class="badge">${Devices.pendingClients()}</span>` : ''}</button>` : ''}
     ${window.Android && window.Android.smsState && state.docs.some((d) => d.owner_id === Auth.uid) ? `<button class="drawer-item" data-a="sms">${ic('chat')}Cobros por SMS<span class="drawer-sub">${(smsInfo() || {}).on ? 'Activados' : 'Apagados'}</span></button>` : ''}
     <button class="drawer-item" data-a="refresh">${ic('refresh')}Actualizar</button>
@@ -1877,6 +2047,7 @@ function openDrawer() {
     if (a === 'sec') openSecurity();
     if (a === 'devs') openDevices();
     if (a === 'cuentas') openCuentas();
+    if (a === 'camp') openCampanas();
     if (a === 'sms') openSms();
     if (a === 'wa') chooseWaApp();
     if (a === 'out') signOut();

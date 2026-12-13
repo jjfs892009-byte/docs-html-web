@@ -790,3 +790,29 @@ html.dark .ocr-warn { background: #3d2e00; color: #fdd663; }
 .dev-places span.bad { background: #fdecea; color: #b3261e; }
 .dark .dev-places span { background: #1c2b45; color: #c2d7ff; } .dark .dev-places span.bad { background: #4a1b18; color: #ffdad6; }
 .ro-chip span small { display: block; font-size: 10.5px; opacity: .85; font-weight: 400; margin-top: 1px; }
+
+/* ---- campañas de WhatsApp ---- */
+.camp-tabs { display: flex; gap: 6px; padding: 6px 12px 0; }
+.camp-tab { flex: 1; border: 0; background: transparent; padding: 10px 6px; font: inherit; font-weight: 600; color: var(--on-2); border-bottom: 3px solid transparent; }
+.camp-tab.on { color: var(--primary, #6a1b9a); border-bottom-color: var(--primary, #6a1b9a); }
+.camp-body { padding: 8px 12px 40px; }
+.camp-form textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; border-radius: 10px; border: 1px solid var(--line, #ccc); padding: 8px 10px; background: transparent; color: inherit; resize: vertical; }
+.camp-check { background: #f6f3fa; border-radius: 12px; padding: 10px 12px; margin: 4px 0 8px; font-size: 14px; }
+.dark .camp-check { background: #2a2433; }
+.camp-c { display: inline-block; margin: 4px 6px 0 0; padding: 3px 9px; border-radius: 100px; background: #eceff1; color: #37474f; font-size: 12.5px; }
+.camp-c.ok { background: #e6f4ea; color: #137333; font-weight: 600; } .camp-c.warn { background: #fff4e5; color: #8a4b00; } .camp-c.bad { background: #fdecea; color: #b3261e; }
+.dark .camp-c { background: #333; color: #ddd; }
+.camp-imgs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.camp-img { border: 1px solid var(--line, #ddd); border-radius: 10px; overflow: hidden; text-align: center; }
+.camp-img img, .camp-img-empty { width: 100%; aspect-ratio: 1; object-fit: cover; display: flex; align-items: center; justify-content: center; background: #f2f2f2; color: #999; }
+.dark .camp-img-empty { background: #2a2a2a; }
+.camp-img-btns { display: flex; flex-wrap: wrap; justify-content: center; }
+.camp-img-btns .btn-text { font-size: 12.5px; padding: 6px 6px; cursor: pointer; }
+.camp-prev { background: #e5ddd5; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.dark .camp-prev { background: #0b141a; }
+.wa-bub { align-self: flex-start; max-width: 88%; background: #fff; color: #111; border-radius: 0 10px 10px 10px; padding: 7px 10px; font-size: 13.5px; line-height: 1.4; box-shadow: 0 1px 1px rgba(0,0,0,.12); word-break: break-word; }
+.dark .wa-bub { background: #202c33; color: #e9edef; }
+.wa-bub.img { padding: 3px; } .wa-bub.img img { display: block; max-width: 200px; border-radius: 8px; }
+.camp-bar { height: 6px; background: #eceff1; border-radius: 6px; overflow: hidden; margin: 6px 0 2px; }
+.camp-bar i { display: block; height: 100%; background: #188038; }
+.cp-send { margin-top: 10px; }
