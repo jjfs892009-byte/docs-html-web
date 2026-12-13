@@ -1,7 +1,7 @@
 {
-  "version": 41,
-  "nombre": "1.0.41",
+  "version": 42,
+  "nombre": "1.0.42",
   "minimo": 40,
   "apk": "DocsHTML.apk",
-  "notas": "Zona aproximada de cada acceso y alerta de reventa por ciudades."
+  "notas": "Campañas de WhatsApp a clientes anteriores."
 }
