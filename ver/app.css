@@ -783,3 +783,10 @@ html.dark .ocr-warn { background: #3d2e00; color: #fdd663; }
 .sms-st small { display: block; font-weight: 400; font-size: 12px; margin-top: 2px; }
 .sms-note { color: var(--on-2); font-size: 12px !important; }
 .sms-box .c-err { color: #b3261e; font-size: 13px; }
+
+/* ---- zona de los accesos ---- */
+.dev-places { font-size: 12px; color: var(--on-2); margin: 0 2px 8px; line-height: 1.9; }
+.dev-places span { display: inline-block; background: #eef3fd; color: #1a4fa3; border-radius: 100px; padding: 1px 8px; margin: 0 4px 0 2px; }
+.dev-places span.bad { background: #fdecea; color: #b3261e; }
+.dark .dev-places span { background: #1c2b45; color: #c2d7ff; } .dark .dev-places span.bad { background: #4a1b18; color: #ffdad6; }
+.ro-chip span small { display: block; font-size: 10.5px; opacity: .85; font-weight: 400; margin-top: 1px; }

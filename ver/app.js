@@ -86,9 +86,16 @@ const Device = {
     if (!force && this.state && Date.now() - this.at < 5 * 60000) return this.state;
     try {
       const r = await db.rpc('hd_device_claim', { p_device: this.id, p_fp: this.fp(), p_os: this.os(), p_ua: String(navigator.userAgent || '').slice(0, 300) });
-      if (typeof r === 'string') { this.state = r; this.at = Date.now(); }
+      if (typeof r === 'string') { this.state = r; this.at = Date.now(); if (r === 'ok' || r === 'otro') this.zona(r); }
     } catch (e) { /* sin conexión: decide el servidor al leer */ }
     return this.state || 'error';
+  },
+  // zona aproximada (ciudad y compañía) de este acceso, para que el vendedor vea desde dónde abren la cuenta
+  zona(estado) {
+    const k = 'hd_zona_' + estado;
+    if (estado === 'ok' && Date.now() - (Number(store.get(k, 0)) || 0) < 6 * 3600000) return;
+    store.set(k, Date.now());
+    api('/functions/v1/hd-zona', { method: 'POST', body: { device: this.id, fp: this.fp(), estado } }).catch(() => {});
   },
 };
 // "Android · Chrome", "iPhone · Safari"… para que el vendedor reconozca el equipo
@@ -1315,17 +1322,42 @@ const Devices = {
   rows: [], attempts: [], at: 0,
   async load() {
     if (!state.docs.some((d) => d.owner_id === Auth.uid)) return;
-    const [r, a] = await Promise.all([
+    const desde = new Date(Date.now() - 30 * 86400000).toISOString();
+    const [r, a, z] = await Promise.all([
       db.select('hd_devices', 'select=*&order=last_seen.desc&limit=2000'),
       db.select('hd_device_attempts', 'select=*&order=last_at.desc&limit=500'),
+      db.select('hd_access_log', `last_at=gte.${encodeURIComponent(desde)}&select=email,device_id,fp,ok,city,region,isp,last_at,hits&order=last_at.desc&limit=3000`).catch(() => []),
     ]);
-    this.rows = (r || []).filter((x) => x.email !== Auth.email); this.attempts = a || []; this.at = Date.now();
+    this.rows = (r || []).filter((x) => x.email !== Auth.email); this.attempts = a || []; this.log = z || []; this.at = Date.now();
+  },
+  // lugares desde donde se abrió la cuenta en los últimos 30 días: "Managua · Claro (12)"
+  places(email) {
+    const m = new Map();
+    for (const x of (this.log || []).filter((y) => y.email === email)) {
+      const k = [x.city || x.region || 'Zona desconocida', x.isp].filter(Boolean).join(' · ');
+      const o = m.get(k) || { k, n: 0, bad: false }; o.n += x.hits || 1; o.bad = o.bad || !x.ok; m.set(k, o);
+    }
+    return [...m.values()].sort((a, b) => b.n - a.n);
+  },
+  // ciudades distintas el mismo día (señal fuerte de cuenta compartida)
+  cities(email) {
+    const byDay = new Map();
+    for (const x of (this.log || []).filter((y) => y.email === email && (y.city || y.region))) {
+      const d = new Date(x.last_at).toDateString();
+      if (!byDay.has(d)) byDay.set(d, new Set());
+      byDay.get(d).add(x.city || x.region);
+    }
+    return Math.max(0, ...[...byDay.values()].map((s) => s.size));
   },
   of(email) { return this.rows.find((r) => r.email === email) || null; },
   pending() { return this.attempts.filter((x) => x.status === 'bloqueado'); },
   pendingClients() { return new Set(this.pending().map((x) => x.email)).size; },
   // cuántos equipos distintos intentaron entrar con la misma cuenta en los últimos 30 días
-  others(email) { const lim = Date.now() - 30 * 86400000; return this.attempts.filter((x) => x.email === email && new Date(x.last_at).getTime() > lim).length; },
+  others(email) {
+    const lim = Date.now() - 30 * 86400000, cur = this.of(email);
+    const fps = new Set(this.attempts.filter((x) => x.email === email && new Date(x.last_at).getTime() > lim && (!cur || !x.fp || x.fp !== cur.fp)).map((x) => x.fp || x.device_id));
+    return fps.size;
+  },
   who(email) {
     const ss = ClientIdx.shares.filter((s) => s.email === email);
     const s = ss.find((x) => x.client_name) || ss[0] || {};
@@ -1360,16 +1392,17 @@ async function openDevices() {
     box.appendChild(el(`<div class="sec-title">Intentos desde otro dispositivo · ${byMail.size}</div>`));
     if (!byMail.size) box.appendChild(el('<div class="dev-empty">Nadie ha intentado entrar desde otro dispositivo. 👍</div>'));
     for (const [email, list] of byMail) {
-      const w = Devices.who(email), cur = Devices.of(email), n = Devices.others(email);
+      const w = Devices.who(email), cur = Devices.of(email), n = Devices.others(email), nc = Devices.cities(email), pl = Devices.places(email);
       const card = el(`<div class="dev-card">
         <div class="person">${avatar(w.name, email)}<div class="person-txt"><div>${esc(w.name)}</div><small>${esc([w.phone ? fmtPhone(w.phone) : '', w.combos].filter(Boolean).join(' · '))}</small><small>${esc(email)}</small></div></div>
-        ${n >= 2 ? `<div class="dev-warn">⚠️ Posible reventa: ${n} dispositivos distintos intentaron entrar con esta cuenta.</div>` : ''}
-        <div class="dev-line">✅ Registrado: <b>${esc(cur ? deviceLabel(cur.ua, cur.os) : 'ninguno')}</b>${cur ? ` · visto ${esc(timeAgo(cur.last_seen))}` : ''}</div>
+        ${n >= 2 || nc >= 2 ? `<div class="dev-warn">⚠️ Posible reventa: ${[n >= 2 ? `${n} equipos distintos intentaron entrar` : '', nc >= 2 ? `se abrió desde ${nc} ciudades el mismo día` : ''].filter(Boolean).join(' y ')}.</div>` : ''}
+        <div class="dev-line">✅ Registrado: <b>${esc(cur ? deviceLabel(cur.ua, cur.os) : 'ninguno')}</b>${cur ? ` · visto ${esc(timeAgo(cur.last_seen))}` : ''}${cur && cur.zona ? `<br>📍 ${esc(cur.zona)}` : ''}</div>
+        ${pl.length ? `<div class="dev-places">📍 Lugares (30 días): ${pl.slice(0, 6).map((p) => `<span class="${p.bad ? 'bad' : ''}">${esc(p.k)} (${p.n})</span>`).join('')}</div>` : ''}
         <div class="dev-tries"></div>
         ${w.phone ? `<button class="btn-text dev-wa">${ic('chat')}Escribirle por WhatsApp</button>` : ''}
       </div>`);
       for (const a of list) {
-        const row = el(`<div class="dev-try"><div>🚫 <b>${esc(deviceLabel(a.ua, a.os))}</b><small>${a.tries > 1 ? `${a.tries} intentos · ` : ''}último ${esc(timeAgo(a.last_at))}</small></div>
+        const row = el(`<div class="dev-try"><div>🚫 <b>${esc(deviceLabel(a.ua, a.os))}</b>${a.zona ? `<small>📍 ${esc(a.zona)}</small>` : ''}<small>${a.tries > 1 ? `${a.tries} intentos · ` : ''}último ${esc(timeAgo(a.last_at))}</small></div>
           <div class="dev-btns"><button class="btn-tonal ok">Pasar a este</button><button class="btn-text no">Dejar bloqueado</button></div></div>`);
         $('.ok', row).addEventListener('click', async () => { if (await Devices.approve(a, w.name)) draw(); });
         $('.no', row).addEventListener('click', async () => { if (await Devices.ignore(a)) draw(); });
@@ -1383,8 +1416,8 @@ async function openDevices() {
     if (!reg.length) box.appendChild(el('<div class="dev-empty">Se registran solos cuando cada cliente abre su combo.</div>'));
     for (const r of reg.slice(0, 400)) {
       const w = Devices.who(r.email);
-      const row = el(`<div class="person client-hit">${avatar(w.name, r.email)}<div class="person-txt"><div>${esc(w.name)}</div><small>${esc(deviceLabel(r.ua, r.os))} · visto ${esc(timeAgo(r.last_seen))}</small><small>${esc(w.combos || r.email)}</small></div><button class="icon-btn small" aria-label="Opciones">${ic('more')}</button></div>`);
-      row.addEventListener('click', () => sheet({ title: w.name, sub: `${r.email}\n${deviceLabel(r.ua, r.os)}\nRegistrado ${fmtFull(r.bound_at)}`, items: [
+      const row = el(`<div class="person client-hit">${avatar(w.name, r.email)}<div class="person-txt"><div>${esc(w.name)}</div><small>${esc(deviceLabel(r.ua, r.os))} · visto ${esc(timeAgo(r.last_seen))}</small><small>${esc([r.zona ? '📍 ' + r.zona : '', w.combos || r.email].filter(Boolean).join(' · '))}</small></div><button class="icon-btn small" aria-label="Opciones">${ic('more')}</button></div>`);
+      row.addEventListener('click', () => sheet({ title: w.name, sub: `${r.email}\n${deviceLabel(r.ua, r.os)}\nRegistrado ${fmtFull(r.bound_at)}${Devices.places(r.email).length ? '\n📍 ' + Devices.places(r.email).slice(0, 4).map((p) => `${p.k} (${p.n})`).join(', ') : ''}`, items: [
         { icon: 'lock', label: 'Liberar su dispositivo', sub: 'Para cuando cambie de celular: se registra el próximo que use', onClick: async () => { await Devices.release(r.email, w.name); draw(); } },
         w.phone && { icon: 'chat', label: 'Escribirle por WhatsApp', onClick: () => openWa(w.phone, '') },
       ].filter(Boolean) }));
@@ -2016,7 +2049,7 @@ function devicePage() {
     <p>Cada cuenta funciona en <b>un solo celular o computadora</b>. Si cambió de celular, usa otro navegador o borró los datos del navegador, escríbale al vendedor para pasar su cuenta a este dispositivo.</p>
     <button class="btn-filled wide wa-btn">${ic('chat')}Escribirle al vendedor</button>
     <button class="btn-text wide retry">Ya me lo aprobaron · intentar de nuevo</button>
-    <p class="dev-note">Este dispositivo: <b>${esc(deviceLabel(navigator.userAgent, Device.os()))}</b><br>Cuenta: <b>${esc(Auth.email)}</b></p>
+    <p class="dev-note">Este dispositivo: <b>${esc(deviceLabel(navigator.userAgent, Device.os()))}</b><br>Cuenta: <b>${esc(Auth.email)}</b><br>Por seguridad, cada intento queda registrado con el dispositivo y la zona aproximada desde donde se hizo.</p>
   </div></div></div>`);
   const L = devicePageL = pushLayer(node, () => { devicePageL = null; });
   $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
@@ -2890,9 +2923,9 @@ const Doc = {
     body.appendChild(f);
     this.frame = f;
     if (!this.canEdit) {
-      const chip = el(`<div class="ro-chip">${ic('lock')}Solo lectura · protegido</div>`);
+      const chip = el(`<div class="ro-chip">${ic('lock')}<span>Solo lectura · protegido<small>Por seguridad se registra el dispositivo y la zona desde donde entra</small></span></div>`);
       body.appendChild(chip);
-      setTimeout(() => { chip.style.opacity = '0'; }, 2600);
+      setTimeout(() => { chip.style.opacity = '0'; }, 4500);
       this.watermark(null);
     }
     const fab = $('#fab-edit'); fab.innerHTML = ic('edit'); fab.hidden = !this.canEdit;
