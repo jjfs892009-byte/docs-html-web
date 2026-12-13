@@ -1,7 +1,7 @@
 {
-  "version": 42,
-  "nombre": "1.0.42",
+  "version": 44,
+  "nombre": "1.0.44",
   "minimo": 40,
   "apk": "DocsHTML.apk",
-  "notas": "Campañas de WhatsApp a clientes anteriores."
+  "notas": "Campañas con hasta 5 imágenes."
 }
