@@ -1,7 +1,7 @@
 {
-  "version": 44,
-  "nombre": "1.0.44",
-  "minimo": 40,
+  "version": 46,
+  "nombre": "1.0.46",
+  "minimo": 46,
   "apk": "DocsHTML.apk",
-  "notas": "Campañas con hasta 5 imágenes."
+  "notas": "Arreglo del botón Enviar de las campañas."
 }
