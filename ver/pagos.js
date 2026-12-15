@@ -575,6 +575,7 @@ const Pagos = {
         if (p.status !== 'aprobado') btn(p.status === 'rechazado' ? 'Aprobar de todos modos' : 'Aprobar', 'btn-filled', () => this.approve(p, render));
         if (p.status === 'revision') btn('Rechazar', 'btn-text danger', () => this.reject(p, render, false));
         if (p.status === 'aprobado') btn('Anular (quitar el tiempo dado)', 'btn-text danger', () => this.reject(p, render, true));
+        if (p.status !== 'aprobado') btn('Eliminar este pago', 'btn-text danger', () => this.remove(p, L));
         const wa = $('.wa-c', body); if (wa) wa.addEventListener('click', () => openWa('505' + p.phone, `Hola${p.client_name ? ' ' + p.client_name : ''}, le escribo por su pago #${p.id}.`));
         const all = $('.all-c', body); if (all) all.addEventListener('click', () => { L.close(); this.openAdmin(p.phone); });
         const cv = $('.pay-ced-view', body);
@@ -609,6 +610,11 @@ const Pagos = {
         try { await this.fn({ action: 'review', payment_id: p.id, approve: true, months: n }); snack('Pago aprobado.'); done(); } catch (e) { snack(e.message); }
       } })),
     });
+  },
+  async remove(p, L) {
+    if (!(await confirmBox(`¿Eliminar el pago #${p.id}?`, `Se borra de tu lista de pagos${p.status === 'revision' ? ' sin aprobarlo' : ''}. El acceso del cliente no cambia.`, 'Eliminar'))) return;
+    try { await db.rpc('hd_payment_delete', { p_id: p.id }); snack(`Pago #${p.id} eliminado.`); L.close(); }
+    catch (e) { snack(e.message); }
   },
   async reject(p, done, wasApproved) {
     const note = await promptBox({ title: wasApproved ? 'Anular pago' : 'Rechazar pago', text: wasApproved ? 'Se le quitará el tiempo que se le sumó con este pago.' : 'El cliente verá este motivo.', label: 'Motivo', placeholder: 'Ej.: la referencia no aparece en mi cuenta', ok: wasApproved ? 'Anular' : 'Rechazar' });
