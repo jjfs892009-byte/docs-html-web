@@ -817,3 +817,13 @@ html.dark .ocr-warn { background: #3d2e00; color: #fdd663; }
 .camp-bar { height: 6px; background: #eceff1; border-radius: 6px; overflow: hidden; margin: 6px 0 2px; }
 .camp-bar i { display: block; height: 100%; background: #188038; }
 .cp-send { margin-top: 10px; }
+
+/* ---- WhatsApp que usa el bot ---- */
+.camp-bot { padding: 6px 12px 0; }
+.bot-card { border: 1px solid var(--line, #e0e0e0); border-radius: 14px; padding: 10px 12px; font-size: 14px; }
+.bot-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bot-row small { display: block; color: var(--on-2); font-size: 12.5px; margin-top: 2px; }
+.bot-pend { margin-top: 10px; border-top: 1px dashed var(--line, #e0e0e0); padding-top: 8px; }
+.bot-pend ol { margin: 6px 0; padding-left: 20px; line-height: 1.5; }
+.bot-code { font: 700 30px/1.2 ui-monospace, monospace; letter-spacing: 3px; text-align: center; background: #e8f0fe; color: #1a4fa3; border-radius: 12px; padding: 10px; margin: 8px 0; user-select: all; }
+.dark .bot-code { background: #1c2b45; color: #c2d7ff; }

@@ -1624,11 +1624,52 @@ async function campUpload(file) {
 }
 async function openCampanas() {
   const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('close')}</button><h2>Campañas de WhatsApp</h2></div>
+    <div class="camp-bot"></div>
     <div class="camp-tabs"><button class="camp-tab on" data-t="nueva">Nueva campaña</button><button class="camp-tab" data-t="lista">Enviadas</button></div>
     <div class="full-body camp-body"></div></div>`);
-  const L = pushLayer(node);
+  let botTimer = 0;
+  const L = pushLayer(node, () => clearTimeout(botTimer));
   $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
   const box = $('.camp-body', node);
+
+  // ---- el WhatsApp que usa el bot de la PC (y cambiarlo)
+  const botBox = $('.camp-bot', node);
+  const fmtWa = (p) => { const d = String(p || '').replace(/\D/g, '').replace(/^505(?=\d{8}$)/, ''); return d.length === 8 ? `+505 ${d.slice(0, 4)} ${d.slice(4)}` : (d ? '+' + d : '—'); };
+  const drawBot = async () => {
+    clearTimeout(botTimer);
+    let st = null;
+    try { st = await db.rpc('hd_bot_get', {}); } catch (e) {}
+    if (!st) { botBox.innerHTML = ''; return; }
+    const vivo = st.last_seen && Date.now() - new Date(st.last_seen).getTime() < 3 * 60000;
+    const estado = !st.last_seen ? '⚪ El bot todavía no se ha reportado (actualiza el bot.js de la PC)'
+      : !vivo ? `⚠️ La PC del bot está apagada o sin internet (visto ${timeAgo(st.last_seen)})`
+      : st.connected ? '✅ Conectado y enviando' : '⏳ Esperando que se vincule';
+    let pend = '';
+    if (st.pending_phone) {
+      const code = String(st.pairing_code || '');
+      pend = `<div class="bot-pend"><b>Cambiando a ${esc(fmtWa(st.pending_phone))}</b>
+        ${code ? `<div class="bot-code">${esc(code.slice(0, 4))}-${esc(code.slice(4))}</div>
+          <ol><li>Abre WhatsApp en el celular de <b>${esc(fmtWa(st.pending_phone))}</b>.</li><li>⋮ → <b>Dispositivos vinculados</b> → <b>Vincular un dispositivo</b>.</li><li>Abajo toca <b>«Vincular con el número de teléfono»</b> y escribe este código.</li></ol>`
+          : `<p>${esc(st.note || 'Esperando que el bot de la PC tome el cambio (hasta 1 minuto)…')}</p>`}
+        <div class="acc-btns"><button class="btn-tonal again">Pedir otro código</button><button class="btn-text cancel">Cancelar</button></div></div>`;
+    }
+    botBox.innerHTML = `<div class="bot-card"><div class="bot-row"><div>📱 WhatsApp que envía: <b>${esc(fmtWa(st.phone))}</b><small>${esc(estado)}</small></div>
+      ${st.pending_phone ? '' : '<button class="btn-tonal chg">Cambiar número</button>'}</div>${pend}
+      ${!st.pending_phone && st.note && /venció|cerró/.test(st.note) ? `<small class="c-err">${esc(st.note)}</small>` : ''}</div>`;
+    const chg = $('.chg', botBox);
+    if (chg) chg.addEventListener('click', async () => {
+      const v = await promptBox({ title: 'Cambiar el WhatsApp del bot', text: 'Escribe el número de negocio que va a mandar los cobros y las campañas. El número actual se desvincula del bot (tu WhatsApp personal sigue normal en tu celular).', label: 'Número nuevo', placeholder: 'Ej. 8888 8888', ok: 'Cambiar' });
+      if (v === null) return;
+      try { await db.rpc('hd_bot_link', { p_phone: v }); snack('Listo. En un minuto aparece el código para vincular.', 4500); drawBot(); } catch (e) { snack(e.message); }
+    });
+    const again = $('.again', botBox);
+    if (again) again.addEventListener('click', async () => { try { await db.rpc('hd_bot_link', { p_phone: st.pending_phone }); snack('Pidiendo un código nuevo…'); drawBot(); } catch (e) { snack(e.message); } });
+    const cancel = $('.cancel', botBox);
+    if (cancel) cancel.addEventListener('click', async () => { try { await db.rpc('hd_bot_cancel', {}); drawBot(); } catch (e) { snack(e.message); } });
+    // mientras se cambia de número, se actualiza solo
+    if (st.pending_phone && layers.includes(L)) botTimer = setTimeout(drawBot, 4000);
+  };
+  drawBot();
   const tab = (t) => { $$('.camp-tab', node).forEach((b) => b.classList.toggle('on', b.dataset.t === t)); if (t === 'nueva') drawNueva(); else drawLista(); };
   $$('.camp-tab', node).forEach((b) => b.addEventListener('click', () => tab(b.dataset.t)));
 
