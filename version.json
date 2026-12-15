@@ -1,7 +1,7 @@
 {
-  "version": 46,
-  "nombre": "1.0.46",
+  "version": 47,
+  "nombre": "1.0.47",
   "minimo": 46,
   "apk": "DocsHTML.apk",
-  "notas": "Arreglo del botón Enviar de las campañas."
+  "notas": "Eliminar pagos en revisión o rechazados."
 }
