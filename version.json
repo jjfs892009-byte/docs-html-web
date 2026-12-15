@@ -1,7 +1,7 @@
 {
-  "version": 47,
-  "nombre": "1.0.47",
+  "version": 48,
+  "nombre": "1.0.48",
   "minimo": 46,
   "apk": "DocsHTML.apk",
-  "notas": "Eliminar pagos en revisión o rechazados."
+  "notas": "Cambiar el WhatsApp del bot desde la app."
 }
