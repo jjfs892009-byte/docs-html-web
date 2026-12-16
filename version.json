@@ -1,7 +1,7 @@
 {
-  "version": 50,
-  "nombre": "1.0.50",
+  "version": 51,
+  "nombre": "1.0.51",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "Ver mis códigos también para el Combo 180."
+  "notas": "Botón «Copiar código» en Ver mis códigos."
 }
