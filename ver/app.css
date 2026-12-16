@@ -839,4 +839,7 @@ html.dark .ocr-warn { background: #3d2e00; color: #fdd663; }
 .cod-code { font: 800 36px/1.2 ui-monospace, monospace; letter-spacing: 8px; text-align: center; background: rgba(0,0,0,.06); border-radius: 12px; padding: 12px; margin-top: 8px; user-select: all; }
 .dark .cod-code { background: #0f1115; }
 .cod-btn { margin-top: 8px; }
+.cod-code { cursor: pointer; }
+.cod-copy { margin-top: 8px; height: 44px; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.cod-copy svg { width: 18px; height: 18px; fill: currentColor; }
 .cod-st { text-align: center; font-size: 12.5px; color: var(--on-2); }

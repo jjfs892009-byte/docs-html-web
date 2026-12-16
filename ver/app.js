@@ -2313,7 +2313,12 @@ async function openCodigos() {
     for (const m of r.correos) {
       const c = el(`<div class="cod-card"><span class="cod-tag ${m.tipo === 'Actualizar hogar' ? '' : 'cod'}">${esc(m.tipo || 'Netflix')}</span>${m.combo ? ` <span class="cod-tag" style="background:rgba(255,255,255,.1)">${esc(m.combo)}</span>` : ''}
         <p class="cod-asunto">${esc(m.asunto)}</p><p class="cod-hace">${m.hace === 0 ? 'Hace un momento' : `Hace ${m.hace} min`}</p>
-        ${m.codigo ? `<div class="cod-code">${esc(m.codigo)}</div>` : ''}</div>`);
+        ${m.codigo ? `<div class="cod-code" title="Toca para copiar">${esc(m.codigo)}</div><button class="btn-tonal wide cod-copy">${ic('copy')} Copiar código</button>` : ''}</div>`);
+      if (m.codigo) {
+        const copiar = () => { try { Native.copyText(String(m.codigo)); } catch (e) {} snack(`Código ${m.codigo} copiado. Pégalo en Netflix.`); };
+        $('.cod-copy', c).addEventListener('click', copiar);
+        $('.cod-code', c).addEventListener('click', copiar);
+      }
       for (const b of m.botones || []) {
         const a = el(`<button class="btn-filled wide cod-btn">${esc(b.texto)}</button>`);
         a.addEventListener('click', () => Native.openExternal(b.url));
