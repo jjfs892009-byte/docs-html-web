@@ -2295,9 +2295,15 @@ async function openCodigos() {
       if (!g) return;
       const box = $('.cod-owner', node);
       box.innerHTML = `<div class="bot-card"><b>🔒 Solo tú ves esto</b><small style="display:block;color:var(--on-2);margin:2px 0 8px">Contraseña del mes de tu página de códigos (${esc(g.u || '')}). Ya no se muestra a los clientes: si la cambias en tu página, cámbiala también aquí.</small>
-        <div class="bot-row"><input class="inp cod-pass" value="${esc(g.c || '')}" autocomplete="off" style="flex:1"><button class="btn-tonal cod-save">Guardar</button></div></div>`;
+        <div class="bot-row"><input class="inp cod-pass" value="${esc(g.c || '')}" autocomplete="off" style="flex:1"><button class="btn-tonal cod-save">Guardar</button></div>
+        ${g.bu ? `<small style="display:block;color:var(--on-2);margin:12px 0 8px">Contraseña del buzón del Combo 180 (${esc(g.bu)}). Si la cambias en Bluehost, cámbiala también aquí.</small>
+        <div class="bot-row"><input class="inp cod-buzon" value="${esc(g.bc || '')}" autocomplete="off" style="flex:1"><button class="btn-tonal cod-save2">Guardar</button></div>` : ''}</div>`;
       $('.cod-save', box).addEventListener('click', async () => {
         try { await db.rpc('hd_codigos_set', { p_c: $('.cod-pass', box).value }); snack('Contraseña del mes guardada.'); cargar(); } catch (e) { snack(e.message); }
+      });
+      const s2 = $('.cod-save2', box);
+      if (s2) s2.addEventListener('click', async () => {
+        try { await db.rpc('hd_codigos_set_buzon', { p_c: $('.cod-buzon', box).value }); snack('Contraseña del buzón guardada.'); cargar(); } catch (e) { snack(e.message); }
       });
     }).catch(() => {});
   }
@@ -2305,7 +2311,7 @@ async function openCodigos() {
     list.innerHTML = '';
     if (!r.correos || !r.correos.length) { list.innerHTML = '<div class="dev-empty" style="text-align:center;padding:24px 8px">Todavía no ha llegado ningún correo. Pide el código y espera unos segundos.</div>'; return; }
     for (const m of r.correos) {
-      const c = el(`<div class="cod-card"><span class="cod-tag ${m.tipo === 'Actualizar hogar' ? '' : 'cod'}">${esc(m.tipo || 'Netflix')}</span>
+      const c = el(`<div class="cod-card"><span class="cod-tag ${m.tipo === 'Actualizar hogar' ? '' : 'cod'}">${esc(m.tipo || 'Netflix')}</span>${m.combo ? ` <span class="cod-tag" style="background:rgba(255,255,255,.1)">${esc(m.combo)}</span>` : ''}
         <p class="cod-asunto">${esc(m.asunto)}</p><p class="cod-hace">${m.hace === 0 ? 'Hace un momento' : `Hace ${m.hace} min`}</p>
         ${m.codigo ? `<div class="cod-code">${esc(m.codigo)}</div>` : ''}</div>`);
       for (const b of m.botones || []) {
@@ -2321,7 +2327,7 @@ async function openCodigos() {
     st.textContent = 'Buscando correos…';
     try {
       const r = await api('/functions/v1/hd-codigos', { method: 'POST', body: {} });
-      pintar(r); st.textContent = '';
+      pintar(r); st.textContent = r.aviso ? '⚠️ ' + r.aviso : '';
     } catch (e) {
       const msg = String(e.message || e);
       if (/dispositivo autorizado/.test(msg)) { L.close(); devicePage(); return; }
