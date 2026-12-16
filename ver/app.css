@@ -827,3 +827,16 @@ html.dark .ocr-warn { background: #3d2e00; color: #fdd663; }
 .bot-pend ol { margin: 6px 0; padding-left: 20px; line-height: 1.5; }
 .bot-code { font: 700 30px/1.2 ui-monospace, monospace; letter-spacing: 3px; text-align: center; background: #e8f0fe; color: #1a4fa3; border-radius: 12px; padding: 10px; margin: 8px 0; user-select: all; }
 .dark .bot-code { background: #1c2b45; color: #c2d7ff; }
+
+/* ---- mis códigos de Netflix ---- */
+.cod-body { padding: 8px 12px 40px; }
+.cod-owner { margin-bottom: 6px; }
+.cod-card { border: 1px solid var(--line, #e0e0e0); border-radius: 14px; padding: 12px; margin: 10px 0; }
+.cod-tag { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 100px; padding: 3px 10px; background: #fdecea; color: #b3261e; }
+.cod-tag.cod { background: #e6f4ea; color: #137333; }
+.cod-asunto { margin: 8px 0 2px; font-weight: 600; font-size: 15px; }
+.cod-hace { margin: 0; font-size: 12.5px; color: var(--on-2); }
+.cod-code { font: 800 36px/1.2 ui-monospace, monospace; letter-spacing: 8px; text-align: center; background: rgba(0,0,0,.06); border-radius: 12px; padding: 12px; margin-top: 8px; user-select: all; }
+.dark .cod-code { background: #0f1115; }
+.cod-btn { margin-top: 8px; }
+.cod-st { text-align: center; font-size: 12.5px; color: var(--on-2); }

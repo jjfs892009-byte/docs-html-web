@@ -1140,6 +1140,7 @@ async function loadHome(quiet) {
     }
     Cobros.update(myActive, myExpired);
     if (myActive.length) Device.claim().then((r) => { if (r === 'otro') devicePage(); });
+    if (/codigos/.test(location.hash || '') && !state.codOpened) { state.codOpened = true; setTimeout(openCodigos, 300); }
     if (mine.size) Promise.all([ClientIdx.load(), Devices.load(), Cuentas.soon()]).then(() => { if (state.screen === 'home') renderList(); }).catch(() => {});
     if (mine.size && /panel/.test(location.hash || '') && !state.panelOpened) { state.panelOpened = true; setTimeout(openCuentas, 300); }
     if (typeof Pagos !== 'undefined') Pagos.refresh();
@@ -2274,6 +2275,63 @@ function devicePage() {
     if (r === 'otro') { snack('Todavía no está aprobado. Escríbale al vendedor.', 4500); return; }
     L.close(); loadHome();
   });
+}
+
+// Códigos de Netflix (actualizar hogar / código de acceso): los trae el servidor y solo se ven en el dispositivo autorizado.
+let codigosL = null;
+async function openCodigos() {
+  if (codigosL && layers.includes(codigosL)) return;
+  if (!Auth.s) { snack('Inicia sesión para ver tus códigos.'); return; }
+  const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('close')}</button><h2>Mis códigos de Netflix</h2></div>
+    <div class="full-body cod-body"><div class="cod-owner"></div><p class="dev-intro">Pide el código o la actualización de hogar en tu TV o celular y espera aquí. Se actualiza sola cada 15 segundos.</p>
+    <div class="cod-list"><div class="spinner" style="margin-top:40px"></div></div><p class="cod-st"></p></div></div>`);
+  let timer = 0;
+  const L = codigosL = pushLayer(node, () => { clearTimeout(timer); codigosL = null; });
+  $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
+  const list = $('.cod-list', node), st = $('.cod-st', node);
+  // el vendedor puede cambiar aquí la contraseña del mes de su página de códigos
+  if (state.docs.some((d) => d.owner_id === Auth.uid)) {
+    db.rpc('hd_codigos_get', {}).then((g) => {
+      if (!g) return;
+      const box = $('.cod-owner', node);
+      box.innerHTML = `<div class="bot-card"><b>🔒 Solo tú ves esto</b><small style="display:block;color:var(--on-2);margin:2px 0 8px">Contraseña del mes de tu página de códigos (${esc(g.u || '')}). Ya no se muestra a los clientes: si la cambias en tu página, cámbiala también aquí.</small>
+        <div class="bot-row"><input class="inp cod-pass" value="${esc(g.c || '')}" autocomplete="off" style="flex:1"><button class="btn-tonal cod-save">Guardar</button></div></div>`;
+      $('.cod-save', box).addEventListener('click', async () => {
+        try { await db.rpc('hd_codigos_set', { p_c: $('.cod-pass', box).value }); snack('Contraseña del mes guardada.'); cargar(); } catch (e) { snack(e.message); }
+      });
+    }).catch(() => {});
+  }
+  const pintar = (r) => {
+    list.innerHTML = '';
+    if (!r.correos || !r.correos.length) { list.innerHTML = '<div class="dev-empty" style="text-align:center;padding:24px 8px">Todavía no ha llegado ningún correo. Pide el código y espera unos segundos.</div>'; return; }
+    for (const m of r.correos) {
+      const c = el(`<div class="cod-card"><span class="cod-tag ${m.tipo === 'Actualizar hogar' ? '' : 'cod'}">${esc(m.tipo || 'Netflix')}</span>
+        <p class="cod-asunto">${esc(m.asunto)}</p><p class="cod-hace">${m.hace === 0 ? 'Hace un momento' : `Hace ${m.hace} min`}</p>
+        ${m.codigo ? `<div class="cod-code">${esc(m.codigo)}</div>` : ''}</div>`);
+      for (const b of m.botones || []) {
+        const a = el(`<button class="btn-filled wide cod-btn">${esc(b.texto)}</button>`);
+        a.addEventListener('click', () => Native.openExternal(b.url));
+        c.appendChild(a);
+      }
+      list.appendChild(c);
+    }
+  };
+  async function cargar() {
+    clearTimeout(timer);
+    st.textContent = 'Buscando correos…';
+    try {
+      const r = await api('/functions/v1/hd-codigos', { method: 'POST', body: {} });
+      pintar(r); st.textContent = '';
+    } catch (e) {
+      const msg = String(e.message || e);
+      if (/dispositivo autorizado/.test(msg)) { L.close(); devicePage(); return; }
+      list.innerHTML = `<div class="dev-empty" style="text-align:center;padding:24px 8px">${esc(msg)}</div>`; st.textContent = '';
+      if (/vencido|no incluye/.test(msg)) return;
+    }
+    if (layers.includes(L)) timer = setTimeout(cargar, 15000);
+  }
+  await Device.claim();
+  cargar();
 }
 
 // El cliente que no tiene su WhatsApp registrado: se le pide una vez (para avisarle antes de que venza)
@@ -3501,6 +3559,8 @@ window.addEventListener('message', async (e) => {
   const fromDoc = $$('iframe').some((f) => f.contentWindow === e.source);
   if (!fromDoc) return;
   const url = data.hdOpen;
+  // la página de códigos de Netflix se abre aquí mismo (solo en el dispositivo autorizado)
+  if (/docs-html-web\/(codigos\/?($|[?#])|ver\/?#codigos)/i.test(url)) { openCodigos(); return; }
   const own = internalCode(url);
   if (own) { openCode(own); return; }
   if (!/^(https?:|mailto:|tel:)/i.test(url)) return;
