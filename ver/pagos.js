@@ -163,14 +163,17 @@ const Pagos = {
   },
 
   // ================================================================ CLIENTE: renovar
-  async openPay(docId) {
-    const node = el(`<div class="full xmas-pay pp"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Pagar mi combo</h2><button class="btn-text pay-mine">Mis pagos</button>${XMAS_LIGHTS}</div><div class="full-body"><div class="spinner"></div></div></div>`);
+  async openPay(docId, preview) {
+    const node = el(`<div class="full xmas-pay pp"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>${preview ? 'Vista previa · pago' : 'Pagar mi combo'}</h2>${preview ? '' : `<button class="btn-text pay-mine">Mis pagos</button>`}${XMAS_LIGHTS}</div><div class="full-body"><div class="spinner"></div></div></div>`);
     const L = pushLayer(node);
     $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
-    $('.pay-mine', node).addEventListener('click', () => this.openMine());
+    const pm = $('.pay-mine', node); if (pm) pm.addEventListener('click', () => this.openMine());
     const body = $('.full-body', node);
-    try { this.combos = (await this.fn({ action: 'combos' })).combos || []; }
-    catch (e) { body.innerHTML = `<div class="empty"><h3>No se pudo cargar</h3><p>${esc(e.message)}</p></div>`; return; }
+    if (preview) { this.combos = this.ownerCombos(docId); }
+    else {
+      try { this.combos = (await this.fn({ action: 'combos' })).combos || []; }
+      catch (e) { body.innerHTML = `<div class="empty"><h3>No se pudo cargar</h3><p>${esc(e.message)}</p></div>`; return; }
+    }
     if (!this.combos.length) {
       body.innerHTML = `<div class="empty"><h3>Sin combos para pagar aquí</h3><p>Escríbanos por WhatsApp y le ayudamos a renovar.</p><button class="btn-filled wa">${ic('chat')} WhatsApp</button></div>`;
       $('.wa', body).addEventListener('click', () => openWa(PAY_WA, 'Hola, quiero renovar mi servicio.'));
@@ -192,7 +195,7 @@ const Pagos = {
         : c.owned
           ? `<div class="pp-status off">${ic('block')}<span>Su <b>${esc(c.name)}</b> está vencido. Páguelo y se activa al instante.</span></div>`
           : `<div class="pp-status new">${ic('bolt')}<span>Va a cambiarse al <b>${esc(c.name)}</b>.</span></div>`;
-      body.innerHTML = `${status}
+      body.innerHTML = `${preview ? `<div class="pp-status new">${ic('eye')}<span><b>Vista previa.</b> Así contrata y paga el cliente. Nada de esto se envía.</span></div>` : ''}${status}
         ${step('Elija su combo', 'Un toque para elegirlo · doble toque o «Ver» para verlo grande')}
         <div class="pp-combos">${this.combos.map((x) => `<button class="pp-combo ${x.doc_id === c.doc_id ? 'on' : ''}" data-doc="${esc(x.doc_id)}">
           ${x.poster_mini ? `<img src="${esc(x.poster_mini)}" alt="${esc(x.name)}" loading="lazy" decoding="async">` : `<div class="pp-noimg">${esc(x.name)}</div>`}
@@ -233,7 +236,7 @@ const Pagos = {
       $$('.pp-acc .cp', body).forEach((b) => b.addEventListener('click', () => copyVal(b.dataset.v)));
             const onFile = (sel, key) => { const i = $(sel, body); if (i) i.addEventListener('change', () => { if (i.files && i.files[0]) { st[key] = i.files[0]; draw(); } }); };
       onFile('input.vou', 'file');
-      $('.pay-send', body).addEventListener('click', () => this.send(st, body, L));
+      $('.pay-send', body).addEventListener('click', () => preview ? snack('Vista previa: aquí el cliente sube su comprobante y se activa. No se envía nada.', 3500) : this.send(st, body, L));
       $('.pp-wa', body).addEventListener('click', () => openWa(PAY_WA, `Hola, quiero contratar el ${c.name}.`));
       $('.pp-share', body).addEventListener('click', () => Native.shareText(`🎄 *Streaming Nicaragua*\nVea los combos y contrate aquí:\n${typeof CONTRACT_URL !== 'undefined' ? CONTRACT_URL : ''}\n\n💬 WhatsApp: https://wa.me/505${PAY_WA.replace(/^505/, '')}`));
     };
@@ -485,7 +488,7 @@ const Pagos = {
       <div class="doc-body has-bar has-pay has-time" style="flex:1"><div class="upd-bar"><span class="upd-face" aria-hidden="true">😊</span><span class="upd-txt">Cuenta actualizada ${esc(timeAgo(d.updated_at))}</span></div>
       <div class="add-days-bar"><button class="add-days">${ic('add')}<span>Agregar más días a mi plan</span></button></div><div class="time-slot"></div></div></div>`);
     $('.time-slot', node).replaceWith(timeLeftBar(new Date(Date.now() + 30 * 86400000).toISOString()));
-    $('.add-days', node).addEventListener('click', () => snack('Así le aparece al cliente: al tocarlo le pide el comprobante.', 4000));
+    $('.add-days', node).addEventListener('click', () => this.openPay(d.id, true));
     const L = pushLayer(node);
     $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
     $('.cv-exp', node).addEventListener('click', async () => {
