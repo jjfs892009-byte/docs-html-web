@@ -1,7 +1,7 @@
 {
-  "version": 54,
-  "nombre": "1.0.54",
+  "version": 55,
+  "nombre": "1.0.55",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "Cada cliente ve un solo Combo 180 (el que le corresponde)."
+  "notas": "Al renovar ya no se pide nombre ni celular; solo a los clientes nuevos."
 }
