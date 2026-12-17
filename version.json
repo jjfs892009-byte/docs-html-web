@@ -1,7 +1,7 @@
 {
-  "version": 59,
-  "nombre": "1.0.59",
+  "version": 60,
+  "nombre": "1.0.60",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "Quitamos el Video 02 del Combo 180. «Ver como lo ven los clientes» ahora muestra el documento (no la pantalla de inicio de sesión)."
+  "notas": "En «Administrar» ya puedes compartir o copiar el enlace de la tienda para mandárselo a tus clientes."
 }
