@@ -513,17 +513,24 @@ const Pagos = {
       expiredPage(null, null, h);
     });
     const box = $('.doc-body', node);
+    const spin = el('<div class="spinner" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)"></div>');
+    box.appendChild(spin);
     try {
-      const html = await buildViewerHtml(d.content || '');
+      let content = d.content;
+      if (!content || !content.trim()) { try { content = (await loadContent(d)).content || ''; } catch (e) {} }
+      if (!content || !content.trim()) throw new Error('No se pudo cargar el documento. Ábralo de nuevo e intente otra vez.');
+      const html = await buildViewerHtml(content);
       const f = document.createElement('iframe');
       f.setAttribute('sandbox', 'allow-scripts allow-forms allow-presentation');
       f.setAttribute('allow', 'fullscreen; autoplay');
       docDark.frame(f);
+      f.addEventListener('load', () => spin.remove());
+      setTimeout(() => spin.remove(), 4000);
       f.srcdoc = html;
       box.appendChild(f);
       const chip = el(`<div class="ro-chip">${ic('lock')}Solo lectura · protegido</div>`);
       box.appendChild(chip); setTimeout(() => { chip.style.opacity = '0'; }, 2600);
-    } catch (e) { box.innerHTML = `<p style="padding:20px;text-align:center">${esc(e.message)}</p>`; }
+    } catch (e) { spin.remove(); box.innerHTML = `<p style="padding:20px;text-align:center">${esc(e.message)}</p>`; }
   },
 
   // ================================================================ detalle (cliente o dueño)
