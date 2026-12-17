@@ -1,7 +1,7 @@
 {
-  "version": 58,
-  "nombre": "1.0.58",
+  "version": 59,
+  "nombre": "1.0.59",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "Pantalla de pago: ahora dice solo «Se activa al instante»."
+  "notas": "Quitamos el Video 02 del Combo 180. «Ver como lo ven los clientes» ahora muestra el documento (no la pantalla de inicio de sesión)."
 }
