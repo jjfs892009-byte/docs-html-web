@@ -77,8 +77,17 @@
   .faq p{color:var(--mut);font-size:14px;line-height:1.55;margin-top:10px}
   footer{border-top:1px solid var(--line);padding:26px 0;text-align:center;color:var(--mut);font-size:13px}
   .wafloat{position:fixed;right:16px;bottom:16px;z-index:30;width:56px;height:56px;border-radius:50%;background:#25D366;display:grid;place-items:center;box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:28px}
+  .accs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .acc{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+  .acc .bk{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff}
+  .acc .ad{flex:1;min-width:0}
+  .acc .ad small{display:block;color:var(--mut);font-size:12px}
+  .acc .ad b{display:block;font-size:17px;font-weight:800;letter-spacing:.5px}
+  .acc .ad em{font-style:normal;color:var(--mut);font-size:11.5px}
+  .acc .cp{flex:none;background:rgba(255,255,255,.1);border:1px solid var(--line);color:#fff;font-family:inherit;font-weight:700;font-size:12.5px;padding:8px 12px;border-radius:10px;cursor:pointer}
   @media(max-width:860px){
     .hero h1{font-size:30px}
+    .accs{grid-template-columns:1fr}
     .trust{grid-template-columns:1fr 1fr}
     .combos{grid-template-columns:1fr}
     .grid{grid-template-columns:1fr 1fr}
@@ -102,6 +111,7 @@
     <div class="cta">
       <a class="btn p" href="#combos">Ver los combos</a>
       <a class="btn g" href="#sueltas">Comprar una plataforma</a>
+      <a class="btn g" href="#pago">💳 Formas de pago</a>
     </div>
     <div class="trust">
       <div><b>⚡</b><small>Entrega en minutos</small></div>
@@ -133,6 +143,19 @@
     <div class="h2"><h2>🎬 Plataformas sueltas</h2><small>Tocá «Comprar» y te atendemos al instante</small></div>
     <div class="filtros" id="filtros"></div>
     <div class="grid" id="grid"></div>
+  </section>
+
+  <section id="pago">
+    <div class="h2"><h2>💳 Formas de pago</h2><small>Pagá a una cuenta y mandá tu comprobante</small></div>
+    <div class="accs">
+      <div class="acc"><span class="bk" style="background:#00843d">BP</span><div class="ad"><small>Banpro · Córdobas</small><b>10022300117604</b><em>Javier de Jesús Flores Sánchez</em></div><button class="cp" data-v="10022300117604">Copiar</button></div>
+      <div class="acc"><span class="bk" style="background:#2e9d4f">BP</span><div class="ad"><small>Billetera Banpro · Córdobas</small><b>55037785</b><em>Duglass Castro</em></div><button class="cp" data-v="55037785">Copiar</button></div>
+      <div class="acc"><span class="bk" style="background:#e4002b">BAC</span><div class="ad"><small>BAC · Córdobas</small><b>367522844</b><em>Javier de Jesús Flores Sánchez</em></div><button class="cp" data-v="367522844">Copiar</button></div>
+      <div class="acc"><span class="bk" style="background:#00845a">LF</span><div class="ad"><small>Lafise · Córdobas</small><b>130086171</b><em>Javier de Jesús Flores Sánchez</em></div><button class="cp" data-v="130086171">Copiar</button></div>
+      <div class="acc"><span class="bk" style="background:#e4002b">BAC</span><div class="ad"><small>BAC · Dólares</small><b>368769220</b><em>Javier de Jesús Flores Sánchez</em></div><button class="cp" data-v="368769220">Copiar</button></div>
+      <div class="acc"><span class="bk" style="background:#00845a">LF</span><div class="ad"><small>Lafise · Dólares</small><b>119203250</b><em>Javier de Jesús Flores Sánchez</em></div><button class="cp" data-v="119203250">Copiar</button></div>
+    </div>
+    <p style="color:var(--mut);font-size:13px;margin-top:12px;text-align:center">Después de pagar, tocá «Contratar» en tu combo y subí la foto del comprobante. Se activa al instante.</p>
   </section>
 
   <section>
@@ -194,6 +217,7 @@
     });
   }
   render();
+  document.querySelectorAll('.cp').forEach(function(b){b.onclick=function(){try{navigator.clipboard.writeText(b.dataset.v);}catch(e){}var o=b.textContent;b.textContent='✓ Copiado';setTimeout(function(){b.textContent=o;},1500);};});
 </script>
 </body>
 </html>
