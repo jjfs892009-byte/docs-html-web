@@ -185,6 +185,10 @@ const Pagos = {
     }
     const pick = this.combos.find((c) => c.doc_id === docId) || this.combos.find((c) => c.owned && !c.expired) || this.combos.find((c) => c.owned) || this.combos[0];
     const st = { months: 1, combo: pick, acc: '', file: null };
+    // Renovación: si ya es cliente (tiene su número guardado) no le pedimos nombre ni celular.
+    const yo = this.combos.find((c) => c.owned && c.phone && String(c.phone).replace(/\D/g, '').length >= 8);
+    const conocido = !!yo;
+    if (conocido) { st.phone = yo.phone; st.name = yo.client_name || ''; }
     const priceOf = (x, cur) => (x.prices && x.prices[cur]) || (cur === 'NIO' ? x.price : null);
     const thumb = (f) => (f ? URL.createObjectURL(f) : '');
     const draw = () => {
@@ -212,9 +216,9 @@ const Pagos = {
         <details class="pp-nums" ${bank ? '' : 'open'}><summary>${ic('copy')} Copiar un número de cuenta</summary>
           <div class="pp-accs">${(c.accounts || []).map((a) => `<div class="pp-acc" style="--bk:${bankOf(a).color}"><span class="pay-acc-logo">${esc(bankOf(a).short)}</span><div><b>${esc(a.label)}</b><span class="pp-num">${esc(a.number)}</span></div><button class="icon-btn small cp" data-v="${esc(a.number)}" aria-label="Copiar">${ic('copy')}</button></div>`).join('')}</div>
           <p class="pp-holder">A nombre de <b>${esc(c.holder || '')}</b></p></details>
-        ${step('Sus datos')}
+        ${conocido ? '' : `${step('Sus datos')}
         <div class="pay-card"><label class="field"><span>Su número de celular</span><input class="ph" type="tel" inputmode="tel" placeholder="8888 8888" autocomplete="tel"></label>
-        <label class="field" style="margin-bottom:0"><span>Su nombre completo</span><input class="nm" type="text" autocomplete="name"></label></div>
+        <label class="field" style="margin-bottom:0"><span>Su nombre completo</span><input class="nm" type="text" autocomplete="name"></label></div>`}
         ${step('Foto del comprobante', 'Que se vean el monto y la fecha')}
         <label class="pp-tile wide ${st.file ? 'done' : ''}">${st.file ? `<img src="${thumb(st.file)}" alt="">` : ic('upload')}<b>${st.file ? 'Comprobante listo ✓' : 'Subir comprobante'}</b><small>${st.file ? 'Toque para cambiarlo' : 'Captura o foto de la transferencia'}</small><input type="file" accept="image/*" class="vou" hidden></label>
         <p class="pay-safe pp-safe">${ic('bolt')}Si todo está bien, se activa al instante. ${ic('lock')}Sus fotos son privadas.</p>
@@ -222,10 +226,12 @@ const Pagos = {
         <div class="pp-foot"><p class="form-err"></p>
           <button class="pay-send">${ic('send')}<span>Enviar pago · ${money(nio * m, 'NIO')}</span></button></div>`;
       const ph = $('.ph', body), nm = $('.nm', body);
-      ph.value = st.phone != null ? st.phone : fmtPhone(normPhone(c.phone)) || '';
-      nm.value = st.name != null ? st.name : c.client_name || Auth.name || '';
-      ph.addEventListener('input', () => { st.phone = ph.value; });
-      nm.addEventListener('input', () => { st.name = nm.value; });
+      if (ph) {
+        ph.value = st.phone != null ? st.phone : fmtPhone(normPhone(c.phone)) || '';
+        nm.value = st.name != null ? st.name : c.client_name || Auth.name || '';
+        ph.addEventListener('input', () => { st.phone = ph.value; });
+        nm.addEventListener('input', () => { st.name = nm.value; });
+      }
       $$('.pp-combo', body).forEach((b) => b.addEventListener('click', (e) => {
         const z = e.target.closest('.pp-zoom');
         if (z) { this.viewImg(z.dataset.img); return; }
@@ -347,7 +353,8 @@ const Pagos = {
 
   async send(st, body, L) {
     const err = $('.form-err', body); err.textContent = '';
-    const phone = String(st.phone != null ? st.phone : $('.ph', body).value).replace(/\D/g, '').replace(/^505(?=\d{8}$)/, '');
+    const phInput = $('.ph', body);
+    const phone = String(st.phone != null ? st.phone : (phInput ? phInput.value : '')).replace(/\D/g, '').replace(/^505(?=\d{8}$)/, '');
         if (phone.length < 8) { err.textContent = 'Escriba su número de celular.'; return; }
     if (!st.file) { err.textContent = 'Elija la foto del comprobante.'; return; }
     if ([st.file].some((f) => f && f.size > 10 * 1024 * 1024)) { err.textContent = 'Una foto pesa demasiado (máximo 10 MB).'; return; }
@@ -369,7 +376,8 @@ const Pagos = {
         ]);
       } catch (e) { text = ''; }
       setP('Verificando el pago…', 0.95);
-      const name = String(st.name != null ? st.name : $('.nm', body).value).trim();
+      const nmInput = $('.nm', body);
+      const name = String(st.name != null ? st.name : (nmInput ? nmInput.value : '')).trim();
       const r = await this.fn({ action: 'submit', doc_id: st.combo.doc_id, months: st.months, method: st.acc || '', image_path: path, ocr_text: text, phone, client_name: name });
       D.close();
       const p = r.payment;
