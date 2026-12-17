@@ -1,7 +1,7 @@
 {
-  "version": 56,
-  "nombre": "1.0.56",
+  "version": 57,
+  "nombre": "1.0.57",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "Opción «Aumentar mi plan»: abre la tienda con su fecha y para compartir."
+  "notas": "«Renovar o aumentar mi plan» ahora paga dentro de la app, sin volver a iniciar sesión. Mensaje de invitación más limpio."
 }
