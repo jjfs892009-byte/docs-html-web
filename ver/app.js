@@ -2154,6 +2154,7 @@ function openManage() {
   });
 }
 const CONTRACT_URL = 'https://jjfs892009-byte.github.io/docs-html-web/contratar/';
+const TIENDA_URL = 'https://jjfs892009-byte.github.io/docs-html-web/tienda/';
 function shareContract() {
   Native.shareText(`🎄 *Streaming Nicaragua*\nTodas sus plataformas en un solo combo.\n\n👉 Vea los combos y contrate aquí:\n${CONTRACT_URL}\n\n💬 WhatsApp: https://wa.me/50588449696`);
 }
@@ -2658,9 +2659,9 @@ function shareLink(d, key) {
   return `${WEB_URL}?c=${encodeURIComponent(d.code)}${key ? `&k=${encodeURIComponent(key)}` : ''}&t=${encodeURIComponent((d.title || '').slice(0, 80))}&de=${encodeURIComponent(Auth.name)}`;
 }
 function inviteMessage(d, inv) {
-  const uso = inv.max_uses === 1 ? 'sirve para una sola persona' : inv.max_uses > 1 ? `sirve para ${inv.max_uses} personas` : 'sirve para varias personas';
-  const hola = inv.client_name ? `Hola ${inv.client_name} 👋\n\n` : '';
-  return `${hola}Te compartí el documento «${d.title}».\n\n1️⃣ Ábrelo aquí 👇 (el enlace ya lleva tu clave)\n${shareLink(d, inv.key)}\n\n2️⃣ Inicia sesión o crea tu cuenta y entras de una vez.\n\nTu clave de acceso, por si te la pide: *${inv.key}*\n(La clave ${uso}.)`;
+  const uso = inv.max_uses === 1 ? 'Es solo para vos.' : inv.max_uses > 1 ? `Sirve para ${inv.max_uses} personas.` : 'Sirve para varias personas.';
+  const hola = inv.client_name ? `¡Hola ${inv.client_name}! 👋` : '¡Hola! 👋';
+  return `🎬 *Streaming Nicaragua*\n${hola} Aquí está tu acceso 👇\n\n${shareLink(d, inv.key)}\n\n🔑 Tu clave: *${inv.key}*\n_Por si te la pide. ${uso}_\n\nEntrás con tu correo y ¡a disfrutar! 🍿`;
 }
 function shareMessage(d, emails) {
   const who = emails && emails.length === 1 ? `\n\nEntra con tu correo ${emails[0]} (es el que aprobé).` : '';
@@ -3140,7 +3141,7 @@ const Doc = {
       { icon: 'info', label: 'Detalles', onClick: () => openDetails(d) },
       '-',
       this.isOwner && { icon: 'delete', label: 'Eliminar', danger: true, onClick: () => deleteDoc(d, () => go('home')) },
-      !this.isOwner && typeof Pagos !== 'undefined' && { icon: 'money', label: 'Renovar / pagar', onClick: () => Pagos.openPay(d.id) },
+      !this.isOwner && typeof Pagos !== 'undefined' && { icon: 'money', label: 'Renovar o aumentar mi plan', sub: 'Pague aquí mismo, sin volver a iniciar sesión', onClick: () => Pagos.openPay(d.id) },
       !this.isOwner && { icon: 'removeUser', label: 'Quitar de mi lista', danger: true, onClick: () => leaveDoc(d, () => go('home')) },
     ] : [
       this.mode === 'edit' ? { icon: 'code', label: 'Ver código HTML', onClick: () => this.switchMode('code') } : { icon: 'edit', label: 'Editor visual', onClick: () => this.switchMode('edit') },
