@@ -221,7 +221,7 @@ const Pagos = {
         <label class="field" style="margin-bottom:0"><span>Su nombre completo</span><input class="nm" type="text" autocomplete="name"></label></div>`}
         ${step('Foto del comprobante', 'Que se vean el monto y la fecha')}
         <label class="pp-tile wide ${st.file ? 'done' : ''}">${st.file ? `<img src="${thumb(st.file)}" alt="">` : ic('upload')}<b>${st.file ? 'Comprobante listo ✓' : 'Subir comprobante'}</b><small>${st.file ? 'Toque para cambiarlo' : 'Captura o foto de la transferencia'}</small><input type="file" accept="image/*" class="vou" hidden></label>
-        <p class="pay-safe pp-safe">${ic('bolt')}Si todo está bien, se activa al instante. ${ic('lock')}Sus fotos son privadas.</p>
+        <p class="pay-safe pp-safe">${ic('bolt')}Se activa al instante. ${ic('lock')}Sus fotos son privadas.</p>
         <div class="pp-help"><button class="btn-tonal pp-wa">${ic('chat')}WhatsApp</button><button class="btn-tonal pp-share">${ic('share')}Compartir</button></div>
         <div class="pp-foot"><p class="form-err"></p>
           <button class="pay-send">${ic('send')}<span>Enviar pago · ${money(nio * m, 'NIO')}</span></button></div>`;
