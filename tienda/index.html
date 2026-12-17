@@ -43,7 +43,19 @@
   .h2 h2{font-size:26px;font-weight:800}
   .h2 small{color:var(--mut);font-size:13.5px}
   .combos{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-  .combo{position:relative;border-radius:22px;padding:22px;border:1px solid var(--line);overflow:hidden}
+  .combo{position:relative;border-radius:22px;padding:0;border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column}
+  .cposter{position:relative;display:block;width:100%;height:200px;border:none;padding:0;cursor:pointer;background:#0a0320;overflow:hidden}
+  .cposter img{width:100%;height:100%;object-fit:cover;object-position:top}
+  .cposter .zoom{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:12.5px;font-weight:700;padding:7px 13px;border-radius:30px}
+  .cbody{padding:18px 20px}
+  .badge{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;padding:6px 13px;border-radius:30px;white-space:nowrap}
+  .badge b{font-size:19px;font-weight:900;line-height:1}
+  .badge.b-gold{background:rgba(255,199,56,.2);color:#ffe08a}
+  .badge.b-purple{background:rgba(157,0,255,.28);color:#e0c0ff}
+  .lb{position:fixed;inset:0;background:rgba(3,0,15,.93);z-index:50;display:none;align-items:center;justify-content:center;padding:18px}
+  .lb.on{display:flex}
+  .lb img{max-width:100%;max-height:92vh;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  .lb .lbx{position:absolute;top:14px;right:18px;font-size:36px;line-height:1;color:#fff;background:none;border:none;cursor:pointer}
   .combo.c380{background:linear-gradient(160deg,rgba(255,199,56,.14),rgba(255,255,255,.03))}
   .combo.c180{background:linear-gradient(160deg,rgba(157,0,255,.16),rgba(255,255,255,.03))}
   .combo .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
@@ -125,16 +137,22 @@
     <div class="h2"><h2>🔥 Combos</h2><small>Más plataformas, menos precio</small></div>
     <div class="combos">
       <div class="combo c380">
-        <div class="top"><span class="nm">Combo 380</span><span class="pill" style="background:rgba(255,199,56,.25);color:#ffe08a">24 plataformas</span></div>
-        <div class="price">C$380 <small>/ mes</small></div>
-        <ul class="inc"><li>Netflix</li><li>Disney+</li><li>HBO Max</li><li>Prime Video</li><li>Paramount+</li><li>ViX</li><li>Spotify</li><li>+17 más</li></ul>
-        <a class="btn p" style="width:100%" href="../contratar/?combo=f1e93b0b-246c-4e2e-884f-0b3d4cf00e37">Contratar ahora</a>
+        <button class="cposter" data-img="../ver/img/combo-380-nuevo.jpg"><img src="../ver/img/combo-380-nuevo.jpg" alt="Combo 380" loading="lazy"><span class="zoom">🔍 Ver imagen</span></button>
+        <div class="cbody">
+          <div class="top"><span class="nm">Combo 380</span><span class="badge b-gold"><b>24</b> plataformas</span></div>
+          <div class="price">C$380 <small>/ mes</small></div>
+          <ul class="inc"><li>Netflix</li><li>Disney+</li><li>HBO Max</li><li>Prime Video</li><li>Paramount+</li><li>ViX</li><li>Spotify</li><li>+17 más</li></ul>
+          <a class="btn p" style="width:100%" href="../contratar/?combo=f1e93b0b-246c-4e2e-884f-0b3d4cf00e37">Contratar ahora</a>
+        </div>
       </div>
       <div class="combo c180">
-        <div class="top"><span class="nm">Combo 180</span><span class="pill" style="background:rgba(157,0,255,.3);color:#e0c0ff">5 plataformas</span></div>
-        <div class="price">C$180 <small>/ mes</small></div>
-        <ul class="inc"><li>Netflix</li><li>HBO Max</li><li>ViX</li><li>Paramount+</li><li>IPTV en vivo</li></ul>
-        <a class="btn p" style="width:100%" href="../contratar/?combo=94f93328-74c7-4ec8-977b-8aee9d25f18b">Contratar ahora</a>
+        <button class="cposter" data-img="../ver/img/combo-180-nuevo.jpg"><img src="../ver/img/combo-180-nuevo.jpg" alt="Combo 180" loading="lazy"><span class="zoom">🔍 Ver imagen</span></button>
+        <div class="cbody">
+          <div class="top"><span class="nm">Combo 180</span><span class="badge b-purple"><b>5</b> plataformas</span></div>
+          <div class="price">C$180 <small>/ mes</small></div>
+          <ul class="inc"><li>Netflix</li><li>HBO Max</li><li>ViX</li><li>Paramount+</li><li>IPTV en vivo</li></ul>
+          <a class="btn p" style="width:100%" href="../contratar/?combo=94f93328-74c7-4ec8-977b-8aee9d25f18b">Contratar ahora</a>
+        </div>
       </div>
     </div>
   </section>
@@ -179,6 +197,7 @@
   <b>Streaming Nicaragua</b> · Todas tus plataformas en un solo lugar<br>
   <span style="opacity:.7">💬 8844-9696 · Entrega al instante</span>
 </footer>
+<div class="lb" id="lb"><img id="lbimg" src="" alt="Combo"><button class="lbx" aria-label="Cerrar">×</button></div>
 <a class="wafloat" href="https://wa.me/50588449696" target="_blank" rel="noopener" aria-label="WhatsApp">💬</a>
 
 <script>
@@ -218,6 +237,9 @@
   }
   render();
   document.querySelectorAll('.cp').forEach(function(b){b.onclick=function(){try{navigator.clipboard.writeText(b.dataset.v);}catch(e){}var o=b.textContent;b.textContent='✓ Copiado';setTimeout(function(){b.textContent=o;},1500);};});
+  var lb=document.getElementById('lb'),lbimg=document.getElementById('lbimg');
+  document.querySelectorAll('.cposter').forEach(function(b){b.onclick=function(){lbimg.src=b.dataset.img;lb.classList.add('on');};});
+  lb.onclick=function(){lb.classList.remove('on');};
 </script>
 </body>
 </html>
