@@ -1,7 +1,7 @@
 {
-  "version": 52,
-  "nombre": "1.0.52",
+  "version": 53,
+  "nombre": "1.0.53",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "Ya no se pide la cédula: el cliente paga solo con el comprobante."
+  "notas": "El dueño puede ver la pantalla de pago como la ve el cliente (vista previa)."
 }
