@@ -1,7 +1,7 @@
 {
-  "version": 53,
-  "nombre": "1.0.53",
+  "version": 54,
+  "nombre": "1.0.54",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "El dueño puede ver la pantalla de pago como la ve el cliente (vista previa)."
+  "notas": "Cada cliente ve un solo Combo 180 (el que le corresponde)."
 }
