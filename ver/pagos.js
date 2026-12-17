@@ -174,6 +174,10 @@ const Pagos = {
       try { this.combos = (await this.fn({ action: 'combos' })).combos || []; }
       catch (e) { body.innerHTML = `<div class="empty"><h3>No se pudo cargar</h3><p>${esc(e.message)}</p></div>`; return; }
     }
+    // 180: hay dos cuentas (anterior y nueva). Cada cliente ve solo una.
+    const LEG180 = '32af0068-d7e0-40f9-ad5d-c7ac2b14e475', NEW180 = '94f93328-74c7-4ec8-977b-8aee9d25f18b';
+    const ownsLeg = this.combos.some((c) => c.doc_id === LEG180 && c.owned);
+    this.combos = this.combos.filter((c) => c.doc_id === LEG180 ? c.owned : (c.doc_id === NEW180 ? !ownsLeg : true));
     if (!this.combos.length) {
       body.innerHTML = `<div class="empty"><h3>Sin combos para pagar aquí</h3><p>Escríbanos por WhatsApp y le ayudamos a renovar.</p><button class="btn-filled wa">${ic('chat')} WhatsApp</button></div>`;
       $('.wa', body).addEventListener('click', () => openWa(PAY_WA, 'Hola, quiero renovar mi servicio.'));
@@ -312,7 +316,11 @@ const Pagos = {
   // combos armados con la configuración del dueño (para vistas previas)
   ownerCombos(docId) {
     const out = [];
+    const vistos = new Set();
     for (const [id, pr] of Object.entries(this.prices || {})) {
+      const nm = pr.name || '';
+      if (vistos.has(nm) && id !== docId) continue; // un solo combo por nombre (ej. 180)
+      vistos.add(nm);
       const d = (state.docs || []).find((x) => x.id === id);
       out.push({ doc_id: id, title: d ? d.title : '', name: pr.name || (d ? d.title : 'Combo'), tag: pr.tag || '', theme: pr.theme || '', includes: pr.includes || [], price: pr.NIO || null, prices: { NIO: pr.NIO || null, USD: pr.USD || null }, poster: pr.poster || '', poster_mini: pr.poster_mini || pr.poster || '', owned: true, holder: this.holder, accounts: this.accounts || [] });
     }
