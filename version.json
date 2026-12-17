@@ -1,7 +1,7 @@
 {
-  "version": 55,
-  "nombre": "1.0.55",
+  "version": 56,
+  "nombre": "1.0.56",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "Al renovar ya no se pide nombre ni celular; solo a los clientes nuevos."
+  "notas": "Opción «Aumentar mi plan»: abre la tienda con su fecha y para compartir."
 }
