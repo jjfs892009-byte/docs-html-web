@@ -2149,7 +2149,9 @@ function openManage() {
   sheet({
     title: 'Administrar', sub: '¿Qué combo quiere administrar?',
     items: [...docs.map((d) => ({ icon: 'people', label: pr[d.id].name || d.title, sub: `${pr[d.id].NIO ? 'C$' + pr[d.id].NIO + ' al mes · ' : ''}Clientes, vencidos y pagos`, onClick: () => openShare(d, () => loadHome()) })),
-      '-', { icon: 'share', label: 'Compartir enlace para contratar', sub: 'Página con los combos, las cuentas y su WhatsApp', onClick: shareContract },
+      '-', { icon: 'share', label: 'Compartir la tienda', sub: 'Página con los combos, los planes y las formas de pago', onClick: shareTienda },
+      { icon: 'copy', label: 'Copiar enlace de la tienda', onClick: () => { try { Native.copyText(TIENDA_URL); } catch (e) {} snack('Enlace copiado'); } },
+      '-', { icon: 'share', label: 'Compartir enlace para contratar', sub: 'Va directo al formulario de pago', onClick: shareContract },
       { icon: 'copy', label: 'Copiar enlace para contratar', onClick: () => { try { Native.copyText(CONTRACT_URL); } catch (e) {} snack('Enlace copiado'); } }],
   });
 }
@@ -2157,6 +2159,9 @@ const CONTRACT_URL = 'https://jjfs892009-byte.github.io/docs-html-web/contratar/
 const TIENDA_URL = 'https://jjfs892009-byte.github.io/docs-html-web/tienda/';
 function shareContract() {
   Native.shareText(`🎄 *Streaming Nicaragua*\nTodas sus plataformas en un solo combo.\n\n👉 Vea los combos y contrate aquí:\n${CONTRACT_URL}\n\n💬 WhatsApp: https://wa.me/50588449696`);
+}
+function shareTienda() {
+  Native.shareText(`🎬 *Streaming Nicaragua*\nTodas sus plataformas en un solo lugar.\n\n🛒 Vea los combos, los planes y las formas de pago aquí:\n${TIENDA_URL}\n\n💬 WhatsApp: https://wa.me/50588449696`);
 }
 function openAccount() {
   const body = el(`<div style="text-align:center;padding:4px 24px 12px">${avatar(Auth.name, Auth.email, 'big')}<div style="font-size:18px">${esc(Auth.name)}</div><div style="color:var(--on-2);font-size:14px">${esc(Auth.email)}</div></div>`);
