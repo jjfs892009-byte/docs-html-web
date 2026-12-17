@@ -219,7 +219,7 @@ function timeLeftBar(due) {
 function chargeMessage(name, title, expires, docId) {
   const venc = expires && daysLeft(expires) <= 0 ? ` el ${fmtDay(expires)}` : '';
   const pay = typeof Pagos !== 'undefined' && docId ? Pagos.payText(docId) : '';
-  if (pay) return `${name ? `Hola ${name} 👋` : 'Hola 👋'}\n\nLe informamos que su servicio *${title}* ha vencido${venc}.\n\n${pay}\n\n📲 Renueve aquí: elija su combo, suba su comprobante (y su cédula si es la primera vez) y se activa al instante 👇\n${WEB_URL}contratar/?combo=${encodeURIComponent(docId)}&renovar=1\n\nTambién puede enviarnos el comprobante por aquí. ¡Gracias por su preferencia!`;
+  if (pay) return `${name ? `Hola ${name} 👋` : 'Hola 👋'}\n\nLe informamos que su servicio *${title}* ha vencido${venc}.\n\n${pay}\n\n📲 Renueve aquí: elija su combo, suba su comprobante y se activa al instante 👇\n${WEB_URL}contratar/?combo=${encodeURIComponent(docId)}&renovar=1\n\nTambién puede enviarnos el comprobante por aquí. ¡Gracias por su preferencia!`;
   return `${name ? `Hola ${name} 👋` : 'Hola 👋'}\n\nLe informamos que su servicio *${title}* ha vencido${venc}.\n\nSi desea renovar nuestro servicio puede pagar al número *${PAY_PHONE}*. Cuando pague, envíenos su comprobante por aquí. ¡Gracias por su preferencia!`;
 }
 function initial(nameOrEmail) { return (String(nameOrEmail || '?').trim()[0] || '?').toUpperCase(); }

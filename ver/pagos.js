@@ -176,10 +176,8 @@ const Pagos = {
       $('.wa', body).addEventListener('click', () => openWa(PAY_WA, 'Hola, quiero renovar mi servicio.'));
       return;
     }
-    let ced = null;
-    try { ced = (await db.select('hd_client_ids', `user_id=eq.${Auth.uid}&select=*`))[0] || null; } catch (e) {}
     const pick = this.combos.find((c) => c.doc_id === docId) || this.combos.find((c) => c.owned && !c.expired) || this.combos.find((c) => c.owned) || this.combos[0];
-    const st = { months: 1, combo: pick, acc: '', file: null, ced, cedF: null, cedB: null, cedEdit: !ced || !ced.back_path };
+    const st = { months: 1, combo: pick, acc: '', file: null };
     const priceOf = (x, cur) => (x.prices && x.prices[cur]) || (cur === 'NIO' ? x.price : null);
     const thumb = (f) => (f ? URL.createObjectURL(f) : '');
     const draw = () => {
@@ -210,12 +208,6 @@ const Pagos = {
         ${step('Sus datos')}
         <div class="pay-card"><label class="field"><span>Su número de celular</span><input class="ph" type="tel" inputmode="tel" placeholder="8888 8888" autocomplete="tel"></label>
         <label class="field" style="margin-bottom:0"><span>Su nombre completo</span><input class="nm" type="text" autocomplete="name"></label></div>
-        ${step('Su cédula (las 2 caras)', st.cedEdit ? 'Se pide una sola vez. Solo la ve el vendedor.' : '')}
-        ${st.cedEdit ? `<div class="pp-tiles">
-            <label class="pp-tile ${st.cedF ? 'done' : ''}">${st.cedF ? `<img src="${thumb(st.cedF)}" alt="">` : ic('camera')}<b>Frente</b><small>${st.cedF ? 'Lista ✓' : 'Toque para subir'}</small><input type="file" accept="image/*" class="ced-f" hidden></label>
-            <label class="pp-tile ${st.cedB ? 'done' : ''}">${st.cedB ? `<img src="${thumb(st.cedB)}" alt="">` : ic('camera')}<b>Atrás</b><small>${st.cedB ? 'Lista ✓' : 'Toque para subir'}</small><input type="file" accept="image/*" class="ced-b" hidden></label>
-          </div>`
-        : `<div class="pay-card"><div class="pay-ced-ok">${ic('shield')}<span>Cédula ya registrada</span><button class="btn-text ced-change">Cambiar</button></div></div>`}
         ${step('Foto del comprobante', 'Que se vean el monto y la fecha')}
         <label class="pp-tile wide ${st.file ? 'done' : ''}">${st.file ? `<img src="${thumb(st.file)}" alt="">` : ic('upload')}<b>${st.file ? 'Comprobante listo ✓' : 'Subir comprobante'}</b><small>${st.file ? 'Toque para cambiarlo' : 'Captura o foto de la transferencia'}</small><input type="file" accept="image/*" class="vou" hidden></label>
         <p class="pay-safe pp-safe">${ic('bolt')}Si todo está bien, se activa al instante. ${ic('lock')}Sus fotos son privadas.</p>
@@ -224,7 +216,7 @@ const Pagos = {
           <button class="pay-send">${ic('send')}<span>Enviar pago · ${money(nio * m, 'NIO')}</span></button></div>`;
       const ph = $('.ph', body), nm = $('.nm', body);
       ph.value = st.phone != null ? st.phone : fmtPhone(normPhone(c.phone)) || '';
-      nm.value = st.name != null ? st.name : (ced && ced.full_name) || c.client_name || Auth.name || '';
+      nm.value = st.name != null ? st.name : c.client_name || Auth.name || '';
       ph.addEventListener('input', () => { st.phone = ph.value; });
       nm.addEventListener('input', () => { st.name = nm.value; });
       $$('.pp-combo', body).forEach((b) => b.addEventListener('click', (e) => {
@@ -240,8 +232,7 @@ const Pagos = {
       const bk = $('.pp-bank', body); if (bk) bk.addEventListener('click', () => this.viewImg(bk.dataset.img));
       $$('.pp-acc .cp', body).forEach((b) => b.addEventListener('click', () => copyVal(b.dataset.v)));
             const onFile = (sel, key) => { const i = $(sel, body); if (i) i.addEventListener('change', () => { if (i.files && i.files[0]) { st[key] = i.files[0]; draw(); } }); };
-      onFile('input.vou', 'file'); onFile('input.ced-f', 'cedF'); onFile('input.ced-b', 'cedB');
-      const cc = $('.ced-change', body); if (cc) cc.addEventListener('click', () => { st.cedEdit = true; draw(); });
+      onFile('input.vou', 'file');
       $('.pay-send', body).addEventListener('click', () => this.send(st, body, L));
       $('.pp-wa', body).addEventListener('click', () => openWa(PAY_WA, `Hola, quiero contratar el ${c.name}.`));
       $('.pp-share', body).addEventListener('click', () => Native.shareText(`🎄 *Streaming Nicaragua*\nVea los combos y contrate aquí:\n${typeof CONTRACT_URL !== 'undefined' ? CONTRACT_URL : ''}\n\n💬 WhatsApp: https://wa.me/505${PAY_WA.replace(/^505/, '')}`));
@@ -347,27 +338,14 @@ const Pagos = {
     const err = $('.form-err', body); err.textContent = '';
     const phone = String(st.phone != null ? st.phone : $('.ph', body).value).replace(/\D/g, '').replace(/^505(?=\d{8}$)/, '');
         if (phone.length < 8) { err.textContent = 'Escriba su número de celular.'; return; }
-    if (st.cedEdit && !st.cedF) { err.textContent = 'Suba la foto del frente de su cédula.'; return; }
-    if (st.cedEdit && !st.cedB) { err.textContent = 'Suba la foto de la parte de atrás de su cédula.'; return; }
     if (!st.file) { err.textContent = 'Elija la foto del comprobante.'; return; }
-    if ([st.file, st.cedF, st.cedB].some((f) => f && f.size > 10 * 1024 * 1024)) { err.textContent = 'Una foto pesa demasiado (máximo 10 MB).'; return; }
+    if ([st.file].some((f) => f && f.size > 10 * 1024 * 1024)) { err.textContent = 'Una foto pesa demasiado (máximo 10 MB).'; return; }
     const pb = el(`<div><p class="pg-txt">Subiendo foto…</p><div class="progress"><div></div></div></div>`);
     const D = dialog({ title: 'Enviando comprobante', body: pb, dismiss: false, actions: [] });
     const setP = (t, v) => { $('.pg-txt', pb).textContent = t; $('.progress div', pb).style.width = Math.round(v * 100) + '%'; };
     const extOf = (f) => ((f.type || '').split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '').slice(0, 5) || 'jpg';
     try {
-      // 1) cédula (registro del cliente), si la está subiendo o cambiando
-      if (st.cedEdit && st.cedF) {
-        setP('Subiendo cédula…', 0.02);
-        const fp = `${Auth.uid}/cedula-frente-${Date.now()}.${extOf(st.cedF)}`;
-        await this.upload(fp, st.cedF);
-        let bp = '';
-        if (st.cedB) { bp = `${Auth.uid}/cedula-reverso-${Date.now()}.${extOf(st.cedB)}`; await this.upload(bp, st.cedB); }
-        const nm = String(st.name != null ? st.name : $('.nm', body).value).trim();
-        const [row] = await db.upsert('hd_client_ids', { user_id: Auth.uid, email: String(Auth.email || '').toLowerCase(), full_name: nm, front_path: fp, back_path: bp, updated_at: new Date().toISOString() });
-        st.ced = row || st.ced; st.cedEdit = false; st.cedF = null; st.cedB = null;
-      }
-      // 2) comprobante
+      // comprobante
       const path = `${Auth.uid}/${Date.now()}-${rid().slice(0, 8)}.${extOf(st.file)}`;
       await this.upload(path, st.file, (p) => setP('Subiendo comprobante…', 0.05 + p * 0.25));
       let text = '';
@@ -507,7 +485,7 @@ const Pagos = {
       <div class="doc-body has-bar has-pay has-time" style="flex:1"><div class="upd-bar"><span class="upd-face" aria-hidden="true">😊</span><span class="upd-txt">Cuenta actualizada ${esc(timeAgo(d.updated_at))}</span></div>
       <div class="add-days-bar"><button class="add-days">${ic('add')}<span>Agregar más días a mi plan</span></button></div><div class="time-slot"></div></div></div>`);
     $('.time-slot', node).replaceWith(timeLeftBar(new Date(Date.now() + 30 * 86400000).toISOString()));
-    $('.add-days', node).addEventListener('click', () => snack('Así le aparece al cliente: al tocarlo le pide la cédula y el comprobante.', 4000));
+    $('.add-days', node).addEventListener('click', () => snack('Así le aparece al cliente: al tocarlo le pide el comprobante.', 4000));
     const L = pushLayer(node);
     $('.full-top .icon-btn', node).addEventListener('click', () => L.close());
     $('.cv-exp', node).addEventListener('click', async () => {

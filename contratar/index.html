@@ -153,13 +153,7 @@ label.f input:focus{outline:2px solid #f6c453;border-color:transparent}
       <p class="hint">Si ya tiene cuenta en nuestra app, use el mismo correo y su misma contraseña.</p>
     </div>
 
-    <h2><i>4</i><span>Su cédula (las 2 caras)<small>Se pide una sola vez. Solo la ve el vendedor.</small></span></h2>
-    <div class="tiles">
-      <label class="tile" id="t-cf"><svg viewBox="0 0 24 24"><path d="M12 15.2A3.2 3.2 0 1 0 12 8.8a3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg><b>Frente</b><small>Toque para subir</small><input type="file" accept="image/*" id="cf"></label>
-      <label class="tile" id="t-cb"><svg viewBox="0 0 24 24"><path d="M12 15.2A3.2 3.2 0 1 0 12 8.8a3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2h-3.17L15 2H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg><b>Atrás</b><small>Toque para subir</small><input type="file" accept="image/*" id="cb"></label>
-    </div>
-
-    <h2><i>5</i><span>Foto del comprobante<small>Que se vean el monto y la fecha</small></span></h2>
+    <h2><i>4</i><span>Foto del comprobante<small>Que se vean el monto y la fecha</small></span></h2>
     <div class="tiles"><label class="tile wide" id="t-vo"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm4 18H6V4h7v5h5v11zM8 15h2.5v3h3v-3H16l-4-4-4 4z"/></svg><b>Subir comprobante</b><small>Captura o foto de la transferencia</small><input type="file" accept="image/*" id="vo"></label></div>
 
     <p class="err" id="err"></p>
@@ -244,7 +238,7 @@ label.f input:focus{outline:2px solid #f6c453;border-color:transparent}
       t.querySelector('small').textContent = label + ' ✓';
     });
   }
-  tile('cf', 'cf', 'Lista'); tile('cb', 'cb', 'Lista'); tile('vo', 'vo', 'Comprobante listo');
+  tile('vo', 'vo', 'Comprobante listo');
   // compartir
   var URL_ = 'https://jjfs892009-byte.github.io/docs-html-web/contratar/', text = '🎄 Streaming Nicaragua: todas sus plataformas en un solo combo. Vea los combos y contrate aquí: ' + URL_;
   $('#share').addEventListener('click', function () {
@@ -312,19 +306,6 @@ label.f input:focus{outline:2px solid #f6c453;border-color:transparent}
       if (!tok || !uid) throw new Error('No se pudo entrar con ese correo.');
       // la sesión queda guardada: al abrir la app web ya entra con su cuenta
       try { localStorage.setItem('hd_session', JSON.stringify({ access_token: tok, refresh_token: ses.refresh_token, expires_at: ses.expires_at || Math.floor(Date.now() / 1000) + (ses.expires_in || 3600), user: ses.user })); } catch (e) {}
-      // cédula
-      var have = null;
-      try { var g = await fetch(SB + '/rest/v1/hd_client_ids?user_id=eq.' + uid + '&select=front_path,back_path', { headers: { apikey: KEY, Authorization: 'Bearer ' + tok } }); have = (await g.json())[0] || null; } catch (e) {}
-      var hasCed = have && have.front_path && have.back_path;
-      if (!hasCed && (!st.cf || !st.cb)) { $('#modal').classList.remove('on'); return err('Suba las fotos de su cédula: el frente y la parte de atrás.'); }
-      if (st.cf && st.cb) {
-        prog('Subiendo su cédula…', 0.2);
-        var cf = await shrink(st.cf, 1600), cb = await shrink(st.cb, 1600);
-        var fp = uid + '/cedula-frente-' + Date.now() + '.' + ext(cf), bp = uid + '/cedula-reverso-' + Date.now() + '.' + ext(cb);
-        await upload(fp, cf, tok); await upload(bp, cb, tok);
-        var u = await fetch(SB + '/rest/v1/hd_client_ids', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json', Prefer: 'return=minimal,resolution=merge-duplicates' }, body: JSON.stringify({ user_id: uid, email: email, full_name: name, front_path: fp, back_path: bp, updated_at: new Date().toISOString() }) });
-        if (!u.ok) throw new Error('No se pudo guardar su cédula. Inténtelo de nuevo.');
-      }
       prog('Subiendo el comprobante…', 0.45);
       var vo = st.vo.size > 4e6 ? await shrink(st.vo, 2200) : st.vo;
       var path = uid + '/' + Date.now() + '-' + rid() + '.' + ext(vo);
