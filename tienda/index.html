@@ -56,6 +56,8 @@
   .lb.on{display:flex}
   .lb img{max-width:100%;max-height:92vh;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
   .lb .lbx{position:absolute;top:14px;right:18px;font-size:36px;line-height:1;color:#fff;background:none;border:none;cursor:pointer}
+  #saludo{display:none;background:linear-gradient(120deg,rgba(255,0,122,.16),rgba(0,242,254,.12));border:1px solid rgba(255,255,255,.18);border-radius:16px;padding:14px 18px;margin:18px 0 0;font-size:15px;line-height:1.5;text-align:center}
+  #saludo b{color:#fff}
   .combo.c380{background:linear-gradient(160deg,rgba(255,199,56,.14),rgba(255,255,255,.03))}
   .combo.c180{background:linear-gradient(160deg,rgba(157,0,255,.16),rgba(255,255,255,.03))}
   .combo .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
@@ -116,6 +118,7 @@
 </div></header>
 
 <main class="wrap">
+  <div id="saludo"></div>
   <section class="hero">
     <span class="tag">⚡ ENTREGA AL INSTANTE · PAGO SEGURO</span>
     <h1>Todas tus plataformas<br><span>al mejor precio</span></h1>
@@ -124,6 +127,7 @@
       <a class="btn p" href="#combos">Ver los combos</a>
       <a class="btn g" href="#sueltas">Comprar una plataforma</a>
       <a class="btn g" href="#pago">💳 Formas de pago</a>
+      <button class="btn g" id="share-btn" type="button">📤 Compartir</button>
     </div>
     <div class="trust">
       <div><b>⚡</b><small>Entrega en minutos</small></div>
@@ -240,6 +244,23 @@
   var lb=document.getElementById('lb'),lbimg=document.getElementById('lbimg');
   document.querySelectorAll('.cposter').forEach(function(b){b.onclick=function(){lbimg.src=b.dataset.img;lb.classList.add('on');};});
   lb.onclick=function(){lb.classList.remove('on');};
+  // Saludo personalizado (fecha de vencimiento del cliente) desde el enlace de la app
+  (function(){
+    var qp=new URLSearchParams(location.search);
+    var v=(qp.get('v')||'').replace(/[<>]/g,'').slice(0,40), n=(qp.get('n')||'').replace(/[<>]/g,'').slice(0,40);
+    if(v){
+      var s=document.getElementById('saludo');
+      s.innerHTML='👋 '+(n?('Hola <b>'+n+'</b>, '):'Hola, ')+'tu plan vence el <b>'+v+'</b>. Aumentá o renová tu plan aquí 👇';
+      s.style.display='block';
+    }
+    var sb=document.getElementById('share-btn');
+    if(sb) sb.onclick=function(){
+      var url='https://jjfs892009-byte.github.io/docs-html-web/tienda/';
+      var data={title:'Streaming Nicaragua',text:'Todas tus plataformas al mejor precio 🎬 — Combos desde C$180 al mes.',url:url};
+      if(navigator.share){navigator.share(data).catch(function(){});}
+      else{try{navigator.clipboard.writeText(url);}catch(e){} sb.textContent='✓ Enlace copiado'; setTimeout(function(){sb.textContent='📤 Compartir';},1600);}
+    };
+  })();
 </script>
 </body>
 </html>
