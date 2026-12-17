@@ -1,7 +1,7 @@
 {
-  "version": 51,
-  "nombre": "1.0.51",
+  "version": 52,
+  "nombre": "1.0.52",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "Botón «Copiar código» en Ver mis códigos."
+  "notas": "Ya no se pide la cédula: el cliente paga solo con el comprobante."
 }
