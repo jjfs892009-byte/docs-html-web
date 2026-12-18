@@ -1,7 +1,7 @@
 {
-  "version": 61,
-  "nombre": "1.0.61",
+  "version": 62,
+  "nombre": "1.0.62",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "Nueva Campaña de SMS: manda ofertas desde tus propios chips, rota entre las 2 SIM, con retardo entre mensajes, detecta solo los números y muestra cuáles llegaron."
+  "notas": "Campaña de SMS: ahora puedes poner el enlace de tu tienda y tu WhatsApp directo dentro del mensaje."
 }
