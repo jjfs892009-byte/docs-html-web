@@ -1,7 +1,7 @@
 {
-  "version": 67,
-  "nombre": "1.0.67",
+  "version": 68,
+  "nombre": "1.0.68",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "Campaña de SMS: ayuda para dar el permiso de SMS (botón Abrir ajustes) y cómo agregar otro celular que ayude."
+  "notas": "Arreglo importante: la Campaña de SMS ya detecta bien el permiso y puede enviar (antes el aviso rojo no se quitaba aunque dieras el permiso)."
 }
