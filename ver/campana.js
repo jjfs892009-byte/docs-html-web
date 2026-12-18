@@ -1,305 +1,275 @@
 // ============================================================================
-// Campaña de SMS: el celular del vendedor manda los mensajes con sus propios
-// chips (rota entre las 2 SIM), con retardo entre envíos y checker de entrega.
-// Solo para el dueño. No lleva imágenes (el SMS es solo texto).
+// Campaña de SMS (servidor): la campaña vive en el servidor, así sobrevive a
+// las actualizaciones y VARIOS celulares pueden ayudar (cada uno toma su parte
+// sin duplicar). El dueño autoriza qué celulares participan. Botones: borrar,
+// parar y continuar (por defecto sigue enviando). Solo texto, con checker.
 // ============================================================================
 const Campana = (() => {
   const AND = () => window.Android;
   const TOK = () => (window.CFG && CFG.token) || '';
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const esc2 = (s) => (window.esc ? esc(s) : String(s == null ? '' : s));
-
   const DEF_LINK = 'https://jjfs892009-byte.github.io/docs-html-web/tienda/';
   const DEF_WA = 'https://wa.me/50588449696';
+
+  function devId() {
+    let d = '';
+    try { d = store.get('hd_sms_dev', ''); } catch (e) {}
+    if (!d) { d = 'dev-' + Math.random().toString(36).slice(2) + Date.now().toString(36); try { store.set('hd_sms_dev', d); } catch (e) {} }
+    return d;
+  }
+  function devLabel() {
+    try { var m = navigator.userAgent.match(/Android[^;]*;\s*([^)]+?)(?:\sBuild|\))/); return (m && m[1]) ? m[1].trim().slice(0, 40) : 'Celular'; } catch (e) { return 'Celular'; }
+  }
+
   const st = {
-    rows: [],        // { mid, full, local, name, status }
-    msg: '¡Hola {nombre}! 👋 Streaming Nicaragua tiene nuevas ofertas.\n\nMira los combos y precios aquí:\n{enlace}\n\nEscríbenos directo por WhatsApp 👇\n{whatsapp}',
-    enlace: DEF_LINK,
-    whatsapp: DEF_WA,
-    cc: '505',
-    delay: 65,
-    sims: [],        // [{id,label,slot}]
-    useSims: [],     // ids elegidos
-    simIdx: 0,
-    running: false, paused: false, stopFlag: false,
-    L: null,
+    campaign: null, targets: [], sims: [], useSims: [], simIdx: 0,
+    devices: [], running: false, pollT: 0,
+    msg: '¡Hola {nombre}! 👋 Streaming Nicaragua tiene nuevas ofertas.\n\nMira los combos y precios aquí:\n{enlace}\n\nEscríbenos por WhatsApp 👇\n{whatsapp}',
+    enlace: DEF_LINK, whatsapp: DEF_WA, cc: '505', delay: 65, L: null,
   };
 
-  // --- detectar solo los números (descarta letras y texto de más) --------------
   function parse(raw, cc) {
     cc = String(cc || '505').replace(/\D/g, '') || '505';
-    const seen = new Set();
-    const out = [];
-    let re;
-    try {
-      re = new RegExp('(?<!\\d)(?:\\+?' + cc + '[\\s-]?)?([5-8]\\d{3})[\\s-]?(\\d{4})(?!\\d)', 'g');
-    } catch (e) {
-      // por si el WebView no soporta lookbehind
-      re = new RegExp('(?:\\+?' + cc + '[\\s-]?)?([5-8]\\d{3})[\\s-]?(\\d{4})', 'g');
-    }
+    const seen = new Set(); const out = []; let re;
+    try { re = new RegExp('(?<!\\d)(?:\\+?' + cc + '[\\s-]?)?([5-8]\\d{3})[\\s-]?(\\d{4})(?!\\d)', 'g'); }
+    catch (e) { re = new RegExp('(?:\\+?' + cc + '[\\s-]?)?([5-8]\\d{3})[\\s-]?(\\d{4})', 'g'); }
     let m;
-    while ((m = re.exec(raw)) !== null) {
-      const local = m[1] + m[2];
-      const full = cc + local;
-      if (!seen.has(full)) { seen.add(full); out.push({ local, full }); }
-    }
+    while ((m = re.exec(raw)) !== null) { const full = cc + m[1] + m[2]; if (!seen.has(full)) { seen.add(full); out.push(full); } }
     return out;
   }
-
-  function render(tpl, r) {
+  function render(tpl, name) {
     return String(tpl || '')
-      .replace(/\{nombre\}/gi, (r && r.name) || '')
+      .replace(/\{nombre\}/gi, name || '')
       .replace(/\{enlace\}/gi, st.enlace || '')
       .replace(/\{whatsapp\}/gi, st.whatsapp || '')
-      .replace(/[ \t]{2,}/g, ' ')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
+      .replace(/[ \t]{2,}/g, ' ').replace(/ +([!,.?¡¿])/g, '$1').replace(/\n{3,}/g, '\n\n').trim();
   }
+  function perms() { try { return JSON.parse(AND().smsPerms(TOK())); } catch (e) { return { sms: false, phone: false }; } }
+  function loadSims() { try { st.sims = JSON.parse(AND().smsSims(TOK())) || []; } catch (e) { st.sims = []; } st.useSims = st.sims.map((s) => s.id); }
 
-  // --- permisos ----------------------------------------------------------------
-  function perms() {
-    try { return JSON.parse(AND().smsPerms(TOK())); } catch (e) { return { sms: false, phone: false }; }
+  async function register() { try { st.devices = await db.rpc('hd_sms_register', { p_device: devId(), p_label: devLabel() }) || []; } catch (e) { st.devices = []; } }
+  async function loadCampaign() {
+    try { const r = await db.select('hd_sms_campaigns', 'select=*&order=created_at.desc&limit=1'); st.campaign = (r && r[0]) || null; }
+    catch (e) { st.campaign = null; }
+    if (st.campaign) { st.msg = st.campaign.message || st.msg; st.enlace = st.campaign.enlace || st.enlace; st.whatsapp = st.campaign.whatsapp || st.whatsapp; st.cc = st.campaign.cc || st.cc; st.delay = st.campaign.delay || st.delay; }
   }
-  function loadSims() {
-    try { st.sims = JSON.parse(AND().smsSims(TOK())) || []; } catch (e) { st.sims = []; }
-    st.useSims = st.sims.map((s) => s.id);
+  async function reloadCampaign() {
+    if (!st.campaign) return null;
+    try { const r = await db.select('hd_sms_campaigns', `id=eq.${st.campaign.id}&select=*`); st.campaign = (r && r[0]) || st.campaign; } catch (e) {}
+    return st.campaign;
   }
+  async function loadTargets() {
+    if (!st.campaign) { st.targets = []; return; }
+    try { st.targets = await db.select('hd_sms_targets', `campaign_id=eq.${st.campaign.id}&select=id,number,name,status&order=created_at&limit=8000`) || []; }
+    catch (e) { st.targets = []; }
+  }
+  const count = (f) => st.targets.filter(f).length;
+  const nPend = () => count((t) => t.status === 'pend');
 
-  // --- UI ----------------------------------------------------------------------
-  function open() {
-    if (!window.Android || !AND().sendSmsVia) {
-      if (window.snack) snack('Esta función solo trabaja en la app del celular (actualiza a la última versión).', 5000);
-      return;
+  // -------------------------------------------------------------- envío
+  async function sendOne(t, subId) {
+    const text = render(st.msg, t.name);
+    let ok = false;
+    try { ok = AND().sendSmsVia(TOK(), String(t.id), subId, t.number, text); } catch (e) { ok = false; }
+    const s = ok ? 'sent' : 'error';
+    try { await db.update('hd_sms_targets', `id=eq.${t.id}`, { status: s }); } catch (e) {}
+    const lt = st.targets.find((x) => String(x.id) === String(t.id)); if (lt) lt.status = s;
+    refreshUI();
+  }
+  async function startSending() {
+    if (st.running) return;
+    const d = devId();
+    const me = st.devices.find((x) => x.device_id === d);
+    if (me && !me.authorized) return;
+    const p = perms(); if (!p.sms) return;
+    st.running = true; try { AND().keepAwake(TOK(), true); } catch (e) {}
+    refreshUI();
+    try {
+      while (true) {
+        const c = await reloadCampaign();
+        if (!c || c.status !== 'activa') break;
+        const sims = (st.useSims && st.useSims.length) ? st.useSims : [-1];
+        let batch = [];
+        try { batch = await db.rpc('hd_sms_claim', { p_campaign: st.campaign.id, p_device: d, p_n: 8 }) || []; } catch (e) { batch = []; }
+        if (!batch.length) break;
+        for (const t of batch) {
+          const cc2 = await reloadCampaign(); if (!cc2 || cc2.status !== 'activa') break;
+          const subId = sims[st.simIdx % sims.length]; st.simIdx++;
+          await sendOne(t, subId);
+          await sleep(Math.max(3, st.delay) * 1000);
+        }
+      }
+    } finally {
+      st.running = false; try { AND().keepAwake(TOK(), false); } catch (e) {}
+      await loadTargets();
+      if (st.campaign && st.campaign.status === 'activa' && nPend() === 0) {
+        try { await db.update('hd_sms_campaigns', `id=eq.${st.campaign.id}`, { status: 'terminada' }); st.campaign.status = 'terminada'; } catch (e) {}
+      }
+      refreshUI();
     }
+  }
+
+  // -------------------------------------------------------------- UI
+  let refreshUI = () => {};
+  function open() {
+    if (!window.Android || !AND().sendSmsVia || !window.db) { if (window.snack) snack('Actualiza la app para usar la campaña de SMS.', 4500); return; }
     const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Campaña de SMS</h2></div>
-      <div class="full-body" style="padding:0 16px 40px">
-        <div class="camp-perm" style="display:none;background:#5b1d1d;color:#fff;border-radius:12px;padding:12px;margin:12px 0">
-          Android necesita permiso para mandar SMS y leer tus chips.
-          <button class="btn-filled camp-ask" style="margin-top:8px">Dar permiso</button>
-        </div>
+      <div class="full-body" style="padding:0 16px 40px"><div class="camp-root"><div class="spinner" style="margin-top:40px"></div></div></div></div>`);
+    st.L = pushLayer(node, () => { clearInterval(st.pollT); try { AND().keepAwake(TOK(), false); } catch (e) {} window.hdSmsResult = null; });
+    $('.full-top .icon-btn', node).addEventListener('click', () => st.L.close());
+    const root = $('.camp-root', node);
 
-        <p style="color:var(--on-2);font-size:13px;margin:12px 0 4px">El celular manda los SMS con <b>tus propios chips</b>. Es solo texto (sin imágenes). Mantén la app abierta mientras envía.</p>
-
-        <div style="display:flex;gap:8px;align-items:flex-end;margin-top:10px">
-          <label style="flex:none">País<br><input class="camp-cc inp" value="505" inputmode="numeric" style="width:70px"></label>
-          <div style="flex:1;color:var(--on-2);font-size:12px">Por defecto Nicaragua (505). Detecta números de 8 dígitos y descarta el resto del texto.</div>
-        </div>
-
-        <label style="display:block;margin-top:10px">Pega aquí tu lista (con el texto que sea)
-          <textarea class="camp-nums inp" rows="5" placeholder="Pega nombres y números, como estén…" style="width:100%;resize:vertical"></textarea>
-        </label>
-        <button class="btn-tonal camp-detect" style="margin-top:6px">Detectar números</button>
-        <div class="camp-count" style="margin:8px 0;font-weight:600"></div>
-
-        <label style="display:block;margin-top:6px">Mensaje <small style="color:var(--on-2)">(puedes usar {nombre})</small>
-          <textarea class="camp-msg inp" rows="4" style="width:100%;resize:vertical">${esc2(st.msg)}</textarea>
-        </label>
-        <div class="camp-chars" style="font-size:12px;color:var(--on-2);margin:4px 0"></div>
-
-        <label style="display:block;margin-top:6px">Enlace de ofertas (tu tienda)
-          <input class="camp-link inp" value="${esc2(st.enlace)}" style="width:100%"></label>
-        <label style="display:block;margin-top:6px">WhatsApp directo (wa.link o wa.me)
-          <input class="camp-wa inp" value="${esc2(st.whatsapp)}" style="width:100%"></label>
-        <div style="font-size:12px;color:var(--on-2);margin-top:4px">En el mensaje usa <b>{enlace}</b> para la tienda, <b>{whatsapp}</b> para el WhatsApp y <b>{nombre}</b> para el nombre.</div>
-
-        <div class="camp-sims" style="margin:10px 0"></div>
-
-        <div style="display:flex;gap:8px;align-items:flex-end;margin-top:4px">
-          <label style="flex:none">Retardo (seg)<br><input class="camp-delay inp" value="65" inputmode="numeric" style="width:80px"></label>
-          <div class="camp-eta" style="flex:1;color:var(--on-2);font-size:12px"></div>
-        </div>
-
-        <div style="display:flex;gap:8px;margin-top:14px">
-          <button class="btn-filled camp-start" style="flex:1">Iniciar envío</button>
-          <button class="btn-tonal camp-pause" style="display:none">Pausar</button>
-          <button class="btn-text danger camp-stop" style="display:none">Detener</button>
-        </div>
-
-        <div class="camp-prog" style="margin-top:12px;display:none">
-          <div class="camp-bar" style="height:8px;border-radius:6px;background:var(--line);overflow:hidden"><div class="camp-fill" style="height:100%;width:0;background:var(--primary);transition:width .2s"></div></div>
-          <div class="camp-stats" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:13px"></div>
-          <button class="btn-tonal camp-retry" style="display:none;margin-top:8px">Reintentar los que fallaron</button>
-        </div>
-
-        <div class="camp-list" style="margin-top:12px"></div>
-      </div></div>`);
-
-    st.L = pushLayer(node);
-    const $n = (s) => $(s, node);
-    $n('.full-top .icon-btn').addEventListener('click', () => {
-      if (st.running) { if (!confirm('Hay una campaña enviando. ¿Salir y detenerla?')) return; stop(); }
-      try { AND().keepAwake(TOK(), false); } catch (e) {}
-      st.L.close();
-    });
-
-    const permBox = $n('.camp-perm');
-    const refreshPerms = () => {
-      const p = perms();
-      permBox.style.display = p.sms ? 'none' : 'block';
-      if (p.phone) loadSims();
-      drawSims();
+    const draw = () => {
+      if (st.campaign && (st.campaign.status === 'activa' || st.campaign.status === 'pausada' || (st.campaign.status === 'terminada' && nPend() >= 0 && st.targets.length))) {
+        drawCampaign(root);
+      } else {
+        drawCreate(root);
+      }
     };
+    refreshUI = draw;
+
+    const poll = async () => { await reloadCampaign(); await loadTargets(); await register(); if ($('.camp-stats', node) || $('.camp-create', node)) draw(); };
+    const boot = async () => {
+      if (perms().phone) loadSims();
+      await register(); await loadCampaign(); await loadTargets();
+      draw();
+      clearInterval(st.pollT); st.pollT = setInterval(poll, 6000);
+      // reanudar solo si hay campaña activa y este celular está autorizado
+      if (st.campaign && st.campaign.status === 'activa') startSending();
+    };
+
+    window.hdSmsResult = async (mid, status) => {
+      const s = status === 'delivered' ? 'delivered' : status === 'error' ? 'error' : status === 'sent' ? 'sent' : '';
+      if (!s) return;
+      try {
+        if (s === 'sent') await db.update('hd_sms_targets', `id=eq.${mid}&status=neq.delivered`, { status: 'sent' });
+        else await db.update('hd_sms_targets', `id=eq.${mid}`, { status: s });
+      } catch (e) {}
+      const t = st.targets.find((x) => String(x.id) === String(mid)); if (t && !(t.status === 'delivered' && s === 'sent')) t.status = s;
+      refreshUI();
+    };
+
+    boot();
+  }
+
+  function devicesHtml() {
+    const d = devId();
+    if (!st.devices.length) return '';
+    return `<div class="card" style="background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0">
+      <b style="font-size:14px">Celulares que ayudan</b>
+      <div style="color:var(--on-2);font-size:12px;margin:2px 0 8px">Autoriza cuáles celulares envían. Cada uno manda una parte, sin repetir.</div>
+      ${st.devices.map((v) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid var(--line)">
+        <span style="font-size:13px">${esc2(v.label || 'Celular')}${v.device_id === d ? ' <small style="color:var(--on-2)">(este celular)</small>' : ''}</span>
+        <button class="btn-text camp-dev" data-id="${esc2(v.device_id)}" style="color:${v.authorized ? 'var(--on-2)' : 'var(--primary)'}">${v.authorized ? 'Quitar' : 'Autorizar'}</button>
+      </div>`).join('')}
+    </div>`;
+  }
+  function wireDevices(node) {
+    $$('.camp-dev', node).forEach((b) => b.addEventListener('click', async () => {
+      const id = b.dataset.id; const v = st.devices.find((x) => x.device_id === id); if (!v) return;
+      try { await db.update('hd_sms_devices', `device_id=eq.${encodeURIComponent(id)}`, { authorized: !v.authorized }); v.authorized = !v.authorized; } catch (e) { snack('No se pudo cambiar.'); }
+      refreshUI();
+      if (v.authorized && v.device_id === devId() && st.campaign && st.campaign.status === 'activa') startSending();
+    }));
+  }
+
+  function drawCampaign(root) {
+    const c = st.campaign;
+    const done = count((t) => t.status !== 'pend' && t.status !== 'sending');
+    const pct = st.targets.length ? Math.round((done / st.targets.length) * 100) : 0;
+    const stTxt = c.status === 'activa' ? '📨 Enviando…' : c.status === 'pausada' ? '⏸️ En pausa' : '✅ Terminada';
+    root.innerHTML = `
+      <div class="camp-stats" style="margin-top:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><b>${stTxt}</b><small style="color:var(--on-2)">${st.running ? 'este celular está enviando' : ''}</small></div>
+        <div style="height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0"><div style="height:100%;width:${pct}%;background:var(--primary);transition:width .3s"></div></div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:13px">
+          <span>📨 ${count((t) => ['sent', 'queued', 'delivered'].indexOf(t.status) >= 0)} enviados</span>
+          <span>✅ ${count((t) => t.status === 'delivered')} entregados</span>
+          <span>❌ ${count((t) => t.status === 'error')} fallaron</span>
+          <span>• ${nPend()} pendientes</span>
+          <span style="color:var(--on-2)">de ${st.targets.length}</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+        ${c.status === 'activa'
+          ? `<button class="btn-tonal camp-pausar">Parar</button>`
+          : (nPend() > 0 ? `<button class="btn-filled camp-seguir">Continuar</button>` : '')}
+        ${count((t) => t.status === 'error') ? `<button class="btn-tonal camp-retry">Reintentar fallados</button>` : ''}
+        <button class="btn-text danger camp-borrar">Borrar campaña</button>
+      </div>
+      ${devicesHtml()}
+      <div style="margin-top:12px">${st.targets.slice(0, 400).map((t) => `<div style="display:flex;justify-content:space-between;padding:5px 6px;border-bottom:1px solid var(--line);font-size:13px"><span>${esc2(st.cc)} ${esc2(t.number.slice(-8))}</span><span>${dot(t.status)}</span></div>`).join('')}
+      ${st.targets.length > 400 ? `<div style="text-align:center;color:var(--on-2);font-size:12px;padding:8px">…y ${st.targets.length - 400} más</div>` : ''}</div>`;
+
+    const pz = $('.camp-pausar', root); if (pz) pz.addEventListener('click', async () => { try { await db.update('hd_sms_campaigns', `id=eq.${c.id}`, { status: 'pausada' }); c.status = 'pausada'; } catch (e) {} refreshUI(); });
+    const sg = $('.camp-seguir', root); if (sg) sg.addEventListener('click', async () => { try { await db.update('hd_sms_campaigns', `id=eq.${c.id}`, { status: 'activa' }); c.status = 'activa'; } catch (e) {} refreshUI(); startSending(); });
+    const rt = $('.camp-retry', root); if (rt) rt.addEventListener('click', async () => { try { await db.update('hd_sms_targets', `campaign_id=eq.${c.id}&status=eq.error`, { status: 'pend', claimed_by: null }); await db.update('hd_sms_campaigns', `id=eq.${c.id}`, { status: 'activa' }); c.status = 'activa'; } catch (e) {} await loadTargets(); refreshUI(); startSending(); });
+    const br = $('.camp-borrar', root); if (br) br.addEventListener('click', async () => {
+      if (!confirm('¿Borrar esta campaña y su lista? No se puede deshacer.')) return;
+      try { await db.remove('hd_sms_campaigns', `id=eq.${c.id}`); } catch (e) {}
+      st.campaign = null; st.targets = []; refreshUI();
+    });
+    wireDevices(root);
+  }
+  function dot(s) { return s === 'delivered' ? '✅ entregado' : s === 'sent' || s === 'queued' ? '📤 enviado' : s === 'sending' ? '⏳ enviando' : s === 'error' ? '❌ falló' : '• pendiente'; }
+
+  function drawCreate(root) {
+    root.innerHTML = `<div class="camp-create">
+      <div class="camp-perm" style="display:none;background:#5b1d1d;color:#fff;border-radius:12px;padding:12px;margin:12px 0">Android necesita permiso para mandar SMS y leer tus chips.<button class="btn-filled camp-ask" style="margin-top:8px">Dar permiso</button></div>
+      <p style="color:var(--on-2);font-size:13px;margin:12px 0 4px">La campaña se guarda en el servidor: si actualizas la app, <b>sigue donde quedó</b>, y puedes poner <b>otro celular a ayudar</b>. Solo texto. Mantén la app abierta mientras envía.</p>
+      <div style="display:flex;gap:8px;align-items:flex-end;margin-top:8px"><label style="flex:none">País<br><input class="camp-cc inp" value="${esc2(st.cc)}" inputmode="numeric" style="width:70px"></label><div style="flex:1;color:var(--on-2);font-size:12px">Por defecto Nicaragua (505). Detecta números de 8 dígitos y descarta el resto.</div></div>
+      <label style="display:block;margin-top:10px">Pega tu lista (con el texto que sea)<textarea class="camp-nums inp" rows="5" style="width:100%;resize:vertical"></textarea></label>
+      <button class="btn-tonal camp-detect" style="margin-top:6px">Detectar números</button>
+      <div class="camp-count" style="margin:8px 0;font-weight:600"></div>
+      <label style="display:block;margin-top:6px">Mensaje <small style="color:var(--on-2)">({nombre}, {enlace}, {whatsapp})</small><textarea class="camp-msg inp" rows="4" style="width:100%;resize:vertical">${esc2(st.msg)}</textarea></label>
+      <label style="display:block;margin-top:6px">Enlace de ofertas<input class="camp-link inp" value="${esc2(st.enlace)}" style="width:100%"></label>
+      <label style="display:block;margin-top:6px">WhatsApp directo<input class="camp-wa inp" value="${esc2(st.whatsapp)}" style="width:100%"></label>
+      <div class="camp-sims" style="margin:10px 0"></div>
+      <div style="display:flex;gap:8px;align-items:flex-end;margin-top:4px"><label style="flex:none">Retardo (seg)<br><input class="camp-delay inp" value="${st.delay}" inputmode="numeric" style="width:80px"></label><div class="camp-eta" style="flex:1;color:var(--on-2);font-size:12px"></div></div>
+      <button class="btn-filled camp-start" style="width:100%;margin-top:14px">Crear y enviar</button>
+      ${devicesHtml()}
+    </div>`;
+    const $n = (s) => $(s, root);
+    let parsed = [];
+    const permBox = $n('.camp-perm');
+    const refreshPerms = () => { const p = perms(); permBox.style.display = p.sms ? 'none' : 'block'; if (p.phone) loadSims(); drawSims(); };
     $n('.camp-ask').addEventListener('click', () => { try { AND().smsAskPerms(TOK()); } catch (e) {} });
 
     const countBox = $n('.camp-count');
-    const listBox = $n('.camp-list');
-    const detect = () => {
-      const cc = $n('.camp-cc').value;
-      const raw = $n('.camp-nums').value;
-      const nums = parse(raw, cc);
-      st.cc = String(cc || '505').replace(/\D/g, '') || '505';
-      st.rows = nums.map((x, i) => ({ mid: 'sms' + Date.now() + '_' + i, full: x.full, local: x.local, name: '', status: 'pend' }));
-      st.simIdx = 0;
-      countBox.textContent = st.rows.length ? `✅ ${st.rows.length} números detectados` : '⚠️ No encontré números válidos';
-      drawList();
-      updateEta();
-    };
-    $n('.camp-detect').addEventListener('click', detect);
+    $n('.camp-detect').addEventListener('click', () => { parsed = parse($n('.camp-nums').value, $n('.camp-cc').value); st.cc = String($n('.camp-cc').value || '505').replace(/\D/g, '') || '505'; countBox.textContent = parsed.length ? `✅ ${parsed.length} números detectados` : '⚠️ No encontré números válidos'; updateEta(); });
 
-    const msgBox = $n('.camp-msg');
-    const linkBox = $n('.camp-link');
-    const waBox = $n('.camp-wa');
-    const charsBox = $n('.camp-chars');
-    const updChars = () => {
-      st.msg = msgBox.value;
-      const n = render(msgBox.value, { name: 'Nombre' }).length;
-      const parts = n <= 160 ? 1 : Math.ceil(n / 153);
-      charsBox.textContent = `≈ ${n} caracteres (ya con el enlace)` + (parts > 1 ? ` · ${parts} SMS por mensaje` : '');
-    };
-    msgBox.addEventListener('input', updChars);
-    linkBox.addEventListener('input', () => { st.enlace = linkBox.value.trim(); updChars(); });
-    waBox.addEventListener('input', () => { st.whatsapp = waBox.value.trim(); updChars(); });
-    updChars();
-
-    const delayBox = $n('.camp-delay');
-    const etaBox = $n('.camp-eta');
-    const updateEta = () => {
-      const d = Math.max(5, parseInt(delayBox.value, 10) || 65);
-      const n = st.rows.length;
-      const simN = Math.max(1, st.useSims.length || 1);
-      const totalMin = Math.round((n * d) / 60);
-      etaBox.innerHTML = n
-        ? `≈ ${totalMin} min en total. Con ${simN} chip(s), cada chip manda cada <b>${d * simN}s</b>.`
-        : 'Primero detecta los números.';
-    };
+    const msgBox = $n('.camp-msg'), linkBox = $n('.camp-link'), waBox = $n('.camp-wa'), delayBox = $n('.camp-delay'), etaBox = $n('.camp-eta');
+    const updateEta = () => { const d = Math.max(5, parseInt(delayBox.value, 10) || 65); const simN = Math.max(1, st.useSims.length || 1); etaBox.innerHTML = parsed.length ? `≈ ${Math.round((parsed.length * d) / 60)} min. Con ${simN} chip(s), cada chip manda cada <b>${d * simN}s</b>.` : 'Primero detecta los números.'; };
+    msgBox.addEventListener('input', () => { st.msg = msgBox.value; });
+    linkBox.addEventListener('input', () => { st.enlace = linkBox.value.trim(); });
+    waBox.addEventListener('input', () => { st.whatsapp = waBox.value.trim(); });
     delayBox.addEventListener('input', () => { st.delay = Math.max(5, parseInt(delayBox.value, 10) || 65); updateEta(); });
 
     const simsBox = $n('.camp-sims');
     function drawSims() {
       if (!st.sims.length) { simsBox.innerHTML = `<div style="color:var(--on-2);font-size:12px">Chips: se usará el predeterminado. (Da el permiso para rotar entre los 2 chips.)</div>`; st.useSims = [-1]; updateEta(); return; }
-      simsBox.innerHTML = `<div style="font-size:13px;margin-bottom:4px">Chips para rotar:</div>` + st.sims.map((s) =>
-        `<label style="display:inline-flex;align-items:center;gap:6px;margin:0 12px 6px 0"><input type="checkbox" class="camp-sim" data-id="${s.id}" ${st.useSims.indexOf(s.id) >= 0 ? 'checked' : ''}> ${esc2(s.label)} (SIM ${s.slot})</label>`
-      ).join('');
-      $$('.camp-sim', simsBox).forEach((c) => c.addEventListener('change', () => {
-        st.useSims = $$('.camp-sim', simsBox).filter((x) => x.checked).map((x) => parseInt(x.dataset.id, 10));
-        if (!st.useSims.length) st.useSims = [-1];
-        updateEta();
-      }));
+      simsBox.innerHTML = `<div style="font-size:13px;margin-bottom:4px">Chips para rotar:</div>` + st.sims.map((s) => `<label style="display:inline-flex;align-items:center;gap:6px;margin:0 12px 6px 0"><input type="checkbox" class="camp-sim" data-id="${s.id}" ${st.useSims.indexOf(s.id) >= 0 ? 'checked' : ''}> ${esc2(s.label)} (SIM ${s.slot})</label>`).join('');
+      $$('.camp-sim', simsBox).forEach((c) => c.addEventListener('change', () => { st.useSims = $$('.camp-sim', simsBox).filter((x) => x.checked).map((x) => parseInt(x.dataset.id, 10)); if (!st.useSims.length) st.useSims = [-1]; updateEta(); }));
       updateEta();
     }
 
-    function drawList() {
-      listBox.innerHTML = st.rows.map((r) =>
-        `<div class="camp-row" id="camp-row-${r.mid}" style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line);font-size:13px">
-          <span>${esc2(st.cc)} ${esc2(r.local)}</span><span class="st">${dot(r.status)}</span></div>`
-      ).join('');
-    }
-    function dot(s) {
-      if (s === 'delivered') return '✅ entregado';
-      if (s === 'sent') return '📤 enviado';
-      if (s === 'sending') return '⏳ enviando…';
-      if (s === 'queued') return '📨 en cola';
-      if (s === 'error') return '❌ falló';
-      return '• pendiente';
-    }
-    Campana._updateRow = (r) => { const e = $(`#camp-row-${r.mid} .st`, node); if (e) e.innerHTML = dot(r.status); };
-
-    const progBox = $n('.camp-prog');
-    const fill = $n('.camp-fill');
-    const statsBox = $n('.camp-stats');
-    Campana._progress = () => {
-      const n = st.rows.length || 1;
-      const done = st.rows.filter((r) => r.status !== 'pend' && r.status !== 'sending').length;
-      fill.style.width = Math.round((done / n) * 100) + '%';
-      const c = (f) => st.rows.filter(f).length;
-      statsBox.innerHTML =
-        `<span>📨 ${c((r) => r.status === 'sent' || r.status === 'queued' || r.status === 'delivered')} enviados</span>` +
-        `<span>✅ ${c((r) => r.status === 'delivered')} entregados</span>` +
-        `<span>❌ ${c((r) => r.status === 'error')} fallaron</span>` +
-        `<span>• ${c((r) => r.status === 'pend')} pendientes</span>`;
-    };
-
-    const startBtn = $n('.camp-start'), pauseBtn = $n('.camp-pause'), stopBtn = $n('.camp-stop'), retryBtn = $n('.camp-retry');
-    startBtn.addEventListener('click', async () => {
-      if (!st.rows.length) { snack('Primero pega la lista y toca «Detectar números».'); return; }
-      const p = perms();
-      if (!p.sms) { snack('Da el permiso de SMS para enviar.'); try { AND().smsAskPerms(TOK()); } catch (e) {} return; }
-      st.msg = msgBox.value; st.delay = Math.max(5, parseInt(delayBox.value, 10) || 65);
-      progBox.style.display = 'block';
-      startBtn.style.display = 'none'; pauseBtn.style.display = ''; stopBtn.style.display = '';
-      retryBtn.style.display = 'none';
-      await runCampaign();
-      startBtn.style.display = ''; pauseBtn.style.display = 'none'; stopBtn.style.display = 'none';
-      startBtn.textContent = 'Reanudar';
-      if (st.rows.some((r) => r.status === 'error')) retryBtn.style.display = '';
-    });
-    pauseBtn.addEventListener('click', () => {
-      st.paused = !st.paused;
-      pauseBtn.textContent = st.paused ? 'Seguir' : 'Pausar';
-    });
-    stopBtn.addEventListener('click', () => { stop(); });
-    retryBtn.addEventListener('click', () => {
-      st.rows.forEach((r) => { if (r.status === 'error') r.status = 'pend'; });
-      drawList(); Campana._progress(); startBtn.click();
+    $n('.camp-start').addEventListener('click', async () => {
+      if (!parsed.length) { snack('Pega la lista y toca «Detectar números».'); return; }
+      if (!perms().sms) { try { AND().smsAskPerms(TOK()); } catch (e) {} snack('Da el permiso de SMS.'); return; }
+      st.msg = msgBox.value; st.enlace = linkBox.value.trim(); st.whatsapp = waBox.value.trim(); st.delay = Math.max(5, parseInt(delayBox.value, 10) || 65);
+      let camp;
+      try { const r = await db.insert('hd_sms_campaigns', { message: st.msg, enlace: st.enlace, whatsapp: st.whatsapp, cc: st.cc, delay: st.delay, status: 'activa', total: parsed.length }); camp = r && r[0]; }
+      catch (e) { snack('No se pudo crear: ' + (e.message || e)); return; }
+      if (!camp) { snack('No se pudo crear la campaña.'); return; }
+      const rows = parsed.map((n) => ({ campaign_id: camp.id, number: n, status: 'pend' }));
+      for (let i = 0; i < rows.length; i += 200) { try { await db.insert('hd_sms_targets', rows.slice(i, i + 200)); } catch (e) { snack('Error guardando: ' + (e.message || e)); } }
+      st.campaign = camp; await loadTargets(); refreshUI(); startSending();
     });
 
+    wireDevices(root);
     refreshPerms();
-    Campana._refreshPerms = refreshPerms;
   }
 
-  async function runCampaign() {
-    st.running = true; st.stopFlag = false; st.paused = false;
-    try { AND().keepAwake(TOK(), true); } catch (e) {}
-    const sims = (st.useSims && st.useSims.length) ? st.useSims : [-1];
-    for (let i = 0; i < st.rows.length; i++) {
-      if (st.stopFlag) break;
-      while (st.paused && !st.stopFlag) await sleep(400);
-      if (st.stopFlag) break;
-      const r = st.rows[i];
-      if (r.status === 'sent' || r.status === 'queued' || r.status === 'delivered') continue;
-      const subId = sims[st.simIdx % sims.length]; st.simIdx++;
-      const text = render(st.msg, r);
-      r.status = 'sending'; if (Campana._updateRow) Campana._updateRow(r);
-      let ok = false;
-      try { ok = AND().sendSmsVia(TOK(), r.mid, subId, r.full, text); } catch (e) { ok = false; }
-      if (!ok) r.status = 'error';
-      else if (r.status === 'sending') r.status = 'queued';
-      if (Campana._updateRow) Campana._updateRow(r);
-      if (Campana._progress) Campana._progress();
-      const more = st.rows.slice(i + 1).some((x) => x.status === 'pend');
-      if (more && !st.stopFlag) await sleep(st.delay * 1000);
-    }
-    st.running = false;
-    try { AND().keepAwake(TOK(), false); } catch (e) {}
-    if (Campana._progress) Campana._progress();
-  }
-
-  function stop() { st.stopFlag = true; st.paused = false; }
-
-  // callbacks desde Android
-  window.hdSmsResult = (mid, status) => {
-    const r = st.rows.find((x) => x.mid === mid);
-    if (!r) return;
-    if (status === 'delivered') r.status = 'delivered';
-    else if (status === 'error') r.status = 'error';
-    else if (status === 'sent' && r.status !== 'delivered') r.status = 'sent';
-    if (Campana._updateRow) Campana._updateRow(r);
-    if (Campana._progress) Campana._progress();
-  };
-  window.hdSmsPerms = (ok) => {
-    if (Campana._refreshPerms) Campana._refreshPerms();
-    if (window.snack) snack(ok ? 'Permiso concedido.' : 'Sin permiso no se pueden mandar los SMS.', 3500);
-  };
-
-  return { open, _updateRow: null, _progress: null, _refreshPerms: null };
+  return { open };
 })();
