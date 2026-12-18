@@ -90,7 +90,7 @@ const Campana = (() => {
   // -------------------------------------------------------------- UI
   let refreshUI = () => {};
   function open() {
-    if (!window.Android || !AND().sendSmsVia || !window.db) { if (window.snack) snack('Actualiza la app para usar la campaña de SMS.', 4500); return; }
+    if (!window.Android || !AND().sendSmsVia || typeof db === 'undefined') { if (window.snack) snack('Actualiza la app para usar la campaña de SMS.', 4500); return; }
     const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Campaña de SMS</h2></div>
       <div class="full-body" style="padding:0 16px 40px"><div class="camp-root"><div class="spinner" style="margin-top:40px"></div></div></div></div>`);
     st.L = pushLayer(node, () => { clearInterval(st.pollT); try { AND().keepAwake(TOK(), false); } catch (e) {} window.hdSmsResult = null; });

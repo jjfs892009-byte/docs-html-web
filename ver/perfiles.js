@@ -24,7 +24,7 @@ const Perfiles = (() => {
   function nextFree() { const r = rows.find((x) => !x.client_name); return r ? r.slot : 0; }
 
   function open() {
-    if (window.IS_WEB || !window.db) { if (window.snack) snack('Abre esta función desde la app.'); return; }
+    if (typeof db === 'undefined') { if (window.snack) snack('Abre esta función desde la app.'); return; }
     const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Perfiles de Netflix</h2></div>
       <div class="full-body" style="padding:0 16px 40px">
         <p style="color:var(--on-2);font-size:13px;margin:12px 0 6px">Maneja los <b>5 perfiles</b> de tu cuenta. Ponles nombre y PIN, y asígnalos a tus clientes. Se van rotando de uno en uno.</p>
