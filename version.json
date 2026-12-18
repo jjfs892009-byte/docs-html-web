@@ -1,7 +1,7 @@
 {
-  "version": 60,
-  "nombre": "1.0.60",
+  "version": 61,
+  "nombre": "1.0.61",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "En «Administrar» ya puedes compartir o copiar el enlace de la tienda para mandárselo a tus clientes."
+  "notas": "Nueva Campaña de SMS: manda ofertas desde tus propios chips, rota entre las 2 SIM, con retardo entre mensajes, detecta solo los números y muestra cuáles llegaron."
 }
