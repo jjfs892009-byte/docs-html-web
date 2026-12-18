@@ -140,6 +140,7 @@ const Campana = (() => {
         <span style="font-size:13px">${esc2(v.label || 'Celular')}${v.device_id === d ? ' <small style="color:var(--on-2)">(este celular)</small>' : ''}</span>
         <button class="btn-text camp-dev" data-id="${esc2(v.device_id)}" style="color:${v.authorized ? 'var(--on-2)' : 'var(--primary)'}">${v.authorized ? 'Quitar' : 'Autorizar'}</button>
       </div>`).join('')}
+      <div style="color:var(--on-2);font-size:12px;margin-top:10px;border-top:1px solid var(--line);padding-top:8px">➕ <b>Para agregar otro celular:</b> instala la app en ese celular, entra con tu misma cuenta y abre «Campaña de SMS». Aparecerá aquí en la lista y lo tocas en <b>Autorizar</b>.</div>
     </div>`;
   }
   function wireDevices(node) {
@@ -194,7 +195,10 @@ const Campana = (() => {
 
   function drawCreate(root) {
     root.innerHTML = `<div class="camp-create">
-      <div class="camp-perm" style="display:none;background:#5b1d1d;color:#fff;border-radius:12px;padding:12px;margin:12px 0">Android necesita permiso para mandar SMS y leer tus chips.<button class="btn-filled camp-ask" style="margin-top:8px">Dar permiso</button></div>
+      <div class="camp-perm" style="display:none;background:#5b1d1d;color:#fff;border-radius:12px;padding:12px;margin:12px 0">Android necesita permiso para mandar SMS y leer tus chips.
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn-filled camp-ask">Dar permiso</button><button class="btn-tonal camp-settings">Abrir ajustes</button></div>
+        <div style="font-size:12px;margin-top:8px;opacity:.92">Si no aparece el permiso (apps por APK lo traen bloqueado): toca <b>«Abrir ajustes»</b> → Permisos → SMS y Teléfono → <b>Permitir</b>. Si sale gris/bloqueado, arriba a la derecha toca los <b>3 puntos (⋮)</b> → <b>«Permitir ajustes restringidos»</b> y vuelve a intentar.</div>
+      </div>
       <p style="color:var(--on-2);font-size:13px;margin:12px 0 4px">La campaña se guarda en el servidor: si actualizas la app, <b>sigue donde quedó</b>, y puedes poner <b>otro celular a ayudar</b>. Solo texto. Mantén la app abierta mientras envía.</p>
       <div style="display:flex;gap:8px;align-items:flex-end;margin-top:8px"><label style="flex:none">País<br><input class="camp-cc inp" value="${esc2(st.cc)}" inputmode="numeric" style="width:70px"></label><div style="flex:1;color:var(--on-2);font-size:12px">Por defecto Nicaragua (505). Detecta números de 8 dígitos y descarta el resto.</div></div>
       <label style="display:block;margin-top:10px">Pega tu lista (con el texto que sea)<textarea class="camp-nums inp" rows="5" style="width:100%;resize:vertical"></textarea></label>
@@ -213,6 +217,7 @@ const Campana = (() => {
     const permBox = $n('.camp-perm');
     const refreshPerms = () => { const p = perms(); permBox.style.display = p.sms ? 'none' : 'block'; if (p.phone) loadSims(); drawSims(); };
     $n('.camp-ask').addEventListener('click', () => { try { AND().smsAskPerms(TOK()); } catch (e) {} });
+    const csBtn = $n('.camp-settings'); if (csBtn) csBtn.addEventListener('click', () => { try { if (AND().openAppSettings) AND().openAppSettings(TOK()); } catch (e) {} });
 
     const countBox = $n('.camp-count');
     $n('.camp-detect').addEventListener('click', () => { parsed = parse($n('.camp-nums').value, $n('.camp-cc').value); st.cc = String($n('.camp-cc').value || '505').replace(/\D/g, '') || '505'; countBox.textContent = parsed.length ? `✅ ${parsed.length} números detectados` : '⚠️ No encontré números válidos'; updateEta(); });
