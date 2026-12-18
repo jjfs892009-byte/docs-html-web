@@ -9,9 +9,13 @@ const Campana = (() => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const esc2 = (s) => (window.esc ? esc(s) : String(s == null ? '' : s));
 
+  const DEF_LINK = 'https://jjfs892009-byte.github.io/docs-html-web/tienda/';
+  const DEF_WA = 'https://wa.me/50588449696';
   const st = {
     rows: [],        // { mid, full, local, name, status }
-    msg: 'Hola 👋 Oferta de Streaming Nicaragua. Escríbeme por WhatsApp para contratar.',
+    msg: '¡Hola {nombre}! 👋 Streaming Nicaragua tiene nuevas ofertas.\n\nMira los combos y precios aquí:\n{enlace}\n\nEscríbenos directo por WhatsApp 👇\n{whatsapp}',
+    enlace: DEF_LINK,
+    whatsapp: DEF_WA,
     cc: '505',
     delay: 65,
     sims: [],        // [{id,label,slot}]
@@ -43,9 +47,13 @@ const Campana = (() => {
   }
 
   function render(tpl, r) {
-    let t = String(tpl || '');
-    t = t.replace(/\{nombre\}/gi, r.name || '').replace(/\s{2,}/g, ' ').trim();
-    return t;
+    return String(tpl || '')
+      .replace(/\{nombre\}/gi, (r && r.name) || '')
+      .replace(/\{enlace\}/gi, st.enlace || '')
+      .replace(/\{whatsapp\}/gi, st.whatsapp || '')
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
   }
 
   // --- permisos ----------------------------------------------------------------
@@ -87,6 +95,12 @@ const Campana = (() => {
           <textarea class="camp-msg inp" rows="4" style="width:100%;resize:vertical">${esc2(st.msg)}</textarea>
         </label>
         <div class="camp-chars" style="font-size:12px;color:var(--on-2);margin:4px 0"></div>
+
+        <label style="display:block;margin-top:6px">Enlace de ofertas (tu tienda)
+          <input class="camp-link inp" value="${esc2(st.enlace)}" style="width:100%"></label>
+        <label style="display:block;margin-top:6px">WhatsApp directo (wa.link o wa.me)
+          <input class="camp-wa inp" value="${esc2(st.whatsapp)}" style="width:100%"></label>
+        <div style="font-size:12px;color:var(--on-2);margin-top:4px">En el mensaje usa <b>{enlace}</b> para la tienda, <b>{whatsapp}</b> para el WhatsApp y <b>{nombre}</b> para el nombre.</div>
 
         <div class="camp-sims" style="margin:10px 0"></div>
 
@@ -143,14 +157,19 @@ const Campana = (() => {
     $n('.camp-detect').addEventListener('click', detect);
 
     const msgBox = $n('.camp-msg');
+    const linkBox = $n('.camp-link');
+    const waBox = $n('.camp-wa');
     const charsBox = $n('.camp-chars');
     const updChars = () => {
-      const n = msgBox.value.length;
-      const parts = n <= 160 ? 1 : Math.ceil(n / 153);
-      charsBox.textContent = `${n} caracteres` + (parts > 1 ? ` · ${parts} SMS por mensaje` : '');
       st.msg = msgBox.value;
+      const n = render(msgBox.value, { name: 'Nombre' }).length;
+      const parts = n <= 160 ? 1 : Math.ceil(n / 153);
+      charsBox.textContent = `≈ ${n} caracteres (ya con el enlace)` + (parts > 1 ? ` · ${parts} SMS por mensaje` : '');
     };
-    msgBox.addEventListener('input', updChars); updChars();
+    msgBox.addEventListener('input', updChars);
+    linkBox.addEventListener('input', () => { st.enlace = linkBox.value.trim(); updChars(); });
+    waBox.addEventListener('input', () => { st.whatsapp = waBox.value.trim(); updChars(); });
+    updChars();
 
     const delayBox = $n('.camp-delay');
     const etaBox = $n('.camp-eta');
