@@ -77,38 +77,15 @@ const Campana = (() => {
     const lt = st.targets.find((x) => String(x.id) === String(t.id)); if (lt) lt.status = s;
     refreshUI();
   }
-  async function startSending() {
-    if (st.running) return;
-    const d = devId();
-    const me = st.devices.find((x) => x.device_id === d);
+  function thisDevToken() { const d = devId(); const v = st.devices.find((x) => x.device_id === d); return v ? (v.token || '') : ''; }
+  // El envío real lo hace el servicio en segundo plano (sigue aunque se cierre la app).
+  function startSending() {
+    const tk = thisDevToken();
+    const me = st.devices.find((x) => x.device_id === devId());
     if (me && !me.authorized) return;
-    const p = perms(); if (!p.sms) return;
-    st.running = true; try { AND().keepAwake(TOK(), true); } catch (e) {}
-    refreshUI();
-    try {
-      while (true) {
-        const c = await reloadCampaign();
-        if (!c || c.status !== 'activa') break;
-        const sims = (st.useSims && st.useSims.length) ? st.useSims : [-1];
-        let batch = [];
-        try { batch = await db.rpc('hd_sms_claim', { p_campaign: st.campaign.id, p_device: d, p_n: 8 }) || []; } catch (e) { batch = []; }
-        if (!batch.length) break;
-        for (const t of batch) {
-          const cc2 = await reloadCampaign(); if (!cc2 || cc2.status !== 'activa') break;
-          const subId = sims[st.simIdx % sims.length]; st.simIdx++;
-          await sendOne(t, subId);
-          await sleep(Math.max(3, st.delay) * 1000);
-        }
-      }
-    } finally {
-      st.running = false; try { AND().keepAwake(TOK(), false); } catch (e) {}
-      await loadTargets();
-      if (st.campaign && st.campaign.status === 'activa' && nPend() === 0) {
-        try { await db.update('hd_sms_campaigns', `id=eq.${st.campaign.id}`, { status: 'terminada' }); st.campaign.status = 'terminada'; } catch (e) {}
-      }
-      refreshUI();
-    }
+    try { if (AND().startSmsWorker && tk) AND().startSmsWorker(TOK(), devId(), tk); } catch (e) {}
   }
+  function stopWorker() { try { if (AND().stopSmsWorker) AND().stopSmsWorker(TOK()); } catch (e) {} }
 
   // -------------------------------------------------------------- UI
   let refreshUI = () => {};
@@ -181,7 +158,7 @@ const Campana = (() => {
     const stTxt = c.status === 'activa' ? '📨 Enviando…' : c.status === 'pausada' ? '⏸️ En pausa' : '✅ Terminada';
     root.innerHTML = `
       <div class="camp-stats" style="margin-top:14px">
-        <div style="display:flex;justify-content:space-between;align-items:center"><b>${stTxt}</b><small style="color:var(--on-2)">${st.running ? 'este celular está enviando' : ''}</small></div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><b>${stTxt}</b><small style="color:var(--on-2)">${c.status === 'activa' ? 'en 2º plano · puedes cerrar la app' : ''}</small></div>
         <div style="height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0"><div style="height:100%;width:${pct}%;background:var(--primary);transition:width .3s"></div></div>
         <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:13px">
           <span>📨 ${count((t) => ['sent', 'queued', 'delivered'].indexOf(t.status) >= 0)} enviados</span>
@@ -202,11 +179,12 @@ const Campana = (() => {
       <div style="margin-top:12px">${st.targets.slice(0, 400).map((t) => `<div style="display:flex;justify-content:space-between;padding:5px 6px;border-bottom:1px solid var(--line);font-size:13px"><span>${esc2(st.cc)} ${esc2(t.number.slice(-8))}</span><span>${dot(t.status)}</span></div>`).join('')}
       ${st.targets.length > 400 ? `<div style="text-align:center;color:var(--on-2);font-size:12px;padding:8px">…y ${st.targets.length - 400} más</div>` : ''}</div>`;
 
-    const pz = $('.camp-pausar', root); if (pz) pz.addEventListener('click', async () => { try { await db.update('hd_sms_campaigns', `id=eq.${c.id}`, { status: 'pausada' }); c.status = 'pausada'; } catch (e) {} refreshUI(); });
+    const pz = $('.camp-pausar', root); if (pz) pz.addEventListener('click', async () => { stopWorker(); try { await db.update('hd_sms_campaigns', `id=eq.${c.id}`, { status: 'pausada' }); c.status = 'pausada'; } catch (e) {} refreshUI(); });
     const sg = $('.camp-seguir', root); if (sg) sg.addEventListener('click', async () => { try { await db.update('hd_sms_campaigns', `id=eq.${c.id}`, { status: 'activa' }); c.status = 'activa'; } catch (e) {} refreshUI(); startSending(); });
     const rt = $('.camp-retry', root); if (rt) rt.addEventListener('click', async () => { try { await db.update('hd_sms_targets', `campaign_id=eq.${c.id}&status=eq.error`, { status: 'pend', claimed_by: null }); await db.update('hd_sms_campaigns', `id=eq.${c.id}`, { status: 'activa' }); c.status = 'activa'; } catch (e) {} await loadTargets(); refreshUI(); startSending(); });
     const br = $('.camp-borrar', root); if (br) br.addEventListener('click', async () => {
       if (!confirm('¿Borrar esta campaña y su lista? No se puede deshacer.')) return;
+      stopWorker();
       try { await db.remove('hd_sms_campaigns', `id=eq.${c.id}`); } catch (e) {}
       st.campaign = null; st.targets = []; refreshUI();
     });
