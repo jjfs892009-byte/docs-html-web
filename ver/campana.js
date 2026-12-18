@@ -6,9 +6,9 @@
 // ============================================================================
 const Campana = (() => {
   const AND = () => window.Android;
-  const TOK = () => (window.CFG && CFG.token) || '';
+  const TOK = () => (typeof CFG !== 'undefined' && CFG.token) || '';
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const esc2 = (s) => (window.esc ? esc(s) : String(s == null ? '' : s));
+  const esc2 = (s) => (typeof esc !== 'undefined' ? esc(s) : String(s == null ? '' : s));
   const DEF_LINK = 'https://jjfs892009-byte.github.io/docs-html-web/tienda/';
   const DEF_WA = 'https://wa.me/50588449696';
 

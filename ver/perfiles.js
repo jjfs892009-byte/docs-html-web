@@ -4,7 +4,7 @@
 // ============================================================================
 const Perfiles = (() => {
   const SLOTS = 5;
-  const esc2 = (s) => (window.esc ? esc(s) : String(s == null ? '' : s));
+  const esc2 = (s) => (typeof esc !== 'undefined' ? esc(s) : String(s == null ? '' : s));
   let acc = 'Netflix 05';
   try { acc = (window.store && store.get('hd_prof_acc', 'Netflix 05')) || 'Netflix 05'; } catch (e) {}
   let rows = [];
