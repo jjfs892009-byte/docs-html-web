@@ -1,7 +1,7 @@
 {
-  "version": 66,
-  "nombre": "1.0.66",
+  "version": 67,
+  "nombre": "1.0.67",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "Corregido: la Campaña de SMS y los Perfiles ya abren bien (antes pedían actualizar por error)."
+  "notas": "Campaña de SMS: ayuda para dar el permiso de SMS (botón Abrir ajustes) y cómo agregar otro celular que ayude."
 }
