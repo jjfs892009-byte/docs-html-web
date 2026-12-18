@@ -1,7 +1,7 @@
 {
-  "version": 65,
-  "nombre": "1.0.65",
+  "version": 66,
+  "nombre": "1.0.66",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "Campaña de SMS v2 completa: ahora envía en SEGUNDO PLANO (sigue mandando aunque cierres la app). Varios celulares reparten el trabajo y vos autorizas cuáles."
+  "notas": "Corregido: la Campaña de SMS y los Perfiles ya abren bien (antes pedían actualizar por error)."
 }
