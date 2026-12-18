@@ -1,7 +1,7 @@
 {
-  "version": 62,
-  "nombre": "1.0.62",
+  "version": 63,
+  "nombre": "1.0.63",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "Campaña de SMS: ahora puedes poner el enlace de tu tienda y tu WhatsApp directo dentro del mensaje."
+  "notas": "Nuevo: Perfiles de Netflix con PIN. Maneja los 5 perfiles de tu cuenta, ponles PIN y asígnalos a tus clientes rotando uno por uno. Disney+ ahora entra por código."
 }
