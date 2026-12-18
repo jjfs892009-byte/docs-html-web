@@ -2067,6 +2067,7 @@ function openDrawer() {
     ${typeof Pagos !== 'undefined' ? `<button class="drawer-item" data-a="pagar">${ic('money')}Pagar / renovar</button><button class="drawer-item" data-a="mispagos">${ic('receipt')}Mis pagos${Pagos.badgeClient ? `<span class="badge">${Pagos.badgeClient}</span>` : ''}</button>` : ''}
     ${state.docs.some((d) => d.owner_id === Auth.uid) ? `<button class="drawer-item" data-a="cuentas">${ic('key')}Panel de cuentas${(Cuentas.soonList || []).length ? `<span class="badge">${Cuentas.soonList.length}</span>` : '<span class="drawer-sub">Plataformas</span>'}</button>` : ''}
     ${state.docs.some((d) => d.owner_id === Auth.uid) ? `<button class="drawer-item" data-a="camp">${ic('chat')}Campañas de WhatsApp<span class="drawer-sub">Ofertas</span></button>` : ''}
+    ${window.Android && window.Android.sendSmsVia && typeof Campana !== 'undefined' && state.docs.some((d) => d.owner_id === Auth.uid) ? `<button class="drawer-item" data-a="campsms">${ic('chat')}Campaña de SMS<span class="drawer-sub">Desde tus chips</span></button>` : ''}
     ${state.docs.some((d) => d.owner_id === Auth.uid) ? `<button class="drawer-item" data-a="devs">${ic('lock')}Dispositivos de clientes${Devices.pendingClients() ? `<span class="badge">${Devices.pendingClients()}</span>` : ''}</button>` : ''}
     ${window.Android && window.Android.smsState && state.docs.some((d) => d.owner_id === Auth.uid) ? `<button class="drawer-item" data-a="sms">${ic('chat')}Cobros por SMS<span class="drawer-sub">${(smsInfo() || {}).on ? 'Activados' : 'Apagados'}</span></button>` : ''}
     <button class="drawer-item" data-a="refresh">${ic('refresh')}Actualizar</button>
@@ -2091,6 +2092,7 @@ function openDrawer() {
     if (a === 'devs') openDevices();
     if (a === 'cuentas') openCuentas();
     if (a === 'camp') openCampanas();
+    if (a === 'campsms') Campana.open();
     if (a === 'sms') openSms();
     if (a === 'wa') chooseWaApp();
     if (a === 'out') signOut();
