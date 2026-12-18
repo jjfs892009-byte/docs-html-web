@@ -1,7 +1,7 @@
 {
-  "version": 69,
-  "nombre": "1.0.69",
+  "version": 70,
+  "nombre": "1.0.70",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "Campaña de SMS: la lista pegada ya no se borra al detectar los números, y la caja es grande (con scroll) para pegar hasta 10.000 números. Tu lista y tu mensaje se quedan guardados."
+  "notas": "Campaña de SMS: al darle atrás regresas al menú y la campaña sigue enviando en segundo plano. En la pantalla principal, atrás deja la app en segundo plano en vez de cerrarla."
 }
