@@ -1,7 +1,7 @@
 {
-  "version": 64,
-  "nombre": "1.0.64",
+  "version": 65,
+  "nombre": "1.0.65",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "Campaña de SMS mejorada: ahora se guarda en el servidor (si actualizas la app sigue donde quedó), varios celulares pueden ayudar (vos autorizas cuáles) y tiene botones de parar, continuar y borrar."
+  "notas": "Campaña de SMS v2 completa: ahora envía en SEGUNDO PLANO (sigue mandando aunque cierres la app). Varios celulares reparten el trabajo y vos autorizas cuáles."
 }
