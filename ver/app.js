@@ -675,7 +675,8 @@ function closeLayer(L) {
   layers.splice(i, 1); L.node.remove();
   if (L.onClose) L.onClose();
 }
-function closeAllLayers() { while (layers.length) closeLayer(layers[layers.length - 1]); }
+let closingAllLayers = false;
+function closeAllLayers() { closingAllLayers = true; try { while (layers.length) closeLayer(layers[layers.length - 1]); } finally { closingAllLayers = false; } }
 
 function sheet({ title, sub, icon, items, body }) {
   const node = el(`<div class="layer"><div class="scrim"></div><div class="sheet"><div class="sheet-handle"></div></div></div>`);
@@ -1000,7 +1001,7 @@ window.hdResume = function () {
 };
 
 // ===================================================================== navegación
-const state = { screen: 'login', docs: [], myShares: {}, sharedDocs: new Set(), requests: [], filter: 'all', layout: store.get('hd_layout', 'list') };
+const state = { screen: 'login', docs: [], myShares: {}, sharedDocs: new Set(), requests: [], filter: 'all', layout: store.get('hd_layout', 'list'), openFolder: null };
 function go(screen) {
   closeAllLayers();
   Bridge.secure(!(Auth.s && ADMIN_EMAILS.includes(Auth.email)));
@@ -1081,7 +1082,7 @@ function initHome() {
     renderList();
   });
   $$('#chips .chip').forEach((c) => c.addEventListener('click', () => {
-    state.filter = c.dataset.f; $$('#chips .chip').forEach((x) => x.classList.toggle('active', x === c)); renderList();
+    state.filter = c.dataset.f; state.openFolder = null; $$('#chips .chip').forEach((x) => x.classList.toggle('active', x === c)); renderList();
   }));
   $('#btn-layout').addEventListener('click', () => { state.layout = state.layout === 'list' ? 'grid' : 'list'; store.set('hd_layout', state.layout); renderList(); });
   $('#req-banner').addEventListener('click', openRequests);
@@ -1122,7 +1123,7 @@ async function loadHome(quiet) {
   if (!state.docs.length && !quiet) $('#doc-list').innerHTML = '<div class="spinner"></div>';
   try {
     const [docs, shares, reqs] = await Promise.all([
-      db.select('hd_documents', 'select=id,title,owner_id,owner_email,owner_name,updated_at,edited_by,code,created_at&order=updated_at.desc&limit=500'),
+      db.select('hd_documents', 'select=id,title,owner_id,owner_email,owner_name,updated_at,edited_by,code,created_at,folder&order=updated_at.desc&limit=500'),
       db.select('hd_shares', 'select=doc_id,email,role,expires_at,revoked_at,created_at'),
       db.select('hd_requests', 'select=id,doc_id,email,name,message,status,created_at&status=eq.pendiente&order=created_at.desc'),
     ]);
@@ -1821,7 +1822,9 @@ function renderDocs() {
   if (state.filter === 'mine') list = list.filter((d) => d.owner_id === Auth.uid);
   if (state.filter === 'shared') list = list.filter((d) => d.owner_id !== Auth.uid);
   if (q) list = list.filter((d) => (d.title || '').toLowerCase().includes(q) || (d.owner_email || '').includes(q) || (d.owner_name || '').toLowerCase().includes(q));
-  $('#list-title').textContent = q ? 'Resultados' : (state.filter === 'shared' ? 'Compartidos conmigo' : 'Recientes');
+  const canFolder = !q && state.filter !== 'shared';
+  const inFolder = canFolder ? state.openFolder : null;
+  $('#list-title').textContent = q ? 'Resultados' : inFolder ? inFolder : (state.filter === 'shared' ? 'Compartidos conmigo' : 'Recientes');
   $('#btn-layout').innerHTML = ic(state.layout === 'list' ? 'grid' : 'list');
   const box = $('#doc-list');
   box.className = 'doc-list' + (state.layout === 'grid' ? ' grid' : '');
@@ -1851,7 +1854,7 @@ function renderDocs() {
     return;
   }
   box.innerHTML = '';
-  for (const d of list) {
+  const mkRow = (d) => {
     const own = d.owner_id === Auth.uid;
     const sub = own
       ? `${state.sharedDocs.has(d.id) ? ic('people') : ''}<span>Actualizado ${esc(timeAgo(d.updated_at))}</span>`
@@ -1860,6 +1863,30 @@ function renderDocs() {
     row.addEventListener('click', (e) => { if (e.target.closest('.icon-btn')) return; Doc.open(d.id); });
     $('.icon-btn', row).addEventListener('click', (e) => { e.stopPropagation(); docMenu(d); });
     box.appendChild(row);
+  };
+  const FEMO = { 'Combos': '🎬', 'Individuales': '📺', 'Cuentas individuales': '📺' };
+  const FGRAD = { 'Combos': 'linear-gradient(135deg,#f0b429,#ff8a3c)', 'Individuales': 'linear-gradient(135deg,#7c3aed,#b58bff)' };
+  if (canFolder && !inFolder) {
+    const folders = {}; const loose = [];
+    for (const d of list) {
+      const f = (d.owner_id === Auth.uid && d.folder) ? d.folder : '';
+      if (f) (folders[f] = folders[f] || []).push(d); else loose.push(d);
+    }
+    for (const fname of Object.keys(folders).sort()) {
+      const emo = FEMO[fname] || '📁', grad = FGRAD[fname] || 'linear-gradient(135deg,#7c3aed,#b58bff)';
+      const fr = el(`<div class="doc-row folder-row" role="button"><div class="doc-ico" style="background:${grad};display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 4px 12px rgba(0,0,0,.25)">${emo}</div><div class="doc-meta"><div class="doc-txt"><div class="doc-name">${esc(fname)}</div><div class="doc-sub"><span>${folders[fname].length} documento${folders[fname].length > 1 ? 's' : ''} · toca para abrir</span></div></div><span class="icon-btn small" style="pointer-events:none;font-size:20px;font-weight:700">›</span></div></div>`);
+      fr.addEventListener('click', () => { state.openFolder = fname; renderList(); });
+      box.appendChild(fr);
+    }
+    for (const d of loose) mkRow(d);
+  } else {
+    if (inFolder) {
+      const back = el(`<div class="doc-row back-row" role="button"><div class="doc-ico" style="display:flex;align-items:center;justify-content:center;font-size:26px;background:var(--surface-2)">‹</div><div class="doc-meta"><div class="doc-txt"><div class="doc-name">Volver a las carpetas</div><div class="doc-sub"><span>Estás en «${esc(inFolder)}»</span></div></div></div></div>`);
+      back.addEventListener('click', () => { state.openFolder = null; renderList(); });
+      box.appendChild(back);
+    }
+    const view = inFolder ? list.filter((d) => d.owner_id === Auth.uid && (d.folder || '') === inFolder) : list;
+    for (const d of view) mkRow(d);
   }
 }
 function emptyArt() {
@@ -2055,7 +2082,9 @@ function openDetails(d) {
 }
 
 // ===================================================================== menú lateral y cuenta
-function openDrawer() {
+// focus: opción del menú que se marca y se muestra (al volver con «atrás» desde esa pantalla)
+function openDrawer(focus) {
+  if (typeof focus !== 'string') focus = '';
   const n = state.requests.length;
   const node = el(`<div class="layer"><div class="scrim"></div><nav class="drawer">
     <div class="drawer-head">${docIcon()}<span>Streaming</span></div>
@@ -2079,6 +2108,12 @@ function openDrawer() {
   </nav></div>`);
   const L = pushLayer(node);
   $('.scrim', node).addEventListener('click', () => L.close());
+  const fb = focus && $(`.drawer-item[data-a="${focus}"]`, node);
+  if (fb) {
+    $$('.drawer-item.active', node).forEach((x) => x.classList.toggle('active', false));
+    fb.classList.add('active');
+    setTimeout(() => { try { fb.scrollIntoView({ block: 'center' }); } catch (e) {} }, 0);
+  }
   $$('.drawer-item', node).forEach((b) => b.addEventListener('click', () => {
     L.close();
     const a = b.dataset.a;
