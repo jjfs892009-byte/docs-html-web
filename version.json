@@ -1,7 +1,7 @@
 {
-  "version": 73,
-  "nombre": "1.0.73",
+  "version": 75,
+  "nombre": "1.0.75",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "Carpetas en la lista (Combos y Cuentas individuales, lo demás suelto) y filtros en la campaña de SMS: no envía a clientes activos y no repite a quien ya recibió la campaña en el último mes o 2 meses."
+  "notas": "La campaña de SMS ahora manda SMS normal (nunca RCS) y usa tus 2 chips: los alterna y, si un chip falla, reintenta en el otro para que no se pierda ningún mensaje. Incluye también las carpetas y los filtros (no enviar a clientes activos ni repetir a quien ya recibió)."
 }
