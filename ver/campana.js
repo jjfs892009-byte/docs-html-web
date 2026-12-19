@@ -370,8 +370,9 @@ const Campana = (() => {
 
     const simsBox = $n('.camp-sims');
     function drawSims() {
-      st.useSims = [-1];
-      simsBox.innerHTML = `<div style="color:var(--on-2);font-size:12px">📲 Se envía por el <b>chip de SMS predeterminado</b> de este celular — el mismo con el que salen los <b>cobros</b> (que sí entregan). Para repartir el envío, pon <b>otro celular</b> a ayudar (más abajo).</div>`;
+      st.useSims = st.sims.length ? st.sims.map((s) => s.id) : [-1];
+      const dos = st.sims.length > 1;
+      simsBox.innerHTML = `<div style="color:var(--on-2);font-size:12px">📲 Manda <b>SMS normal</b> (nunca RCS, que en Nicaragua no cae). ${dos ? 'Usa <b>tus 2 chips</b> y los va alternando; si un chip falla, reintenta en el otro para no perder ningún mensaje.' : 'Usa el chip de SMS de este celular.'}</div>`;
       updateEta();
     }
 
