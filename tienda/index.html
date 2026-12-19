@@ -162,7 +162,7 @@
   </section>
 
   <section id="sueltas">
-    <div class="h2"><h2>🎬 Plataformas sueltas</h2><small>Tocá «Comprar» y te atendemos al instante</small></div>
+    <div class="h2"><h2>🎬 Plataformas sueltas</h2><small>Tocá «Contratar», pagás y recibís tu cuenta al instante</small></div>
     <div class="filtros" id="filtros"></div>
     <div class="grid" id="grid"></div>
   </section>
@@ -206,36 +206,43 @@
 
 <script>
   var WA = '50588449696';
-  // Precios de ejemplo (ajustables). cat = categoría para el filtro.
+  // Cuentas sueltas reales: cada una lleva su doc_id para dirigir al pago. Todas C$120.
+  var PREC = 120;
   var PLATS = [
-    {n:'Netflix',cat:'Películas y series',p:150,c:'#e50914',i:'N'},
-    {n:'Disney+',cat:'Películas y series',p:120,c:'#0a2a6b',i:'D+'},
-    {n:'HBO Max',cat:'Películas y series',p:110,c:'#5a22c0',i:'Max'},
-    {n:'Prime Video',cat:'Películas y series',p:100,c:'#00a8e1',i:'prime'},
-    {n:'Paramount+',cat:'Películas y series',p:90,c:'#0064ff',i:'P+'},
-    {n:'Star+',cat:'Películas y series',p:100,c:'#1a1a2e',i:'S+'},
-    {n:'ViX Premium',cat:'Películas y series',p:80,c:'#ff5a00',i:'ViX'},
-    {n:'Crunchyroll',cat:'Anime',p:90,c:'#f47521',i:'CR'},
-    {n:'Spotify',cat:'Música',p:100,c:'#1db954',i:'♪'},
-    {n:'YouTube Premium',cat:'Música',p:100,c:'#ff0000',i:'YT'},
-    {n:'YT Music',cat:'Música',p:90,c:'#ff0000',i:'YTM'},
-    {n:'IPTV Smarters',cat:'TV en vivo',p:120,c:'#7b1fa2',i:'TV'},
-    {n:'Flujo TV',cat:'TV en vivo',p:100,c:'#0ea5e9',i:'TV'},
-    {n:'Magis Pro',cat:'TV en vivo',p:100,c:'#e64a19',i:'M'},
-    {n:'StarTimes',cat:'TV en vivo',p:100,c:'#0088cc',i:'ST'},
-    {n:'Tele Latino',cat:'TV en vivo',p:90,c:'#c62828',i:'TL'},
+    {n:'Netflix',id:'2458ca90-eb62-495e-a3d8-34da4cceacd0',cat:'Películas y series',c:'#e50914',i:'N'},
+    {n:'Disney+',id:'5383e2b1-54b5-465c-8370-4a83e0f37d09',cat:'Películas y series',c:'#0a2a6b',i:'D+'},
+    {n:'HBO Max',id:'d5e7fd2e-85e1-4b15-8b25-2d5349b44e31',cat:'Películas y series',c:'#5a22c0',i:'Max'},
+    {n:'Prime Video',id:'6209c00c-3074-45a3-9e28-36d763a8dff5',cat:'Películas y series',c:'#00a8e1',i:'prime'},
+    {n:'Paramount+',id:'7fb5dda5-0880-4cca-a705-9d2beead4fb5',cat:'Películas y series',c:'#0064ff',i:'P+'},
+    {n:'Star+',id:'8ac2d6ac-9251-41ce-95f2-7e6381bf483b',cat:'Películas y series',c:'#1a1a2e',i:'S+'},
+    {n:'ViX',id:'d6c9befe-53f8-4b3a-96f9-f08825c32a86',cat:'Películas y series',c:'#ff5a00',i:'ViX'},
+    {n:'OjoCine',id:'d8000345-33f4-42a7-97c4-73d65dc283db',cat:'Películas y series',c:'#6d28d9',i:'👁'},
+    {n:'CineHD',id:'653a2bfa-2de4-438f-9ebf-cce4f09838d4',cat:'Películas y series',c:'#0ea5e9',i:'HD'},
+    {n:'PelisPlay',id:'a58c735d-63d9-48d9-8859-9b3beb30370c',cat:'Películas y series',c:'#db2777',i:'▶'},
+    {n:'Cinema',id:'1be84484-12ad-4ecb-8b1a-0547672e2458',cat:'Películas y series',c:'#7c3aed',i:'🎬'},
+    {n:'Drama Box',id:'3f66d3c2-dcfe-4530-9183-57aa65806c23',cat:'Películas y series',c:'#ec4899',i:'📺'},
+    {n:'Play Hub',id:'a4f9ac4c-ffdc-4581-9ccf-ee1e8699ec1f',cat:'Películas y series',c:'#9333ea',i:'▶'},
+    {n:'Tele Latino',id:'93437afa-f9e3-4298-9e71-9f1ef9d228ce',cat:'TV en vivo',c:'#c62828',i:'TL'},
+    {n:'IPTV Smarters',id:'c6f8dcd6-321f-4e52-a034-c85c70682047',cat:'TV en vivo',c:'#7b1fa2',i:'TV'},
+    {n:'Magis Pro',id:'30a9adac-66a6-47e9-b899-3721a7570332',cat:'TV en vivo',c:'#e64a19',i:'M'},
+    {n:'StarTimes',id:'800d9c04-ff12-4f3e-90dc-f0e76944720c',cat:'TV en vivo',c:'#0088cc',i:'ST'},
+    {n:'ESPN',id:'e7d5fcf0-f830-4cb4-a997-54c297fa7143',cat:'Deportes',c:'#d50a0a',i:'E'},
+    {n:'Partidos en vivo',id:'2eabf18e-0096-4f7f-a852-486297717d18',cat:'Deportes',c:'#16a34a',i:'⚽'},
+    {n:'Crunchyroll',id:'e7634344-26e7-4a20-8b0f-860e56334be1',cat:'Anime',c:'#f47521',i:'CR'},
+    {n:'YouTube Premium',id:'39ef0433-fef6-458a-a53b-1f97c12bfe8d',cat:'Música',c:'#ff0000',i:'YT'},
+    {n:'Super YouTube',id:'1ba95e95-6f3c-48f4-aa91-08b86a75172e',cat:'Música',c:'#ff0000',i:'YT+'},
+    {n:'YT Music',id:'e8800b7a-0cc2-485d-bab6-ee859d98b703',cat:'Música',c:'#ff0000',i:'YTM'},
+    {n:'SoundCloud',id:'ffc81bc2-bf9c-4af5-9588-c49d2c3494d0',cat:'Música',c:'#ff5500',i:'♪'},
   ];
   var cats=['Todas'].concat(PLATS.map(function(p){return p.cat;}).filter(function(v,i,a){return a.indexOf(v)===i;}));
   var cat='Todas';
   var grid=document.getElementById('grid'), filtros=document.getElementById('filtros');
   cats.forEach(function(c){var b=document.createElement('button');b.textContent=c;if(c===cat)b.className='on';b.onclick=function(){cat=c;Array.prototype.forEach.call(filtros.children,function(x){x.className=x.textContent===c?'on':'';});render();};filtros.appendChild(b);});
-  function pedir(n,pr){var t='Hola, quiero comprar *'+n+'* ('+pr+' al mes). ¿Me ayudás?';window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(t),'_blank');}
   function render(){
     grid.innerHTML='';
     PLATS.filter(function(p){return cat==='Todas'||p.cat===cat;}).forEach(function(p){
       var d=document.createElement('div');d.className='prod';
-      d.innerHTML='<div class="lg" style="background:'+p.c+'">'+(p.i||p.n[0])+'</div><div class="pn">'+p.n+'</div><div class="pm">'+p.cat+'</div><div class="pp">C$'+p.p+' <small>/mes</small></div><button class="buy">Comprar</button>';
-      d.querySelector('.buy').onclick=function(){pedir(p.n,'C$'+p.p);};
+      d.innerHTML='<div class="lg" style="background:'+p.c+'">'+(p.i||p.n[0])+'</div><div class="pn">'+p.n+'</div><div class="pm">'+p.cat+'</div><div class="pp">C$'+(p.p||PREC)+' <small>/mes</small></div><a class="buy" href="../contratar/?combo='+p.id+'" style="display:block;text-align:center;text-decoration:none">Contratar</a>';
       grid.appendChild(d);
     });
   }
