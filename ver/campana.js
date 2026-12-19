@@ -370,9 +370,8 @@ const Campana = (() => {
 
     const simsBox = $n('.camp-sims');
     function drawSims() {
-      if (!st.sims.length) { simsBox.innerHTML = `<div style="color:var(--on-2);font-size:12px">Chips: se usará el predeterminado. (Da el permiso para rotar entre los 2 chips.)</div>`; st.useSims = [-1]; updateEta(); return; }
-      simsBox.innerHTML = `<div style="font-size:13px;margin-bottom:4px">Chips para rotar:</div>` + st.sims.map((s) => `<label style="display:inline-flex;align-items:center;gap:6px;margin:0 12px 6px 0"><input type="checkbox" class="camp-sim" data-id="${s.id}" ${st.useSims.indexOf(s.id) >= 0 ? 'checked' : ''}> ${esc2(s.label)} (SIM ${s.slot})</label>`).join('');
-      $$('.camp-sim', simsBox).forEach((c) => c.addEventListener('change', () => { st.useSims = $$('.camp-sim', simsBox).filter((x) => x.checked).map((x) => parseInt(x.dataset.id, 10)); if (!st.useSims.length) st.useSims = [-1]; updateEta(); }));
+      st.useSims = [-1];
+      simsBox.innerHTML = `<div style="color:var(--on-2);font-size:12px">📲 Se envía por el <b>chip de SMS predeterminado</b> de este celular — el mismo con el que salen los <b>cobros</b> (que sí entregan). Para repartir el envío, pon <b>otro celular</b> a ayudar (más abajo).</div>`;
       updateEta();
     }
 
