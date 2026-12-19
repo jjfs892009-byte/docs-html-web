@@ -1,7 +1,7 @@
 {
-  "version": 70,
-  "nombre": "1.0.70",
+  "version": 71,
+  "nombre": "1.0.71",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "Campaña de SMS: al darle atrás regresas al menú y la campaña sigue enviando en segundo plano. En la pantalla principal, atrás deja la app en segundo plano en vez de cerrarla."
+  "notas": "Campaña de SMS: ahora puedes poner varias versiones del mensaje (separadas por ---) y a cada número le toca una distinta al azar."
 }
