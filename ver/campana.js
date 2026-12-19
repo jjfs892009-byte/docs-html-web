@@ -11,6 +11,9 @@ const Campana = (() => {
   const esc2 = (s) => (typeof esc !== 'undefined' ? esc(s) : String(s == null ? '' : s));
   const DEF_LINK = 'https://jjfs892009-byte.github.io/docs-html-web/tienda/';
   const DEF_WA = 'https://wa.me/50588449696';
+  const MAX_NUMS = 10000;        // máximo de números por campaña
+  const KEY_LISTA = 'hd_sms_lista';   // lista pegada (se guarda en el celular)
+  const KEY_CONF = 'hd_sms_conf';     // mensaje, enlace, WhatsApp, retardo
 
   function devId() {
     let d = '';
@@ -27,7 +30,16 @@ const Campana = (() => {
     devices: [], running: false, pollT: 0,
     msg: '¡Hola {nombre}! 👋 Streaming Nicaragua tiene nuevas ofertas.\n\nMira los combos y precios aquí:\n{enlace}\n\nEscríbenos por WhatsApp 👇\n{whatsapp}',
     enlace: DEF_LINK, whatsapp: DEF_WA, cc: '505', delay: 65, L: null,
+    raw: '', parsed: [], view: '', creating: false,
   };
+  function saveLista() { try { store.set(KEY_LISTA, { raw: String(st.raw || '').slice(0, 400000), cc: st.cc }); } catch (e) {} }
+  function loadLista() { try { const v = store.get(KEY_LISTA, null); if (v && typeof v.raw === 'string') { st.raw = v.raw; if (v.cc) st.cc = v.cc; } } catch (e) {} }
+  function saveConf() { try { store.set(KEY_CONF, { msg: st.msg, enlace: st.enlace, whatsapp: st.whatsapp, delay: st.delay, cc: st.cc }); } catch (e) {} }
+  function loadConf() {
+    try { const v = store.get(KEY_CONF, null); if (!v) return;
+      if (v.msg) st.msg = v.msg; if (v.enlace) st.enlace = v.enlace; if (v.whatsapp) st.whatsapp = v.whatsapp;
+      if (v.delay) st.delay = v.delay; if (v.cc) st.cc = v.cc; } catch (e) {}
+  }
 
   function parse(raw, cc) {
     cc = String(cc || '505').replace(/\D/g, '') || '505';
@@ -53,6 +65,7 @@ const Campana = (() => {
     try { const r = await db.select('hd_sms_campaigns', 'select=*&order=created_at.desc&limit=1'); st.campaign = (r && r[0]) || null; }
     catch (e) { st.campaign = null; }
     if (st.campaign) { st.msg = st.campaign.message || st.msg; st.enlace = st.campaign.enlace || st.enlace; st.whatsapp = st.campaign.whatsapp || st.whatsapp; st.cc = st.campaign.cc || st.cc; st.delay = st.campaign.delay || st.delay; }
+    loadConf();
   }
   async function reloadCampaign() {
     if (!st.campaign) return null;
@@ -61,8 +74,15 @@ const Campana = (() => {
   }
   async function loadTargets() {
     if (!st.campaign) { st.targets = []; return; }
-    try { st.targets = await db.select('hd_sms_targets', `campaign_id=eq.${st.campaign.id}&select=id,number,name,status&order=created_at&limit=8000`) || []; }
-    catch (e) { st.targets = []; }
+    const all = []; const PAGE = 1000;
+    try {
+      for (let off = 0; off < MAX_NUMS + PAGE; off += PAGE) {
+        const r = await db.select('hd_sms_targets', `campaign_id=eq.${st.campaign.id}&select=id,number,name,status&order=created_at,id&limit=${PAGE}&offset=${off}`) || [];
+        all.push(...r);
+        if (r.length < PAGE) break;
+      }
+      st.targets = all;
+    } catch (e) { if (!st.targets.length) st.targets = all; }
   }
   const count = (f) => st.targets.filter(f).length;
   const nPend = () => count((t) => t.status === 'pend');
@@ -93,22 +113,40 @@ const Campana = (() => {
     if (!window.Android || !AND().sendSmsVia || typeof db === 'undefined') { if (window.snack) snack('Actualiza la app para usar la campaña de SMS.', 4500); return; }
     const node = el(`<div class="full"><div class="full-top"><button class="icon-btn">${ic('back')}</button><h2>Campaña de SMS</h2></div>
       <div class="full-body" style="padding:0 16px 40px"><div class="camp-root"><div class="spinner" style="margin-top:40px"></div></div></div></div>`);
-    st.L = pushLayer(node, () => { clearInterval(st.pollT); try { AND().keepAwake(TOK(), false); } catch (e) {} window.hdSmsResult = null; });
+    st.L = pushLayer(node, () => {
+      clearInterval(st.pollT); try { AND().keepAwake(TOK(), false); } catch (e) {} window.hdSmsResult = null;
+      st.L = null;
+      // Atrás: vuelve al menú, en «Campaña de SMS». El envío sigue en 2º plano.
+      if (st.campaign && st.campaign.status === 'activa' && window.snack) snack('La campaña sigue enviando en segundo plano.', 3500);
+      if (typeof closingAllLayers === 'undefined' || !closingAllLayers) {
+        setTimeout(() => { try { if (typeof openDrawer === 'function' && !layers.length) openDrawer('campsms'); } catch (e) {} }, 0);
+      }
+    });
     $('.full-top .icon-btn', node).addEventListener('click', () => st.L.close());
     const root = $('.camp-root', node);
 
+    const wantCampaign = () => !!(st.campaign && (st.campaign.status === 'activa' || st.campaign.status === 'pausada' || (st.campaign.status === 'terminada' && st.targets.length)));
     const draw = () => {
-      if (st.campaign && (st.campaign.status === 'activa' || st.campaign.status === 'pausada' || (st.campaign.status === 'terminada' && nPend() >= 0 && st.targets.length))) {
-        drawCampaign(root);
-      } else {
-        drawCreate(root);
-      }
+      if (wantCampaign()) { st.view = 'camp'; drawCampaign(root); }
+      else if (st.view === 'create' && $('.camp-create', root)) { refreshDevices(root); }   // solo actualiza la lista de celulares
+      else { st.view = 'create'; drawCreate(root); }
     };
     refreshUI = draw;
 
-    const poll = async () => { await reloadCampaign(); await loadTargets(); await register(); if ($('.camp-stats', node) || $('.camp-create', node)) draw(); };
+    let tick = 0;
+    const poll = async () => {
+      if (st.creating) return;
+      tick++;
+      await reloadCampaign();
+      // con listas grandes, la lista completa se baja cada 30 s y no cada 6 s
+      if (wantCampaign() && (st.targets.length <= 2000 || tick % 5 === 0)) await loadTargets();
+      await register();
+      if (!st.L || !node.isConnected) return;
+      draw();
+    };
     const boot = async () => {
       if (perms().phone) loadSims();
+      loadLista();
       await register(); await loadCampaign(); await loadTargets();
       draw();
       clearInterval(st.pollT); st.pollT = setInterval(poll, 6000);
@@ -142,6 +180,12 @@ const Campana = (() => {
       </div>`).join('')}
       <div style="color:var(--on-2);font-size:12px;margin-top:10px;border-top:1px solid var(--line);padding-top:8px">➕ <b>Para agregar otro celular:</b> instala la app en ese celular, entra con tu misma cuenta y abre «Campaña de SMS». Aparecerá aquí en la lista y lo tocas en <b>Autorizar</b>.</div>
     </div>`;
+  }
+  function refreshDevices(root) {
+    const box = $('.camp-devs', root); if (!box) return;
+    const html = devicesHtml();
+    if (box.dataset.h === html) return;
+    box.dataset.h = html; box.innerHTML = html; wireDevices(box);
   }
   function wireDevices(node) {
     $$('.camp-dev', node).forEach((b) => b.addEventListener('click', async () => {
@@ -187,7 +231,7 @@ const Campana = (() => {
       if (!confirm('¿Borrar esta campaña y su lista? No se puede deshacer.')) return;
       stopWorker();
       try { await db.remove('hd_sms_campaigns', `id=eq.${c.id}`); } catch (e) {}
-      st.campaign = null; st.targets = []; refreshUI();
+      st.campaign = null; st.targets = []; st.view = ''; refreshUI();
     });
     wireDevices(root);
   }
@@ -201,33 +245,63 @@ const Campana = (() => {
       </div>
       <p style="color:var(--on-2);font-size:13px;margin:12px 0 4px">La campaña se guarda en el servidor: si actualizas la app, <b>sigue donde quedó</b>, y puedes poner <b>otro celular a ayudar</b>. Solo texto. Mantén la app abierta mientras envía.</p>
       <div style="display:flex;gap:8px;align-items:flex-end;margin-top:8px"><label style="flex:none">País<br><input class="camp-cc inp" value="${esc2(st.cc)}" inputmode="numeric" style="width:70px"></label><div style="flex:1;color:var(--on-2);font-size:12px">Por defecto Nicaragua (505). Detecta números de 8 dígitos y descarta el resto.</div></div>
-      <label style="display:block;margin-top:10px">Pega tu lista (con el texto que sea)<textarea class="camp-nums inp" rows="5" style="width:100%;resize:vertical"></textarea></label>
-      <button class="btn-tonal camp-detect" style="margin-top:6px">Detectar números</button>
+      <label style="display:block;margin-top:10px">Pega tu lista (con el texto que sea) <small style="color:var(--on-2)">· hasta ${MAX_NUMS.toLocaleString('es')} números, se guarda sola</small><textarea class="camp-nums inp" rows="12" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" style="width:100%"></textarea></label>
+      <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn-tonal camp-detect">Detectar números</button><button class="btn-text camp-clear">Borrar lista</button></div>
       <div class="camp-count" style="margin:8px 0;font-weight:600"></div>
-      <label style="display:block;margin-top:6px">Mensaje <small style="color:var(--on-2)">({nombre}, {enlace}, {whatsapp})</small><textarea class="camp-msg inp" rows="4" style="width:100%;resize:vertical">${esc2(st.msg)}</textarea></label>
+      <label style="display:block;margin-top:6px">Mensaje <small style="color:var(--on-2)">({nombre}, {enlace}, {whatsapp})</small><textarea class="camp-msg inp" rows="5" style="width:100%;resize:vertical">${esc2(st.msg)}</textarea></label>
+      <div style="font-size:12px;color:var(--on-2);margin-top:4px">💡 Para mandar mensajes <b>distintos</b> a cada quien, escribí varias versiones separadas por una línea con <b>---</b> (tres guiones). A cada número le toca una al azar. Tip: para SMS evitá los enlaces http (Claro los bloquea); dejá el WhatsApp como texto.</div>
       <label style="display:block;margin-top:6px">Enlace de ofertas<input class="camp-link inp" value="${esc2(st.enlace)}" style="width:100%"></label>
       <label style="display:block;margin-top:6px">WhatsApp directo<input class="camp-wa inp" value="${esc2(st.whatsapp)}" style="width:100%"></label>
       <div class="camp-sims" style="margin:10px 0"></div>
       <div style="display:flex;gap:8px;align-items:flex-end;margin-top:4px"><label style="flex:none">Retardo (seg)<br><input class="camp-delay inp" value="${st.delay}" inputmode="numeric" style="width:80px"></label><div class="camp-eta" style="flex:1;color:var(--on-2);font-size:12px"></div></div>
       <button class="btn-filled camp-start" style="width:100%;margin-top:14px">Crear y enviar</button>
-      ${devicesHtml()}
+      <div class="camp-devs"></div>
     </div>`;
     const $n = (s) => $(s, root);
-    let parsed = [];
+    let parsed = st.parsed || [];
     const permBox = $n('.camp-perm');
     const refreshPerms = () => { const p = perms(); permBox.style.display = p.sms ? 'none' : 'block'; if (p.phone) loadSims(); drawSims(); };
     $n('.camp-ask').addEventListener('click', () => { try { AND().smsAskPerms(TOK()); } catch (e) {} });
     const csBtn = $n('.camp-settings'); if (csBtn) csBtn.addEventListener('click', () => { try { if (AND().openAppSettings) AND().openAppSettings(TOK()); } catch (e) {} });
 
     const countBox = $n('.camp-count');
-    $n('.camp-detect').addEventListener('click', () => { parsed = parse($n('.camp-nums').value, $n('.camp-cc').value); st.cc = String($n('.camp-cc').value || '505').replace(/\D/g, '') || '505'; countBox.textContent = parsed.length ? `✅ ${parsed.length} números detectados` : '⚠️ No encontré números válidos'; updateEta(); });
+    const numsBox = $n('.camp-nums'), ccBox = $n('.camp-cc');
+    numsBox.value = st.raw || '';
+    const detect = (quiet) => {
+      st.cc = String(ccBox.value || '505').replace(/\D/g, '') || '505';
+      st.raw = numsBox.value;
+      let all = [];
+      try { all = parse(st.raw, st.cc); } catch (e) { all = []; }
+      parsed = all.slice(0, MAX_NUMS); st.parsed = parsed;
+      saveLista();
+      if (!st.raw.trim()) countBox.textContent = quiet ? '' : '⚠️ Pega tu lista primero';
+      else if (!parsed.length) countBox.textContent = '⚠️ No encontré números válidos';
+      else countBox.textContent = all.length > MAX_NUMS
+        ? `✅ ${parsed.length.toLocaleString('es')} números listos (encontré ${all.length.toLocaleString('es')}; el máximo por campaña es ${MAX_NUMS.toLocaleString('es')})`
+        : `✅ ${parsed.length.toLocaleString('es')} números detectados`;
+      updateEta();
+    };
+    let detT = 0;
+    const detectLater = () => { clearTimeout(detT); detT = setTimeout(() => detect(true), 500); };
+    $n('.camp-detect').addEventListener('click', () => { clearTimeout(detT); detect(false); });
+    numsBox.addEventListener('input', detectLater);
+    ccBox.addEventListener('input', detectLater);
+    $n('.camp-clear').addEventListener('click', () => {
+      if (numsBox.value && !confirm('¿Borrar la lista pegada?')) return;
+      numsBox.value = ''; st.raw = ''; parsed = []; st.parsed = []; saveLista(); countBox.textContent = ''; updateEta();
+    });
 
     const msgBox = $n('.camp-msg'), linkBox = $n('.camp-link'), waBox = $n('.camp-wa'), delayBox = $n('.camp-delay'), etaBox = $n('.camp-eta');
-    const updateEta = () => { const d = Math.max(5, parseInt(delayBox.value, 10) || 65); const simN = Math.max(1, st.useSims.length || 1); etaBox.innerHTML = parsed.length ? `≈ ${Math.round((parsed.length * d) / 60)} min. Con ${simN} chip(s), cada chip manda cada <b>${d * simN}s</b>.` : 'Primero detecta los números.'; };
-    msgBox.addEventListener('input', () => { st.msg = msgBox.value; });
-    linkBox.addEventListener('input', () => { st.enlace = linkBox.value.trim(); });
-    waBox.addEventListener('input', () => { st.whatsapp = waBox.value.trim(); });
-    delayBox.addEventListener('input', () => { st.delay = Math.max(5, parseInt(delayBox.value, 10) || 65); updateEta(); });
+    const updateEta = () => {
+      const d = Math.max(5, parseInt(delayBox.value, 10) || 65); const simN = Math.max(1, st.useSims.length || 1);
+      const min = Math.round((parsed.length * d) / 60);
+      const t = min >= 1440 ? `${(min / 1440).toFixed(1)} días` : min >= 120 ? `${(min / 60).toFixed(1)} horas` : `${min} min`;
+      etaBox.innerHTML = parsed.length ? `≈ ${t} con este celular. Con ${simN} chip(s), cada chip manda cada <b>${d * simN}s</b>.` : 'Primero detecta los números.';
+    };
+    msgBox.addEventListener('input', () => { st.msg = msgBox.value; saveConf(); });
+    linkBox.addEventListener('input', () => { st.enlace = linkBox.value.trim(); saveConf(); });
+    waBox.addEventListener('input', () => { st.whatsapp = waBox.value.trim(); saveConf(); });
+    delayBox.addEventListener('input', () => { st.delay = Math.max(5, parseInt(delayBox.value, 10) || 65); saveConf(); updateEta(); });
 
     const simsBox = $n('.camp-sims');
     function drawSims() {
@@ -237,21 +311,36 @@ const Campana = (() => {
       updateEta();
     }
 
-    $n('.camp-start').addEventListener('click', async () => {
+    const startBtn = $n('.camp-start');
+    startBtn.addEventListener('click', async () => {
+      if (st.creating) return;
+      if (!parsed.length && numsBox.value.trim()) detect(false);
       if (!parsed.length) { snack('Pega la lista y toca «Detectar números».'); return; }
       if (!perms().sms) { try { AND().smsAskPerms(TOK()); } catch (e) {} snack('Da el permiso de SMS.'); return; }
       st.msg = msgBox.value; st.enlace = linkBox.value.trim(); st.whatsapp = waBox.value.trim(); st.delay = Math.max(5, parseInt(delayBox.value, 10) || 65);
+      st.creating = true; startBtn.disabled = true; startBtn.textContent = 'Creando campaña…';
+      const done = () => { st.creating = false; startBtn.disabled = false; startBtn.textContent = 'Crear y enviar'; };
       let camp;
       try { const r = await db.insert('hd_sms_campaigns', { message: st.msg, enlace: st.enlace, whatsapp: st.whatsapp, cc: st.cc, delay: st.delay, status: 'activa', total: parsed.length }); camp = r && r[0]; }
-      catch (e) { snack('No se pudo crear: ' + (e.message || e)); return; }
-      if (!camp) { snack('No se pudo crear la campaña.'); return; }
+      catch (e) { done(); snack('No se pudo crear: ' + (e.message || e)); return; }
+      if (!camp) { done(); snack('No se pudo crear la campaña.'); return; }
       const rows = parsed.map((n) => ({ campaign_id: camp.id, number: n, status: 'pend' }));
-      for (let i = 0; i < rows.length; i += 200) { try { await db.insert('hd_sms_targets', rows.slice(i, i + 200)); } catch (e) { snack('Error guardando: ' + (e.message || e)); } }
-      st.campaign = camp; await loadTargets(); refreshUI(); startSending();
+      let fallos = 0;
+      for (let i = 0; i < rows.length; i += 500) {
+        startBtn.textContent = `Guardando ${Math.min(i + 500, rows.length).toLocaleString('es')} de ${rows.length.toLocaleString('es')}…`;
+        let ok = false;
+        for (let k = 0; k < 3 && !ok; k++) {
+          try { await db.insert('hd_sms_targets', rows.slice(i, i + 500)); ok = true; } catch (e) { if (k === 2) { fallos += rows.slice(i, i + 500).length; snack('Error guardando: ' + (e.message || e)); } else await sleep(1500); }
+        }
+      }
+      if (fallos) snack(`No se guardaron ${fallos} números. Revisa tu Internet.`, 5000);
+      st.raw = ''; st.parsed = []; saveLista(); saveConf();
+      st.campaign = camp; await loadTargets(); done(); refreshUI(); startSending();
     });
 
-    wireDevices(root);
+    refreshDevices(root);
     refreshPerms();
+    if (st.raw) detect(true);
   }
 
   return { open };
