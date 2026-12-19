@@ -1,7 +1,7 @@
 {
-  "version": 71,
-  "nombre": "1.0.71",
+  "version": 73,
+  "nombre": "1.0.73",
   "minimo": 49,
   "apk": "DocsHTML.apk",
-  "notas": "Campaña de SMS: ahora puedes poner varias versiones del mensaje (separadas por ---) y a cada número le toca una distinta al azar."
+  "notas": "Carpetas en la lista (Combos y Cuentas individuales, lo demás suelto) y filtros en la campaña de SMS: no envía a clientes activos y no repite a quien ya recibió la campaña en el último mes o 2 meses."
 }
