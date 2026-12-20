@@ -135,7 +135,7 @@
     bubble.textContent = t; bubble.classList.add('on');
     clearTimeout(bubbleT); bubbleT = setTimeout(function () { bubble.classList.remove('on'); }, ms || 2600);
   }
-  function wave() { arm.classList.remove('wave'); void arm.offsetWidth; arm.classList.add('wave'); }
+  function wave() { if (is3D) { wave3(); return; } arm.classList.remove('wave'); void arm.offsetWidth; arm.classList.add('wave'); }
   function heart(emoji) {
     var h = document.createElement('div'); h.className = 'ag-heart'; h.textContent = emoji || '❤️';
     h.style.left = (30 + Math.random() * 60) + 'px'; h.style.top = '60px';
@@ -156,9 +156,99 @@
     }, 5000 + Math.random() * 4000);
   }
 
+  // ---------- Lucas en 3D (Three.js) con respaldo al SVG ----------
+  var is3D = false, three3 = null, R3, scene3, cam3, G3, arm3, eyes3 = [], raf3 = 0, spin = 0, spinV = 0, drag3 = false, waveT3 = 0, blinkT3 = 0, lastT = 0;
+  var canvas3 = document.createElement('canvas');
+  canvas3.width = 150; canvas3.height = 184;
+  canvas3.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:none;cursor:grab';
+  function attachCanvas() { if (canvas3.parentNode) return; wrap.appendChild(canvas3); }
+  function ensure3D() {
+    attachCanvas();
+    if (is3D || three3 === false) return;
+    if (window.THREE) { build3D(); return; }
+    var s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';
+    s.onload = function () { try { build3D(); } catch (e) { three3 = false; } };
+    s.onerror = function () { three3 = false; };
+    document.head.appendChild(s);
+  }
+  function mat(T, c, ro) { return new T.MeshStandardMaterial({ color: c, roughness: ro === undefined ? 0.6 : ro }); }
+  function lucasModel(T) {
+    var skin = mat(T, 0xf3c58a), hair = mat(T, 0x3a2a1c), shirt = mat(T, 0x7c3aed, .5), pants = mat(T, 0x2e2960), band = mat(T, 0x222634, .4), cup = mat(T, 0x9d5cff, .35), dark = mat(T, 0x20143a, .3), white = mat(T, 0xffffff, .2), cheek = mat(T, 0xff8a8a, .5), mouth = mat(T, 0x7a2f22);
+    var g = new T.Group();
+    function add(geo, m, x, y, z) { var me = new T.Mesh(geo, m); me.position.set(x, y, z); g.add(me); return me; }
+    var head = add(new T.SphereGeometry(1.15, 36, 36), skin, 0, 1.25, 0); head.scale.set(1, .98, .95);
+    add(new T.SphereGeometry(1.2, 28, 28), hair, 0, 1.55, -.05).scale.set(1.02, .8, 1.05);
+    add(new T.SphereGeometry(1.18, 28, 28), hair, 0, 1.78, .1).scale.set(1, .55, 1);
+    add(new T.SphereGeometry(1.12, 24, 20), hair, 0, 1.5, .5).scale.set(1, .4, .6);
+    add(new T.SphereGeometry(.18, 14, 14), skin, -1.08, 1.2, .1); add(new T.SphereGeometry(.18, 14, 14), skin, 1.08, 1.2, .1);
+    var e1 = add(new T.SphereGeometry(.16, 18, 18), dark, -.4, 1.22, .96), e2 = add(new T.SphereGeometry(.16, 18, 18), dark, .4, 1.22, .96); eyes3 = [e1, e2];
+    add(new T.SphereGeometry(.05, 10, 10), white, -.35, 1.28, 1.08); add(new T.SphereGeometry(.05, 10, 10), white, .45, 1.28, 1.08);
+    add(new T.BoxGeometry(.28, .05, .05), hair, -.4, 1.5, .98).rotation.z = .1; add(new T.BoxGeometry(.28, .05, .05), hair, .4, 1.5, .98).rotation.z = -.1;
+    add(new T.SphereGeometry(.17, 14, 14), cheek, -.72, .98, .82).scale.set(1, .7, .4); add(new T.SphereGeometry(.17, 14, 14), cheek, .72, .98, .82).scale.set(1, .7, .4);
+    add(new T.TorusGeometry(.3, .055, 10, 22, Math.PI), mouth, 0, 1.0, .92).rotation.z = Math.PI;
+    add(new T.TorusGeometry(1.2, .1, 10, 28, Math.PI), band, 0, 1.3, 0);
+    add(new T.CylinderGeometry(.3, .3, .28, 20), cup, -1.2, 1.2, 0).rotation.z = Math.PI / 2; add(new T.CylinderGeometry(.3, .3, .28, 20), cup, 1.2, 1.2, 0).rotation.z = Math.PI / 2;
+    add(new T.CylinderGeometry(.32, .34, .3, 18), skin, 0, .35, 0);
+    add(new T.CylinderGeometry(.62, .78, 1.25, 24), shirt, 0, -.35, 0);
+    add(new T.SphereGeometry(.62, 20, 20), shirt, 0, .25, 0).scale.set(1, .5, .9);
+    add(new T.CapsuleGeometry(.17, .7, 6, 12), shirt, -.82, -.25, 0).rotation.z = .18;
+    add(new T.SphereGeometry(.19, 14, 14), skin, -.95, -.78, 0);
+    arm3 = new T.Group(); arm3.position.set(.72, .05, 0);
+    var ram = new T.Mesh(new T.CapsuleGeometry(.17, .7, 6, 12), shirt); ram.position.set(.1, -.3, 0); arm3.add(ram);
+    var rh = new T.Mesh(new T.SphereGeometry(.19, 14, 14), skin); rh.position.set(.18, -.74, 0); arm3.add(rh);
+    arm3.rotation.z = .1; g.add(arm3);
+    add(new T.CapsuleGeometry(.2, .55, 6, 12), pants, -.3, -1.5, 0); add(new T.CapsuleGeometry(.2, .55, 6, 12), pants, .3, -1.5, 0);
+    add(new T.SphereGeometry(.22, 14, 14), dark, -.3, -1.9, .12).scale.set(1, .7, 1.3); add(new T.SphereGeometry(.22, 14, 14), dark, .3, -1.9, .12).scale.set(1, .7, 1.3);
+    var sh = new T.Mesh(new T.CircleGeometry(1.1, 24), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: .12 })); sh.rotation.x = -Math.PI / 2; sh.position.y = -2.05; g.add(sh);
+    g.position.y = .15; return g;
+  }
+  function build3D() {
+    var T = window.THREE; if (!T) { three3 = false; return; }
+    try {
+      R3 = new T.WebGLRenderer({ canvas: canvas3, antialias: true, alpha: true });
+      R3.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      scene3 = new T.Scene();
+      cam3 = new T.PerspectiveCamera(42, 150 / 184, .1, 100); cam3.position.set(0, .4, 7.2); cam3.lookAt(0, .2, 0);
+      scene3.add(new T.AmbientLight(0xffffff, .8));
+      var dl = new T.DirectionalLight(0xffffff, .85); dl.position.set(3, 6, 5); scene3.add(dl);
+      var dl2 = new T.DirectionalLight(0xbfa8ff, .3); dl2.position.set(-4, 2, 3); scene3.add(dl2);
+      G3 = lucasModel(T); scene3.add(G3);
+      is3D = true; mascot.style.display = 'none'; canvas3.style.display = 'block';
+      lastT = performance.now(); loop3();
+      setTimeout(wave3, 500);
+    } catch (e) { three3 = false; }
+  }
+  function wave3() { waveT3 = performance.now(); }
+  function loop3() {
+    raf3 = requestAnimationFrame(loop3);
+    if (!R3 || document.hidden || panel.classList.contains('on') || wrap.style.display === 'none') return;
+    var now = performance.now(), dt = Math.min(50, now - lastT) / 1000; lastT = now;
+    if (!drag3) { spinV += (0 - spinV) * .05; spin += spinV + dt * .35; } // gira solito + inercia
+    G3.rotation.y = spin;
+    G3.position.y = .15 + Math.sin(now / 650) * .07;
+    // parpadeo
+    if (now > blinkT3) { blinkT3 = now + 2600 + Math.random() * 2600; eyes3.forEach(function (e) { e.scale.y = .1; setTimeout(function () { e.scale.y = 1; }, 120); }); }
+    // saludo
+    var w = now - waveT3;
+    if (w < 1200) { var p = w / 1200; arm3.rotation.z = -2.1 + Math.sin(p * Math.PI * 4) * .25; }
+    else arm3.rotation.z += (.1 - arm3.rotation.z) * .1;
+    R3.render(scene3, cam3);
+  }
+  // girar arrastrando / tocar para abrir
+  (function () {
+    var dx0 = 0, sp0 = 0, mv = false, px = 0;
+    function dn(e) { if (!is3D) return; var p = e.touches ? e.touches[0] : e; drag3 = true; mv = false; px = p.clientX; dx0 = p.clientX; sp0 = spin; canvas3.style.cursor = 'grabbing'; e.stopPropagation(); }
+    function mvf(e) { if (!drag3) return; var p = e.touches ? e.touches[0] : e; var d = p.clientX - dx0; if (Math.abs(d) > 5) mv = true; spin = sp0 + d * .012; spinV = (p.clientX - px) * .012; px = p.clientX; if (e.cancelable) e.preventDefault(); }
+    function up() { if (!drag3) return; drag3 = false; canvas3.style.cursor = 'grab'; if (!mv) { wave3(); toggle(); } }
+    canvas3.addEventListener('mousedown', dn); window.addEventListener('mousemove', mvf); window.addEventListener('mouseup', up);
+    canvas3.addEventListener('touchstart', dn, { passive: true }); window.addEventListener('touchmove', mvf, { passive: false }); window.addEventListener('touchend', up);
+  })();
+
   // ---------- arrastrar / tocar ----------
   var dragging = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0, startedOnHand = false;
   function onDown(e) {
+    if (is3D) return; // en 3D, el lienzo maneja girar/tocar
     var p = e.touches ? e.touches[0] : e;
     dragging = true; moved = false; sx = p.clientX; sy = p.clientY;
     var r = wrap.getBoundingClientRect(); ox = r.left; oy = r.top;
@@ -277,6 +367,7 @@
     wrap.style.visibility = 'visible';
     // espacio abajo para que Nico tenga su lugar y no tape el contenido
     try { if (!document.getElementById('ag-space')) { var sp = document.createElement('div'); sp.id = 'ag-space'; sp.style.cssText = 'height:160px;pointer-events:none'; (document.body || document.documentElement).appendChild(sp); } } catch (e) {}
+    ensure3D();
     playLoop();
     // saludo inicial con la mano
     setTimeout(function () { wave(); say(ctx === 'suspendido' ? '¡Hola! Te ayudo 😊' : '¡Hola! 👋', 2600); }, 600);
