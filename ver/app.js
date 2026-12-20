@@ -3067,6 +3067,7 @@ const Doc = {
       else await loadContent(this.d);
       if (token !== this.loadToken) return;
       if (opt.edit && this.canEdit) await this.startEdit(opt.code); else await this.showView();
+      if (!opt.edit && role !== 'propietario' && window.Agente) { try { window.Agente.activo(this.d.id); } catch (e) {} }
     } catch (e) {
       if (token !== this.loadToken) return;
       $('#doc-body').innerHTML = `<div class="empty"><h3>No se pudo abrir</h3>${esc(e.message)}<br><br><button class="btn-tonal retry">Reintentar</button></div>`;

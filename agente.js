@@ -18,7 +18,10 @@
 
   // ---------- estilos ----------
   var css = ''
-    + '.ag-wrap{position:fixed;z-index:2147483000;right:10px;bottom:10px;width:172px;height:200px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}'
+    + '.ag-foot{display:none;width:100%;box-sizing:border-box;padding:20px 12px 34px;margin-top:10px;flex-direction:column;align-items:center;gap:8px;background:linear-gradient(180deg,rgba(124,58,237,0),rgba(124,58,237,.06))}'
+    + '.ag-foot.on{display:flex}'
+    + '.ag-foot-hint{font:600 13.5px system-ui,Segoe UI,Roboto,sans-serif;color:#7c3aed;text-align:center;opacity:.95}'
+    + '.ag-wrap{position:relative;flex:0 0 auto;width:172px;height:200px;min-height:200px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}'
     + '.ag-wrap.drag{cursor:grabbing}'
     + '.ag-mascot{position:absolute;inset:0;animation:agFloat 6.5s ease-in-out infinite;transform-origin:50% 90%}'
     + '.ag-wrap.grabbed .ag-mascot{animation:none}'
@@ -43,7 +46,7 @@
     + '@keyframes agHop{0%,100%{transform:translateY(0)}40%{transform:translateY(-16px)}}'
     + '@keyframes agNod{0%,100%{transform:rotate(0)}30%{transform:rotate(-7deg)}60%{transform:rotate(5deg)}}'
     + '@keyframes agHeart{0%{opacity:0;transform:translateY(0) scale(.6)}20%{opacity:1}100%{opacity:0;transform:translateY(-46px) scale(1.2)}}'
-    + '.ag-panel{position:fixed;z-index:2147483001;right:14px;bottom:14px;width:min(340px,calc(100vw - 28px));max-height:calc(100vh - 92px);background:#fff;border-radius:20px;box-shadow:0 18px 50px rgba(0,0,0,.35);display:none;flex-direction:column;overflow:hidden;font:400 14px/1.4 system-ui,Segoe UI,Roboto,sans-serif}'
+    + '.ag-panel{position:relative;width:min(380px,100%);max-height:72vh;background:#fff;border-radius:20px;box-shadow:0 10px 36px rgba(0,0,0,.22);display:none;flex-direction:column;overflow:hidden;font:400 14px/1.4 system-ui,Segoe UI,Roboto,sans-serif}'
     + '.ag-panel.on{display:flex;animation:agPop .25s ease}'
     + '@keyframes agPop{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}'
     + '.ag-head{flex:none;background:linear-gradient(135deg,#7c3aed,#9d5cff);color:#fff;padding:12px 14px;display:flex;align-items:center;gap:10px}'
@@ -98,7 +101,6 @@
 
   var wrap = document.createElement('div');
   wrap.className = 'ag-wrap';
-  wrap.style.display = 'none';
   wrap.innerHTML = '<div class="ag-bubble"></div>' + orbitHtml + svg;
   var panel = document.createElement('div');
   panel.className = 'ag-panel';
@@ -107,9 +109,15 @@
     + '<div class="ag-body"></div>'
     + '<div class="ag-chips"></div>';
 
+  var foot = document.createElement('div');
+  foot.className = 'ag-foot';
+  var hint = document.createElement('div');
+  hint.className = 'ag-foot-hint';
+  hint.textContent = '¿Necesitás ayuda? ¡Tocá a Nico! 👇';
+  foot.appendChild(hint); foot.appendChild(wrap); foot.appendChild(panel);
   function mount() {
     if (!document.body) { document.addEventListener('DOMContentLoaded', mount); return; }
-    document.body.appendChild(wrap); document.body.appendChild(panel);
+    document.body.appendChild(foot);
   }
   mount();
 
@@ -225,7 +233,7 @@
   function wave3() { waveT3 = performance.now(); }
   function loop3() {
     raf3 = requestAnimationFrame(loop3);
-    if (!R3 || document.hidden || panel.classList.contains('on') || wrap.style.display === 'none') return;
+    if (!R3 || document.hidden || !foot.classList.contains('on')) return;
     var now = performance.now(), dt = Math.min(50, now - lastT) / 1000; lastT = now;
     if (!drag3) { spin += ((Math.sin(now / 1800) * 0.18) - spin) * 0.06; } // vaivén suave (no gira solo); arrastrar lo gira
     G3.rotation.y = spin;
@@ -252,44 +260,12 @@
     canvas3.addEventListener('touchstart', dn, { passive: true }); window.addEventListener('touchmove', mvf, { passive: false }); window.addEventListener('touchend', up);
   })();
 
-  // ---------- arrastrar / tocar ----------
-  var dragging = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0, startedOnHand = false;
-  function onDown(e) {
+  // ---------- tocar (en 2D abre el chat / saluda; en 3D el lienzo gira) ----------
+  wrap.addEventListener('click', function (e) {
     if (is3D) return; // en 3D, el lienzo maneja girar/tocar
-    var p = e.touches ? e.touches[0] : e;
-    dragging = true; moved = false; sx = p.clientX; sy = p.clientY;
-    var r = wrap.getBoundingClientRect(); ox = r.left; oy = r.top;
-    startedOnHand = !!(e.target && e.target.classList && e.target.classList.contains('ag-hand'));
-    wrap.classList.add('grabbed'); wrap.classList.add('drag');
-  }
-  function onMove(e) {
-    if (!dragging) return;
-    var p = e.touches ? e.touches[0] : e;
-    var dx = p.clientX - sx, dy = p.clientY - sy;
-    if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
-    if (moved) {
-      var nx = Math.max(4, Math.min(window.innerWidth - wrap.offsetWidth - 4, ox + dx));
-      var ny = Math.max(4, Math.min(window.innerHeight - wrap.offsetHeight - 4, oy + dy));
-      wrap.style.left = nx + 'px'; wrap.style.top = ny + 'px';
-      wrap.style.right = 'auto'; wrap.style.bottom = 'auto';
-      if (e.cancelable) e.preventDefault();
-    }
-  }
-  function onUp() {
-    if (!dragging) return;
-    dragging = false; wrap.classList.remove('drag');
-    setTimeout(function () { wrap.classList.remove('grabbed'); }, 300);
-    if (!moved) {
-      if (startedOnHand) { wave(); say('¡Hola! 👋😄', 1800); heart('💜'); }
-      else { toggle(); }
-    }
-  }
-  wrap.addEventListener('mousedown', onDown);
-  window.addEventListener('mousemove', onMove);
-  window.addEventListener('mouseup', onUp);
-  wrap.addEventListener('touchstart', onDown, { passive: true });
-  window.addEventListener('touchmove', onMove, { passive: false });
-  window.addEventListener('touchend', onUp);
+    if (e.target && e.target.classList && e.target.classList.contains('ag-hand')) { wave(); say('¡Hola! 👋😄', 1600); heart('💜'); return; }
+    toggle();
+  });
 
   // ---------- chat ----------
   function addMsg(text, me) {
@@ -394,12 +370,12 @@
   function startChat() {
     if (started) return; started = true;
     var ctx = currentCtx();
-    var nm = NAME ? ', ' + cap(NAME) : '';
     var hi, extra = null;
-    if (ctx === 'suspendido') { hi = '¡Hola' + nm + '! 👋 Soy Nico 🤖\n' + (NAME ? '¡Qué gusto verte de nuevo! ' : '') + 'Vi que tu servicio está en pausa… ¡pero tranquilo! Reactivarlo toma menos de 2 minutos y volvés a ver todo 😄'; }
-    else if (ctx === 'pago') { hi = '¡Hola' + nm + '! 👋 Soy Nico 🤖\nTe acompaño para activar tu plan. ¡Es rapidísimo! 🚀'; }
-    else if (ctx === 'tienda') { hi = '¡Hola' + nm + '! 👋 Soy Nico 🤖\n¿Buscás Netflix, Disney o un combo con todo? Te ayudo a elegir 😄'; extra = [{ label: 'Ver combos 🎁', act: ans.bind(null, 'promos') }, { label: 'Una plataforma 🎬', act: ans.bind(null, 'sueltas') }]; }
-    else { hi = '¡Hola' + nm + '! 👋 Soy Nico 🤖 ¿En qué te ayudo?'; }
+    if (ctx === 'suspendido') { hi = '¡Hola! 👋 Soy Nico 🤖\nVi que tu servicio está en pausa… ¡pero tranquilo! Reactivarlo toma menos de 2 minutos y volvés a ver todo 😄'; }
+    else if (ctx === 'pago') { hi = '¡Hola! 👋 Soy Nico 🤖\nTe acompaño para activar tu plan. ¡Es rapidísimo! 🚀'; }
+    else if (ctx === 'activo') { hi = '¡Hola! 👋 Soy Nico 🤖\n¿Querés que te recomiende algo bueno para ver hoy? 🍿'; extra = [{ label: '¿Qué veo hoy? 🍿', act: movieMenu }]; }
+    else if (ctx === 'tienda') { hi = '¡Hola! 👋 Soy Nico 🤖\n¿Buscás Netflix, Disney o un combo con todo? Te ayudo a elegir 😄'; extra = [{ label: 'Ver combos 🎁', act: ans.bind(null, 'promos') }, { label: 'Una plataforma 🎬', act: ans.bind(null, 'sueltas') }]; }
+    else { hi = '¡Hola! 👋 Soy Nico 🤖 ¿En qué te ayudo?'; }
     typing(null, hi);
     setChips(base(extra));
   }
@@ -409,33 +385,42 @@
   function toggle(force) {
     var on = force === undefined ? !panel.classList.contains('on') : force;
     panel.classList.toggle('on', on);
-    wrap.style.visibility = on ? 'hidden' : 'visible'; // ocultar el robot mientras el chat está abierto
-    if (on) { startChat(); }
+    hint.style.display = on ? 'none' : '';
+    if (on) { startChat(); setTimeout(function () { try { panel.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }, 60); }
   }
   panel.querySelector('.ag-x').addEventListener('click', function () { toggle(false); });
 
+  var greeted = false;
+  function greet() { if (greeted) return; greeted = true; setTimeout(function () { wave(); say('¡Hola! 👋', 2600); }, 500); }
+  // el bot entra en función cuando el cliente llega al fondo (no tapa la pantalla)
+  function watchFoot() {
+    if (!('IntersectionObserver' in window)) { ensure3D(); greet(); return; }
+    var io = new IntersectionObserver(function (es) { es.forEach(function (en) { if (en.isIntersecting) { ensure3D(); greet(); } }); }, { threshold: 0.3 });
+    io.observe(foot);
+  }
+
   // ---------- API pública ----------
-  function show(ctx, docId, name) {
+  function show(ctx, docId) {
     if (ctx) window.AGENTE_CTX = ctx;
     if (docId) DOCID = docId;
-    if (name && name.length > 1 && name.indexOf('@') < 0) NAME = name;
-    wrap.style.display = 'block';
-    wrap.style.visibility = 'visible';
-    // espacio abajo para que Nico tenga su lugar y no tape el contenido
-    try { if (!document.getElementById('ag-space')) { var sp = document.createElement('div'); sp.id = 'ag-space'; sp.style.cssText = 'height:160px;pointer-events:none'; (document.body || document.documentElement).appendChild(sp); } } catch (e) {}
-    ensure3D();
+    // ubicar el footer al final del contenido que corresponde (sin tapar nada)
+    try {
+      var host = (ctx === 'activo' && document.getElementById('doc-body')) ? document.getElementById('doc-body') : document.body;
+      if (host && foot.parentNode !== host) host.appendChild(foot);
+    } catch (e) {}
+    foot.classList.add('on');
     playLoop();
-    // saludo inicial con la mano
-    setTimeout(function () { wave(); say(NAME ? '¡Hola, ' + cap(NAME) + '! 👋' : '¡Hola! 👋', 2800); }, 600);
+    watchFoot();
   }
 
   window.Agente = {
     _mounted: true,
-    suspendido: function (docId, name) { show('suspendido', docId, name); },
-    pago: function (docId, name) { show('pago', docId, name); },
+    suspendido: function (docId) { show('suspendido', docId); },
+    pago: function (docId) { show('pago', docId); },
+    activo: function (docId) { show('activo', docId); },
     tienda: function () { show('tienda'); },
-    open: function () { toggle(true); },
-    hide: function () { wrap.style.display = 'none'; toggle(false); }
+    open: function () { foot.classList.add('on'); toggle(true); },
+    hide: function () { foot.classList.remove('on'); toggle(false); }
   };
 
   // modo demo por enlace: ?agente=suspendido | pago | tienda (para ver cómo queda)
