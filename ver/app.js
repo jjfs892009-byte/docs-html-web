@@ -2416,6 +2416,7 @@ function askContact(s) {
 // Si el dueño tiene "página de pago", se muestra esa página (combos, precios, WhatsApp).
 async function expiredPage(code, docId, previewHtml) {
   if (state.screen === 'doc' && previewHtml === undefined) { Doc.stopLive(); go('home'); }
+  if (previewHtml === undefined && window.Agente) { try { window.Agente.suspendido(docId); } catch (e) {} }
   let html = previewHtml || '';
   if (previewHtml === undefined && docId) { try { html = (await db.rpc('hd_expired_page', { p_doc: docId })) || ''; } catch (e) { html = ''; } }
   if (typeof html !== 'string') html = '';
