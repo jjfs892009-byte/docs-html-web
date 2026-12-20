@@ -79,8 +79,9 @@
     // cabeza
     + '<rect x="42" y="38" width="88" height="74" rx="34" fill="#f4f6fe"/>'
     + '<rect x="52" y="52" width="68" height="44" rx="21" fill="#141229"/>'
-    + '<ellipse class="ag-eye" cx="72" cy="74" rx="8.5" ry="12" fill="#5de3ff"/>'
-    + '<ellipse class="ag-eye" cx="100" cy="74" rx="8.5" ry="12" fill="#5de3ff"/>'
+    + '<ellipse class="ag-eye" cx="72" cy="72" rx="8.5" ry="12" fill="#5de3ff"/>'
+    + '<ellipse class="ag-eye" cx="100" cy="72" rx="8.5" ry="12" fill="#5de3ff"/>'
+    + '<path d="M74 86 Q86 94 98 86" stroke="#5de3ff" stroke-width="3.2" fill="none" stroke-linecap="round"/>'
     // pods laterales
     + '<circle cx="43" cy="76" r="11" fill="#4c6ef5"/><circle cx="129" cy="76" r="11" fill="#4c6ef5"/>'
     + '<circle cx="43" cy="76" r="4" fill="#5de3ff"/><circle cx="129" cy="76" r="4" fill="#5de3ff"/>'
@@ -186,6 +187,7 @@
     add(new T.SphereGeometry(1.0, 32, 32), visor, 0, 1.34, .9).scale.set(1.12, .82, .52);
     var eL = add(new T.SphereGeometry(.23, 20, 20), glow, -.42, 1.37, 1.44); eL.scale.set(.7, 1.2, .42);
     var eR = add(new T.SphereGeometry(.23, 20, 20), glow, .42, 1.37, 1.44); eR.scale.set(.7, 1.2, .42); eyes3 = [eL, eR]; eL.userData.sy = 1.2; eR.userData.sy = 1.2;
+    var mo = add(new T.TorusGeometry(.2, .035, 8, 18, Math.PI), glow, 0, 1.12, 1.42); mo.rotation.z = Math.PI; mo.scale.set(1, .72, 1);
     add(new T.CylinderGeometry(.28, .28, .22, 20), blue, -1.33, 1.3, 0).rotation.z = Math.PI / 2;
     add(new T.CylinderGeometry(.28, .28, .22, 20), blue, 1.33, 1.3, 0).rotation.z = Math.PI / 2;
     add(new T.SphereGeometry(.12, 14, 14), glow, -1.46, 1.3, 0); add(new T.SphereGeometry(.12, 14, 14), glow, 1.46, 1.3, 0);
@@ -225,8 +227,9 @@
     raf3 = requestAnimationFrame(loop3);
     if (!R3 || document.hidden || panel.classList.contains('on') || wrap.style.display === 'none') return;
     var now = performance.now(), dt = Math.min(50, now - lastT) / 1000; lastT = now;
-    if (!drag3) { spinV += (0 - spinV) * .05; spin += spinV + dt * .3; } // gira solito + inercia
+    if (!drag3) { spin += ((Math.sin(now / 1800) * 0.18) - spin) * 0.06; } // vaivén suave (no gira solo); arrastrar lo gira
     G3.rotation.y = spin;
+    G3.rotation.z = Math.sin(now / 1300) * 0.03; // movimiento del cuerpo
     G3.position.y = .1 + Math.sin(now / 650) * .07;
     // iconos de plataformas orbitando
     var ot = now / 1000 * .5;
@@ -385,15 +388,18 @@
     playLoop();
   }
 
+  var NAME = '';
+  function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
   var started = false;
   function startChat() {
     if (started) return; started = true;
     var ctx = currentCtx();
+    var nm = NAME ? ', ' + cap(NAME) : '';
     var hi, extra = null;
-    if (ctx === 'suspendido') { hi = '¡Hola! 👋 Soy Nico 🤖\nVi que tu servicio está en pausa… ¡pero tranquilo! Reactivarlo toma menos de 2 minutos y volvés a ver todo 😄'; }
-    else if (ctx === 'pago') { hi = '¡Hola! 👋 Soy Nico 🤖\nTe acompaño para activar tu plan. ¡Es rapidísimo! 🚀'; }
-    else if (ctx === 'tienda') { hi = '¡Hola! 👋 Soy Nico 🤖\n¿Buscás Netflix, Disney o un combo con todo? Te ayudo a elegir 😄'; extra = [{ label: 'Ver combos 🎁', act: ans.bind(null, 'promos') }, { label: 'Una plataforma 🎬', act: ans.bind(null, 'sueltas') }]; }
-    else { hi = '¡Hola! 👋 Soy Nico 🤖 ¿En qué te ayudo?'; }
+    if (ctx === 'suspendido') { hi = '¡Hola' + nm + '! 👋 Soy Nico 🤖\n' + (NAME ? '¡Qué gusto verte de nuevo! ' : '') + 'Vi que tu servicio está en pausa… ¡pero tranquilo! Reactivarlo toma menos de 2 minutos y volvés a ver todo 😄'; }
+    else if (ctx === 'pago') { hi = '¡Hola' + nm + '! 👋 Soy Nico 🤖\nTe acompaño para activar tu plan. ¡Es rapidísimo! 🚀'; }
+    else if (ctx === 'tienda') { hi = '¡Hola' + nm + '! 👋 Soy Nico 🤖\n¿Buscás Netflix, Disney o un combo con todo? Te ayudo a elegir 😄'; extra = [{ label: 'Ver combos 🎁', act: ans.bind(null, 'promos') }, { label: 'Una plataforma 🎬', act: ans.bind(null, 'sueltas') }]; }
+    else { hi = '¡Hola' + nm + '! 👋 Soy Nico 🤖 ¿En qué te ayudo?'; }
     typing(null, hi);
     setChips(base(extra));
   }
@@ -409,9 +415,10 @@
   panel.querySelector('.ag-x').addEventListener('click', function () { toggle(false); });
 
   // ---------- API pública ----------
-  function show(ctx, docId) {
+  function show(ctx, docId, name) {
     if (ctx) window.AGENTE_CTX = ctx;
     if (docId) DOCID = docId;
+    if (name && name.length > 1 && name.indexOf('@') < 0) NAME = name;
     wrap.style.display = 'block';
     wrap.style.visibility = 'visible';
     // espacio abajo para que Nico tenga su lugar y no tape el contenido
@@ -419,23 +426,23 @@
     ensure3D();
     playLoop();
     // saludo inicial con la mano
-    setTimeout(function () { wave(); say(ctx === 'suspendido' ? '¡Hola! Te ayudo 😊' : '¡Hola! 👋', 2600); }, 600);
+    setTimeout(function () { wave(); say(NAME ? '¡Hola, ' + cap(NAME) + '! 👋' : '¡Hola! 👋', 2800); }, 600);
   }
 
   window.Agente = {
     _mounted: true,
-    suspendido: function (docId) { show('suspendido', docId); },
-    pago: function (docId) { show('pago', docId); },
+    suspendido: function (docId, name) { show('suspendido', docId, name); },
+    pago: function (docId, name) { show('pago', docId, name); },
     tienda: function () { show('tienda'); },
     open: function () { toggle(true); },
     hide: function () { wrap.style.display = 'none'; toggle(false); }
   };
 
   // modo demo por enlace: ?agente=suspendido | pago | tienda (para ver cómo queda)
-  var forced = '';
-  try { forced = new URLSearchParams(location.search).get('agente') || ''; } catch (e) {}
-  if (forced === 'suspendido') { window.Agente.suspendido(DOCID); }
-  else if (forced === 'pago') { window.Agente.pago(DOCID); }
+  var forced = '', demoName = '';
+  try { var qp = new URLSearchParams(location.search); forced = qp.get('agente') || ''; demoName = qp.get('nombre') || ''; } catch (e) {}
+  if (forced === 'suspendido') { window.Agente.suspendido(DOCID, demoName); }
+  else if (forced === 'pago') { window.Agente.pago(DOCID, demoName); }
   else if (forced === 'tienda') { window.Agente.tienda(); }
   else if (seg === 'contratar') window.Agente.pago(DOCID);
   else if (seg === 'tienda') window.Agente.tienda();
