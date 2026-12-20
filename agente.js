@@ -20,7 +20,7 @@
   var css = ''
     + '.ag-wrap{position:fixed;z-index:2147483000;right:14px;bottom:14px;width:150px;height:170px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}'
     + '.ag-wrap.drag{cursor:grabbing}'
-    + '.ag-mascot{position:absolute;inset:0;animation:agFloat 3.6s ease-in-out infinite;transform-origin:50% 90%}'
+    + '.ag-mascot{position:absolute;inset:0;animation:agFloat 6.5s ease-in-out infinite;transform-origin:50% 90%}'
     + '.ag-wrap.grabbed .ag-mascot{animation:none}'
     + '.ag-bubble{position:absolute;left:50%;top:-6px;transform:translate(-50%,-100%);background:#fff;color:#222;border-radius:14px;padding:8px 11px;font:600 13px/1.25 system-ui,Segoe UI,Roboto,sans-serif;box-shadow:0 8px 22px rgba(0,0,0,.25);max-width:190px;opacity:0;pointer-events:none;transition:opacity .2s, transform .2s;white-space:normal;text-align:center}'
     + '.ag-bubble.on{opacity:1;transform:translate(-50%,-100%) translateY(-4px)}'
@@ -34,7 +34,7 @@
     + '.ag-mascot.nod{animation:agNod .7s ease}'
     + '.ag-heart{position:absolute;font-size:18px;opacity:0;pointer-events:none}'
     + '.ag-heart.go{animation:agHeart 1.1s ease forwards}'
-    + '@keyframes agFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}'
+    + '@keyframes agFloat{0%,100%{transform:translate(0,0)}25%{transform:translate(-8px,-5px)}50%{transform:translate(0,-9px)}75%{transform:translate(8px,-5px)}}'
     + '@keyframes agBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}'
     + '@keyframes agGlow{0%,100%{opacity:.5}50%{opacity:1}}'
     + '@keyframes agWave{0%,100%{transform:rotate(0)}15%{transform:rotate(-120deg)}35%{transform:rotate(-100deg)}55%{transform:rotate(-120deg)}75%{transform:rotate(-100deg)}90%{transform:rotate(-118deg)}}'
@@ -274,6 +274,9 @@
     if (ctx) window.AGENTE_CTX = ctx;
     if (docId) DOCID = docId;
     wrap.style.display = 'block';
+    wrap.style.visibility = 'visible';
+    // espacio abajo para que Nico tenga su lugar y no tape el contenido
+    try { if (!document.getElementById('ag-space')) { var sp = document.createElement('div'); sp.id = 'ag-space'; sp.style.cssText = 'height:160px;pointer-events:none'; (document.body || document.documentElement).appendChild(sp); } } catch (e) {}
     playLoop();
     // saludo inicial con la mano
     setTimeout(function () { wave(); say(ctx === 'suspendido' ? '¡Hola! Te ayudo 😊' : '¡Hola! 👋', 2600); }, 600);
