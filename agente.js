@@ -27,11 +27,12 @@
     + '.ag-bubble:after{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);border:7px solid transparent;border-top-color:#fff;border-bottom:0}'
     + '.ag-eye{transform-origin:center;animation:agBlink 4.2s infinite}'
     + '.ag-ant{transform-origin:center;animation:agGlow 1.8s ease-in-out infinite}'
-    + '.ag-arm{transform-origin:88px 82px;transition:transform .15s}'
+    + '.ag-arm{transform-origin:116px 120px;transition:transform .15s}'
     + '.ag-arm.wave{animation:agWave 1.1s ease-in-out}'
-    + '.ag-tail{transform-origin:18px 14px;animation:agTail .5s ease-in-out infinite}'
-    + '.ag-dog.hop{animation:agHop .6s ease}'
     + '.ag-mascot.nod{animation:agNod .7s ease}'
+    + '.ag-orbit{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1}'
+    + '.ag-orb{position:absolute;left:50%;top:50%;width:32px;height:32px;margin:-16px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#fff;font:800 13px system-ui,Arial;box-shadow:0 3px 9px rgba(0,0,0,.35);animation:agOrbit 15s linear infinite}'
+    + '@keyframes agOrbit{from{transform:rotate(0deg) translateX(74px) rotate(0deg)}to{transform:rotate(360deg) translateX(74px) rotate(-360deg)}}'
     + '.ag-heart{position:absolute;font-size:18px;opacity:0;pointer-events:none}'
     + '.ag-heart.go{animation:agHeart 1.1s ease forwards}'
     + '@keyframes agFloat{0%,100%{transform:translate(0,0)}25%{transform:translate(-8px,-5px)}50%{transform:translate(0,-9px)}75%{transform:translate(8px,-5px)}}'
@@ -66,49 +67,38 @@
 
   // ---------- robot + perrito (SVG) ----------
   var svg = ''
-    + '<svg class="ag-mascot" viewBox="0 0 150 170" xmlns="http://www.w3.org/2000/svg">'
-    + '<ellipse cx="66" cy="160" rx="52" ry="8" fill="rgba(0,0,0,.14)"/>'
-    // perrito
-    + '<g class="ag-dog" transform="translate(104,118)">'
-    + '<g class="ag-tail"><path d="M14 16 Q-2 6 -6 -6 Q6 2 16 10Z" fill="#b07a44"/></g>'
-    + '<ellipse cx="20" cy="30" rx="22" ry="15" fill="#c98a4e"/>'
-    + '<circle cx="36" cy="18" r="13" fill="#c98a4e"/>'
-    + '<path d="M26 8 Q22 -4 30 -2 Q30 6 30 10Z" fill="#a9703c"/>'
-    + '<path d="M46 8 Q50 -4 42 -2 Q42 6 42 10Z" fill="#a9703c"/>'
-    + '<circle cx="33" cy="17" r="2.2" fill="#2b1a0e"/><circle cx="41" cy="17" r="2.2" fill="#2b1a0e"/>'
-    + '<ellipse cx="37" cy="23" rx="3" ry="2.3" fill="#2b1a0e"/>'
-    + '<rect x="8" y="40" width="5" height="8" rx="2.5" fill="#b07a44"/><rect x="28" y="40" width="5" height="8" rx="2.5" fill="#b07a44"/>'
-    + '</g>'
-    // robot
-    + '<g class="ag-robot">'
-    + '<g class="ag-ant"><line x1="60" y1="34" x2="60" y2="18" stroke="#9d5cff" stroke-width="4" stroke-linecap="round"/><circle cx="60" cy="14" r="6" fill="#c4a3ff"/></g>'
-    + '<rect x="30" y="34" width="72" height="150" rx="6" fill="none"/>'
+    + '<svg class="ag-mascot" viewBox="0 0 172 200" xmlns="http://www.w3.org/2000/svg">'
+    + '<ellipse cx="86" cy="190" rx="44" ry="7" fill="rgba(0,0,0,.14)"/>'
+    + '<g class="ag-ant"><line x1="86" y1="40" x2="86" y2="24" stroke="#5bb8ff" stroke-width="4" stroke-linecap="round"/><circle cx="86" cy="20" r="6" fill="#5de3ff"/></g>'
     // brazo izquierdo
-    + '<path d="M30 78 Q16 86 18 104" stroke="#8a63d6" stroke-width="9" fill="none" stroke-linecap="round"/>'
-    + '<circle cx="18" cy="106" r="7" fill="#b48bff"/>'
+    + '<path d="M58 120 Q44 128 46 146" stroke="#d3d9ef" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="46" cy="148" r="8" fill="#4c6ef5"/>'
     // cuerpo
-    + '<rect x="30" y="76" width="60" height="58" rx="16" fill="#8a63d6"/>'
-    + '<rect x="40" y="90" width="40" height="30" rx="9" fill="#efe9ff"/>'
-    + '<circle cx="60" cy="105" r="8" fill="#9d5cff"/><circle cx="60" cy="105" r="3.5" fill="#fff"/>'
-    // piernas
-    + '<rect x="44" y="132" width="10" height="18" rx="5" fill="#6f4bc0"/><rect x="66" y="132" width="10" height="18" rx="5" fill="#6f4bc0"/>'
+    + '<rect x="52" y="110" width="68" height="60" rx="26" fill="#eef1fb"/>'
+    + '<path d="M60 120 q26 -13 52 0" stroke="#4c6ef5" stroke-width="5" fill="none" stroke-linecap="round"/>'
+    + '<circle cx="86" cy="147" r="10" fill="#1a2340"/><circle cx="86" cy="147" r="6" fill="#5de3ff"/>'
     // cabeza
-    + '<rect x="34" y="36" width="52" height="44" rx="15" fill="#9d5cff"/>'
-    + '<rect x="40" y="44" width="40" height="28" rx="11" fill="#20143a"/>'
-    + '<ellipse class="ag-eye" cx="52" cy="58" rx="5.5" ry="6.5" fill="#71e0ff"/>'
-    + '<ellipse class="ag-eye" cx="68" cy="58" rx="5.5" ry="6.5" fill="#71e0ff"/>'
-    + '<path d="M50 66 Q60 72 70 66" stroke="#71e0ff" stroke-width="2.6" fill="none" stroke-linecap="round"/>'
-    // mejillas
-    + '<circle cx="42" cy="64" r="3" fill="rgba(255,120,170,.5)"/><circle cx="78" cy="64" r="3" fill="rgba(255,120,170,.5)"/>'
+    + '<rect x="42" y="38" width="88" height="74" rx="34" fill="#f4f6fe"/>'
+    + '<rect x="52" y="52" width="68" height="44" rx="21" fill="#141229"/>'
+    + '<ellipse class="ag-eye" cx="72" cy="74" rx="8.5" ry="12" fill="#5de3ff"/>'
+    + '<ellipse class="ag-eye" cx="100" cy="74" rx="8.5" ry="12" fill="#5de3ff"/>'
+    // pods laterales
+    + '<circle cx="43" cy="76" r="11" fill="#4c6ef5"/><circle cx="129" cy="76" r="11" fill="#4c6ef5"/>'
+    + '<circle cx="43" cy="76" r="4" fill="#5de3ff"/><circle cx="129" cy="76" r="4" fill="#5de3ff"/>'
     // brazo derecho (saluda)
-    + '<g class="ag-arm"><path d="M89 80 Q103 90 103 108" stroke="#8a63d6" stroke-width="9" fill="none" stroke-linecap="round"/><circle class="ag-hand" cx="103" cy="110" r="8" fill="#b48bff"/></g>'
-    + '</g>'
+    + '<g class="ag-arm"><path d="M114 120 Q128 128 126 146" stroke="#d3d9ef" stroke-width="10" fill="none" stroke-linecap="round"/><circle class="ag-hand" cx="126" cy="148" r="8" fill="#4c6ef5"/></g>'
     + '</svg>';
+  var orbitHtml = '<div class="ag-orbit">'
+    + '<div class="ag-orb" style="background:#e50914;animation-delay:0s">N</div>'
+    + '<div class="ag-orb" style="background:#113ccf;animation-delay:-3s">D+</div>'
+    + '<div class="ag-orb" style="background:#7b2ff7;font-size:10px;animation-delay:-6s">Max</div>'
+    + '<div class="ag-orb" style="background:#0064ff;animation-delay:-9s">P+</div>'
+    + '<div class="ag-orb" style="background:#ff5a00;font-size:10px;animation-delay:-12s">ViX</div>'
+    + '</div>';
 
   var wrap = document.createElement('div');
   wrap.className = 'ag-wrap';
   wrap.style.display = 'none';
-  wrap.innerHTML = '<div class="ag-bubble"></div>' + svg;
+  wrap.innerHTML = '<div class="ag-bubble"></div>' + orbitHtml + svg;
   var panel = document.createElement('div');
   panel.className = 'ag-panel';
   panel.innerHTML = ''
@@ -148,8 +138,7 @@
     playT = setTimeout(function () {
       if (!wrap.classList.contains('grabbed')) {
         var r = Math.random();
-        if (r < 0.4) { dog.classList.remove('hop'); void dog.offsetWidth; dog.classList.add('hop'); heart('✨'); }
-        else if (r < 0.7) { mascot.classList.remove('nod'); void mascot.offsetWidth; mascot.classList.add('nod'); }
+        if (r < 0.45) { mascot.classList.remove('nod'); void mascot.offsetWidth; mascot.classList.add('nod'); heart('✨'); }
         else { wave(); }
       }
       playLoop();
@@ -226,6 +215,7 @@
       G3 = robotModel(T); scene3.add(G3);
       var tg = new T.Group(); scene3.add(tg); makeTiles(T, tg);
       is3D = true; mascot.style.display = 'none'; canvas3.style.display = 'block';
+      var ob = wrap.querySelector('.ag-orbit'); if (ob) ob.style.display = 'none';
       lastT = performance.now(); loop3();
       setTimeout(wave3, 500);
     } catch (e) { three3 = false; }
