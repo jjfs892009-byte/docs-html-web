@@ -21,7 +21,8 @@
     + '.ag-foot{display:none;width:100%;box-sizing:border-box;padding:20px 12px 34px;margin-top:10px;flex-direction:column;align-items:center;gap:8px;background:linear-gradient(180deg,rgba(124,58,237,0),rgba(124,58,237,.06))}'
     + '.ag-foot.on{display:flex}'
     + '.ag-foot-hint{font:600 13.5px system-ui,Segoe UI,Roboto,sans-serif;color:#7c3aed;text-align:center;opacity:.95}'
-    + '.ag-wrap{position:relative;flex:0 0 auto;width:172px;height:200px;min-height:200px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}'
+    + '.ag-stage{position:relative;width:100%;max-width:560px;height:216px;flex:0 0 auto}'
+    + '.ag-wrap{position:absolute;left:calc(50% - 86px);top:8px;width:172px;height:200px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}'
     + '.ag-wrap.drag{cursor:grabbing}'
     + '.ag-mascot{position:absolute;inset:0;animation:agFloat 6.5s ease-in-out infinite;transform-origin:50% 90%}'
     + '.ag-wrap.grabbed .ag-mascot{animation:none}'
@@ -114,7 +115,8 @@
   var hint = document.createElement('div');
   hint.className = 'ag-foot-hint';
   hint.textContent = '¿Necesitás ayuda? ¡Tocá a Nico! 👇';
-  foot.appendChild(hint); foot.appendChild(wrap); foot.appendChild(panel);
+  var stage = document.createElement('div'); stage.className = 'ag-stage'; stage.appendChild(wrap);
+  foot.appendChild(hint); foot.appendChild(stage); foot.appendChild(panel);
   function mount() {
     if (!document.body) { document.addEventListener('DOMContentLoaded', mount); return; }
     document.body.appendChild(foot);
@@ -250,22 +252,36 @@
     else arm3.rotation.z += (-.5 - arm3.rotation.z) * .1;
     R3.render(scene3, cam3);
   }
-  // girar arrastrando / tocar para abrir
+  // ---------- arrastrar para MOVER el robot por su espacio (abajo) + tocar para abrir el chat ----------
   (function () {
-    var dx0 = 0, sp0 = 0, mv = false, px = 0;
-    function dn(e) { if (!is3D) return; var p = e.touches ? e.touches[0] : e; drag3 = true; mv = false; px = p.clientX; dx0 = p.clientX; sp0 = spin; canvas3.style.cursor = 'grabbing'; e.stopPropagation(); }
-    function mvf(e) { if (!drag3) return; var p = e.touches ? e.touches[0] : e; var d = p.clientX - dx0; if (Math.abs(d) > 5) mv = true; spin = sp0 + d * .012; spinV = (p.clientX - px) * .012; px = p.clientX; if (e.cancelable) e.preventDefault(); }
-    function up() { if (!drag3) return; drag3 = false; canvas3.style.cursor = 'grab'; if (!mv) { wave3(); toggle(); } }
-    canvas3.addEventListener('mousedown', dn); window.addEventListener('mousemove', mvf); window.addEventListener('mouseup', up);
-    canvas3.addEventListener('touchstart', dn, { passive: true }); window.addEventListener('touchmove', mvf, { passive: false }); window.addEventListener('touchend', up);
+    var dragging = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0;
+    function dn(e) {
+      var p = e.touches ? e.touches[0] : e;
+      dragging = true; moved = false; sx = p.clientX; sy = p.clientY;
+      var r = wrap.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+      ox = r.left - sr.left; oy = r.top - sr.top;
+      wrap.classList.add('drag');
+    }
+    function mv(e) {
+      if (!dragging) return;
+      var p = e.touches ? e.touches[0] : e;
+      var dx = p.clientX - sx, dy = p.clientY - sy;
+      if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
+      if (moved) {
+        var sr = stage.getBoundingClientRect();
+        var nx = Math.max(0, Math.min(sr.width - wrap.offsetWidth, ox + dx));
+        var ny = Math.max(0, Math.min(Math.max(0, sr.height - wrap.offsetHeight), oy + dy));
+        wrap.style.left = nx + 'px'; wrap.style.top = ny + 'px';
+        if (e.cancelable) e.preventDefault();
+      }
+    }
+    function up() {
+      if (!dragging) return; dragging = false; wrap.classList.remove('drag');
+      if (!moved) { wave(); toggle(); } // tocar: saluda y abre/cierra el chat
+    }
+    wrap.addEventListener('mousedown', dn); window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
+    wrap.addEventListener('touchstart', dn, { passive: true }); window.addEventListener('touchmove', mv, { passive: false }); window.addEventListener('touchend', up);
   })();
-
-  // ---------- tocar (en 2D abre el chat / saluda; en 3D el lienzo gira) ----------
-  wrap.addEventListener('click', function (e) {
-    if (is3D) return; // en 3D, el lienzo maneja girar/tocar
-    if (e.target && e.target.classList && e.target.classList.contains('ag-hand')) { wave(); say('¡Hola! 👋😄', 1600); heart('💜'); return; }
-    toggle();
-  });
 
   // ---------- chat ----------
   function addMsg(text, me) {
