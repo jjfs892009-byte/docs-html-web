@@ -254,20 +254,19 @@
   }
   // ---------- arrastrar para MOVER el robot por su espacio (abajo) + tocar para abrir el chat ----------
   (function () {
-    var dragging = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0;
+    var dragging = false, moving = false, sx = 0, sy = 0, lx = 0, ly = 0, ox = 0, oy = 0, t0 = 0;
     function dn(e) {
       var p = e.touches ? e.touches[0] : e;
-      dragging = true; moved = false; sx = p.clientX; sy = p.clientY;
+      dragging = true; moving = false; sx = lx = p.clientX; sy = ly = p.clientY; t0 = Date.now();
       var r = wrap.getBoundingClientRect(), sr = stage.getBoundingClientRect();
       ox = r.left - sr.left; oy = r.top - sr.top;
-      wrap.classList.add('drag');
     }
     function mv(e) {
       if (!dragging) return;
-      var p = e.touches ? e.touches[0] : e;
+      var p = e.touches ? e.touches[0] : e; lx = p.clientX; ly = p.clientY;
       var dx = p.clientX - sx, dy = p.clientY - sy;
-      if (Math.abs(dx) + Math.abs(dy) > 6) moved = true;
-      if (moved) {
+      if (!moving && Math.abs(dx) + Math.abs(dy) > 14) { moving = true; wrap.classList.add('drag'); }
+      if (moving) {
         var sr = stage.getBoundingClientRect();
         var nx = Math.max(0, Math.min(sr.width - wrap.offsetWidth, ox + dx));
         var ny = Math.max(0, Math.min(Math.max(0, sr.height - wrap.offsetHeight), oy + dy));
@@ -277,10 +276,15 @@
     }
     function up() {
       if (!dragging) return; dragging = false; wrap.classList.remove('drag');
-      if (!moved) { wave(); toggle(); } // tocar: saluda y abre/cierra el chat
+      var dist = Math.abs(lx - sx) + Math.abs(ly - sy), dur = Date.now() - t0;
+      // un toque (corto y casi sin movimiento) abre el chat, aunque el dedo se mueva un poquito
+      if (dur < 500 && dist < 30) { wave(); toggle(); }
     }
     wrap.addEventListener('mousedown', dn); window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up);
     wrap.addEventListener('touchstart', dn, { passive: true }); window.addEventListener('touchmove', mv, { passive: false }); window.addEventListener('touchend', up);
+    // el texto también abre el chat (blanco fácil de tocar)
+    hint.style.cursor = 'pointer';
+    hint.addEventListener('click', function () { toggle(true); });
   })();
 
   // ---------- chat ----------
