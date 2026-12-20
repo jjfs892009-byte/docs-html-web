@@ -18,7 +18,7 @@
 
   // ---------- estilos ----------
   var css = ''
-    + '.ag-wrap{position:fixed;z-index:2147483000;right:14px;bottom:14px;width:150px;height:170px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}'
+    + '.ag-wrap{position:fixed;z-index:2147483000;right:10px;bottom:10px;width:172px;height:200px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}'
     + '.ag-wrap.drag{cursor:grabbing}'
     + '.ag-mascot{position:absolute;inset:0;animation:agFloat 6.5s ease-in-out infinite;transform-origin:50% 90%}'
     + '.ag-wrap.grabbed .ag-mascot{animation:none}'
@@ -157,9 +157,9 @@
   }
 
   // ---------- Lucas en 3D (Three.js) con respaldo al SVG ----------
-  var is3D = false, three3 = null, R3, scene3, cam3, G3, arm3, eyes3 = [], raf3 = 0, spin = 0, spinV = 0, drag3 = false, waveT3 = 0, blinkT3 = 0, lastT = 0;
+  var is3D = false, three3 = null, R3, scene3, cam3, G3, arm3, eyes3 = [], orbit3 = [], raf3 = 0, spin = 0, spinV = 0, drag3 = false, waveT3 = 0, blinkT3 = 0, lastT = 0;
   var canvas3 = document.createElement('canvas');
-  canvas3.width = 150; canvas3.height = 184;
+  canvas3.width = 180; canvas3.height = 210;
   canvas3.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:none;cursor:grab';
   function attachCanvas() { if (canvas3.parentNode) return; wrap.appendChild(canvas3); }
   function ensure3D() {
@@ -173,35 +173,45 @@
     document.head.appendChild(s);
   }
   function mat(T, c, ro) { return new T.MeshStandardMaterial({ color: c, roughness: ro === undefined ? 0.6 : ro }); }
-  function lucasModel(T) {
-    var skin = mat(T, 0xf3c58a), hair = mat(T, 0x3a2a1c), shirt = mat(T, 0x7c3aed, .5), pants = mat(T, 0x2e2960), band = mat(T, 0x222634, .4), cup = mat(T, 0x9d5cff, .35), dark = mat(T, 0x20143a, .3), white = mat(T, 0xffffff, .2), cheek = mat(T, 0xff8a8a, .5), mouth = mat(T, 0x7a2f22);
+  function tile3(T, txt, bg) {
+    var cv = document.createElement('canvas'); cv.width = cv.height = 128; var x = cv.getContext('2d');
+    x.fillStyle = bg; var rr = 26, w = 128; x.beginPath(); x.moveTo(rr, 0); x.arcTo(w, 0, w, w, rr); x.arcTo(w, w, 0, w, rr); x.arcTo(0, w, 0, 0, rr); x.arcTo(0, 0, w, 0, rr); x.fill();
+    x.fillStyle = '#fff'; x.font = 'bold 58px system-ui,Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 64, 70);
+    return new T.CanvasTexture(cv);
+  }
+  function makeTiles(T, parent) {
+    var icons = [['N', '#e50914'], ['D+', '#113ccf'], ['Max', '#7b2ff7'], ['P+', '#0064ff'], ['ViX', '#ff5a00'], ['\u25B6', '#00a8e1']];
+    icons.forEach(function (ic) {
+      var sp = new T.Mesh(new T.PlaneGeometry(.62, .62), new T.MeshBasicMaterial({ map: tile3(T, ic[0], ic[1]), transparent: true }));
+      parent.add(sp); orbit3.push(sp);
+    });
+  }
+  function robotModel(T) {
+    var white = mat(T, 0xf6f7fd, .32, .12), blue = mat(T, 0x4c6ef5, .3, .2), blued = mat(T, 0x3a4fc4, .3, .2), visor = mat(T, 0x15122b, .12, .3);
+    var glow = new T.MeshStandardMaterial({ color: 0x44e3ff, emissive: 0x24d3ff, emissiveIntensity: 1.3, roughness: .3 });
     var g = new T.Group();
-    function add(geo, m, x, y, z) { var me = new T.Mesh(geo, m); me.position.set(x, y, z); g.add(me); return me; }
-    var head = add(new T.SphereGeometry(1.15, 36, 36), skin, 0, 1.25, 0); head.scale.set(1, .98, .95);
-    add(new T.SphereGeometry(1.2, 28, 28), hair, 0, 1.55, -.05).scale.set(1.02, .8, 1.05);
-    add(new T.SphereGeometry(1.18, 28, 28), hair, 0, 1.78, .1).scale.set(1, .55, 1);
-    add(new T.SphereGeometry(1.12, 24, 20), hair, 0, 1.5, .5).scale.set(1, .4, .6);
-    add(new T.SphereGeometry(.18, 14, 14), skin, -1.08, 1.2, .1); add(new T.SphereGeometry(.18, 14, 14), skin, 1.08, 1.2, .1);
-    var e1 = add(new T.SphereGeometry(.16, 18, 18), dark, -.4, 1.22, .96), e2 = add(new T.SphereGeometry(.16, 18, 18), dark, .4, 1.22, .96); eyes3 = [e1, e2];
-    add(new T.SphereGeometry(.05, 10, 10), white, -.35, 1.28, 1.08); add(new T.SphereGeometry(.05, 10, 10), white, .45, 1.28, 1.08);
-    add(new T.BoxGeometry(.28, .05, .05), hair, -.4, 1.5, .98).rotation.z = .1; add(new T.BoxGeometry(.28, .05, .05), hair, .4, 1.5, .98).rotation.z = -.1;
-    add(new T.SphereGeometry(.17, 14, 14), cheek, -.72, .98, .82).scale.set(1, .7, .4); add(new T.SphereGeometry(.17, 14, 14), cheek, .72, .98, .82).scale.set(1, .7, .4);
-    add(new T.TorusGeometry(.3, .055, 10, 22, Math.PI), mouth, 0, 1.0, .92).rotation.z = Math.PI;
-    add(new T.TorusGeometry(1.2, .1, 10, 28, Math.PI), band, 0, 1.3, 0);
-    add(new T.CylinderGeometry(.3, .3, .28, 20), cup, -1.2, 1.2, 0).rotation.z = Math.PI / 2; add(new T.CylinderGeometry(.3, .3, .28, 20), cup, 1.2, 1.2, 0).rotation.z = Math.PI / 2;
-    add(new T.CylinderGeometry(.32, .34, .3, 18), skin, 0, .35, 0);
-    add(new T.CylinderGeometry(.62, .78, 1.25, 24), shirt, 0, -.35, 0);
-    add(new T.SphereGeometry(.62, 20, 20), shirt, 0, .25, 0).scale.set(1, .5, .9);
-    add(new T.CapsuleGeometry(.17, .7, 6, 12), shirt, -.82, -.25, 0).rotation.z = .18;
-    add(new T.SphereGeometry(.19, 14, 14), skin, -.95, -.78, 0);
-    arm3 = new T.Group(); arm3.position.set(.72, .05, 0);
-    var ram = new T.Mesh(new T.CapsuleGeometry(.17, .7, 6, 12), shirt); ram.position.set(.1, -.3, 0); arm3.add(ram);
-    var rh = new T.Mesh(new T.SphereGeometry(.19, 14, 14), skin); rh.position.set(.18, -.74, 0); arm3.add(rh);
-    arm3.rotation.z = .1; g.add(arm3);
-    add(new T.CapsuleGeometry(.2, .55, 6, 12), pants, -.3, -1.5, 0); add(new T.CapsuleGeometry(.2, .55, 6, 12), pants, .3, -1.5, 0);
-    add(new T.SphereGeometry(.22, 14, 14), dark, -.3, -1.9, .12).scale.set(1, .7, 1.3); add(new T.SphereGeometry(.22, 14, 14), dark, .3, -1.9, .12).scale.set(1, .7, 1.3);
-    var sh = new T.Mesh(new T.CircleGeometry(1.1, 24), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: .12 })); sh.rotation.x = -Math.PI / 2; sh.position.y = -2.05; g.add(sh);
-    g.position.y = .15; return g;
+    function add(geo, m, x, y, z) { var e = new T.Mesh(geo, m); e.position.set(x, y, z); g.add(e); return e; }
+    add(new T.CylinderGeometry(.06, .06, .3, 12), blue, 0, 2.45, 0);
+    add(new T.SphereGeometry(.17, 18, 18), glow, 0, 2.65, 0);
+    add(new T.SphereGeometry(1.25, 36, 36), white, 0, 1.35, 0).scale.set(1.14, 1, 1.05);
+    add(new T.SphereGeometry(1.0, 32, 32), visor, 0, 1.34, .9).scale.set(1.12, .82, .52);
+    var eL = add(new T.SphereGeometry(.23, 20, 20), glow, -.42, 1.37, 1.44); eL.scale.set(.7, 1.2, .42);
+    var eR = add(new T.SphereGeometry(.23, 20, 20), glow, .42, 1.37, 1.44); eR.scale.set(.7, 1.2, .42); eyes3 = [eL, eR]; eL.userData.sy = 1.2; eR.userData.sy = 1.2;
+    add(new T.CylinderGeometry(.28, .28, .22, 20), blue, -1.33, 1.3, 0).rotation.z = Math.PI / 2;
+    add(new T.CylinderGeometry(.28, .28, .22, 20), blue, 1.33, 1.3, 0).rotation.z = Math.PI / 2;
+    add(new T.SphereGeometry(.12, 14, 14), glow, -1.46, 1.3, 0); add(new T.SphereGeometry(.12, 14, 14), glow, 1.46, 1.3, 0);
+    add(new T.CylinderGeometry(.28, .34, .3, 18), blued, 0, .45, 0);
+    add(new T.SphereGeometry(1.0, 32, 32), white, 0, -.25, 0).scale.set(.95, .98, .92);
+    add(new T.TorusGeometry(.85, .08, 10, 28), blue, 0, -.1, 0).rotation.x = 1.2;
+    add(new T.CircleGeometry(.3, 20), glow, 0, -.2, .9);
+    add(new T.CapsuleGeometry(.16, .5, 6, 12), white, -1.0, -.1, 0).rotation.z = .5;
+    add(new T.SphereGeometry(.2, 14, 14), blue, -1.2, -.55, 0);
+    arm3 = new T.Group(); arm3.position.set(1.0, .1, 0);
+    var am = new T.Mesh(new T.CapsuleGeometry(.16, .5, 6, 12), white); am.position.set(.05, -.28, 0); arm3.add(am);
+    var ah = new T.Mesh(new T.SphereGeometry(.2, 14, 14), blue); ah.position.set(.12, -.56, 0); arm3.add(ah);
+    arm3.rotation.z = -.5; g.add(arm3);
+    var sh = new T.Mesh(new T.CircleGeometry(1.0, 20), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: .14 })); sh.rotation.x = -Math.PI / 2; sh.position.y = -1.5; g.add(sh);
+    g.position.y = .1; return g;
   }
   function build3D() {
     var T = window.THREE; if (!T) { three3 = false; return; }
@@ -209,11 +219,12 @@
       R3 = new T.WebGLRenderer({ canvas: canvas3, antialias: true, alpha: true });
       R3.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       scene3 = new T.Scene();
-      cam3 = new T.PerspectiveCamera(42, 150 / 184, .1, 100); cam3.position.set(0, .4, 7.2); cam3.lookAt(0, .2, 0);
-      scene3.add(new T.AmbientLight(0xffffff, .8));
-      var dl = new T.DirectionalLight(0xffffff, .85); dl.position.set(3, 6, 5); scene3.add(dl);
-      var dl2 = new T.DirectionalLight(0xbfa8ff, .3); dl2.position.set(-4, 2, 3); scene3.add(dl2);
-      G3 = lucasModel(T); scene3.add(G3);
+      cam3 = new T.PerspectiveCamera(42, 180 / 210, .1, 100); cam3.position.set(0, .5, 10); cam3.lookAt(0, .5, 0);
+      scene3.add(new T.AmbientLight(0xffffff, 1.0));
+      var dl = new T.DirectionalLight(0xffffff, .9); dl.position.set(3, 6, 5); scene3.add(dl);
+      var dl2 = new T.DirectionalLight(0x7aa0ff, .4); dl2.position.set(-4, 1, 3); scene3.add(dl2);
+      G3 = robotModel(T); scene3.add(G3);
+      var tg = new T.Group(); scene3.add(tg); makeTiles(T, tg);
       is3D = true; mascot.style.display = 'none'; canvas3.style.display = 'block';
       lastT = performance.now(); loop3();
       setTimeout(wave3, 500);
@@ -224,15 +235,18 @@
     raf3 = requestAnimationFrame(loop3);
     if (!R3 || document.hidden || panel.classList.contains('on') || wrap.style.display === 'none') return;
     var now = performance.now(), dt = Math.min(50, now - lastT) / 1000; lastT = now;
-    if (!drag3) { spinV += (0 - spinV) * .05; spin += spinV + dt * .35; } // gira solito + inercia
+    if (!drag3) { spinV += (0 - spinV) * .05; spin += spinV + dt * .3; } // gira solito + inercia
     G3.rotation.y = spin;
-    G3.position.y = .15 + Math.sin(now / 650) * .07;
+    G3.position.y = .1 + Math.sin(now / 650) * .07;
+    // iconos de plataformas orbitando
+    var ot = now / 1000 * .5;
+    for (var i = 0; i < orbit3.length; i++) { var a = ot + i * (Math.PI * 2 / orbit3.length); var tl = orbit3[i]; tl.position.set(Math.cos(a) * 2.2, .5 + Math.sin(a) * .8, Math.sin(a) * 2.2); tl.lookAt(cam3.position); }
     // parpadeo
-    if (now > blinkT3) { blinkT3 = now + 2600 + Math.random() * 2600; eyes3.forEach(function (e) { e.scale.y = .1; setTimeout(function () { e.scale.y = 1; }, 120); }); }
+    if (now > blinkT3) { blinkT3 = now + 2600 + Math.random() * 2600; eyes3.forEach(function (e) { e.scale.y = .1; setTimeout(function () { e.scale.y = e.userData.sy || 1; }, 120); }); }
     // saludo
     var w = now - waveT3;
-    if (w < 1200) { var p = w / 1200; arm3.rotation.z = -2.1 + Math.sin(p * Math.PI * 4) * .25; }
-    else arm3.rotation.z += (.1 - arm3.rotation.z) * .1;
+    if (w < 1200) { var p = w / 1200; arm3.rotation.z = -1.7 + Math.sin(p * Math.PI * 4) * .3; }
+    else arm3.rotation.z += (-.5 - arm3.rotation.z) * .1;
     R3.render(scene3, cam3);
   }
   // girar arrastrando / tocar para abrir
@@ -318,8 +332,53 @@
   var PROMOS = '🎁 Nuestras promos (¡las mejores de Nicaragua!):\n\n⭐ Combo 380 — ¡24 plataformas! Netflix, Disney+, HBO, Prime y más, por solo C$380/mes. ¡El más vendido! 🏆\n🎬 Combo 180 — 5 plataformas por C$180/mes.\n📺 Una sola cuenta — desde C$120/mes.';
   var SEGURO = '¡Claro que sí! 🔒 Somos Streaming Nicaragua y atendemos a montones de clientes felices. Pagás a cuentas bancarias reales a nombre del negocio y tu acceso se activa al instante. 😊';
 
+  // ---------- bot de películas: sugiere qué ver según el combo ----------
+  var ID380 = 'f1e93b0b-246c-4e2e-884f-0b3d4cf00e37';
+  var IDS180 = ['9686611a-21b6-4982-886f-462699aabee7', '34e740b2-a246-48ed-bf54-6487e87be799', 'b963ba76-b440-4fbd-a354-a3d5aa8b85d0', '32af0068-d7e0-40f9-ad5d-c7ac2b14e475', '94f93328-74c7-4ec8-977b-8aee9d25f18b'];
+  var PLAT_BY_DOC = { '2458ca90-eb62-495e-a3d8-34da4cceacd0': 'Netflix', '5383e2b1-54b5-465c-8370-4a83e0f37d09': 'Disney+', 'd5e7fd2e-85e1-4b15-8b25-2d5349b44e31': 'HBO Max', '6209c00c-3074-45a3-9e28-36d763a8dff5': 'Prime Video', '7fb5dda5-0880-4cca-a705-9d2beead4fb5': 'Paramount+', '8ac2d6ac-9251-41ce-95f2-7e6381bf483b': 'Star+', 'd6c9befe-53f8-4b3a-96f9-f08825c32a86': 'ViX', 'e7634344-26e7-4a20-8b0f-860e56334be1': 'Crunchyroll', 'e7d5fcf0-f830-4cb4-a997-54c297fa7143': 'ESPN', '39ef0433-fef6-458a-a53b-1f97c12bfe8d': 'YouTube Premium', 'c6f8dcd6-321f-4e52-a034-c85c70682047': 'IPTV Smarters', '30a9adac-66a6-47e9-b899-3721a7570332': 'Magis Pro' };
+  var COMBO380 = ['Netflix', 'Disney+', 'HBO Max', 'Prime Video', 'Paramount+', 'ViX', 'Crunchyroll', 'ESPN', 'Flujo TV'];
+  var COMBO180 = ['Netflix', 'Paramount+', 'ViX', 'HBO Max', 'Flujo TV'];
+  var CATALOG = [
+    ['Stranger Things', 'Netflix', 'series'], ['La Casa de Papel', 'Netflix', 'series'], ['Merlina', 'Netflix', 'series'], ['Rebelde', 'Netflix', 'series'], ['El Hoyo', 'Netflix', 'terror'], ['Enola Holmes', 'Netflix', 'accion'],
+    ['The Mandalorian', 'Disney+', 'series'], ['Encanto', 'Disney+', 'ninos'], ['Moana', 'Disney+', 'ninos'], ['Toy Story', 'Disney+', 'ninos'], ['Avatar', 'Disney+', 'accion'],
+    ['The Last of Us', 'HBO Max', 'series'], ['Game of Thrones', 'HBO Max', 'series'], ['Harry Potter', 'HBO Max', 'ninos'], ['Batman', 'HBO Max', 'accion'], ['It', 'HBO Max', 'terror'],
+    ['The Boys', 'Prime Video', 'series'], ['Reacher', 'Prime Video', 'accion'], ['Los Anillos de Poder', 'Prime Video', 'series'],
+    ['Top Gun: Maverick', 'Paramount+', 'accion'], ['Sonic', 'Paramount+', 'ninos'], ['Bob Esponja', 'Paramount+', 'ninos'], ['Scream', 'Paramount+', 'terror'], ['Yellowstone', 'Paramount+', 'series'],
+    ['El Chavo del 8', 'ViX', 'comedia'], ['Novelas y clásicos', 'ViX', 'series'], ['Fútbol en vivo', 'ViX', 'deportes'],
+    ['One Piece', 'Crunchyroll', 'anime'], ['Dragon Ball', 'Crunchyroll', 'anime'], ['Jujutsu Kaisen', 'Crunchyroll', 'anime'], ['Demon Slayer', 'Crunchyroll', 'anime'], ['Naruto', 'Crunchyroll', 'anime'],
+    ['Fútbol y deportes en vivo', 'ESPN', 'deportes'],
+    ['Canales en vivo 24/7', 'Flujo TV', 'series'], ['Partidos de fútbol en vivo', 'Flujo TV', 'deportes'], ['Pelis y series del momento', 'Flujo TV', 'accion']
+  ];
+  var GENRES = [['Acción', 'accion'], ['Comedia', 'comedia'], ['Terror', 'terror'], ['Niños', 'ninos'], ['Anime', 'anime'], ['Series', 'series'], ['Deportes', 'deportes']];
+  function platsForClient() {
+    if (DOCID === ID380) return COMBO380;
+    if (IDS180.indexOf(DOCID) >= 0) return COMBO180;
+    if (PLAT_BY_DOC[DOCID]) return [PLAT_BY_DOC[DOCID]];
+    return COMBO380;
+  }
+  function tiene(d) { return d === ID380 || IDS180.indexOf(d) >= 0 || !!PLAT_BY_DOC[d]; }
+  function movieMenu() {
+    addMsg('¿Qué veo hoy? 🍿', 1);
+    typing(null, '¡Me encanta ayudarte a elegir! 🍿😄 ¿Qué se te antoja hoy?');
+    var cs = [{ label: 'Sorpréndeme ✨', cta: 1, act: suggestMovie.bind(null, '') }];
+    var plats = platsForClient();
+    GENRES.forEach(function (gg) { if (CATALOG.some(function (m) { return m[2] === gg[1] && plats.indexOf(m[1]) >= 0; })) cs.push({ label: gg[0], act: suggestMovie.bind(null, gg[1]) }); });
+    setChips(cs.concat(base()));
+  }
+  function suggestMovie(genre) {
+    var plats = platsForClient();
+    var pool = CATALOG.filter(function (m) { return plats.indexOf(m[1]) >= 0 && (!genre || m[2] === genre); });
+    if (!pool.length) pool = CATALOG.filter(function (m) { return plats.indexOf(m[1]) >= 0; });
+    if (!pool.length) pool = CATALOG;
+    var pick = pool[Math.floor(Math.random() * pool.length)];
+    typing(null, '🍿 ¡Hoy te recomiendo «' + pick[0] + '»!\nLa podés ver en ' + pick[1] + (tiene(DOCID) ? ', que tenés en tu servicio 😄🎉' : ' 😄') + ' ¡Que la disfrutes!');
+    setChips([{ label: 'Otra 🎬', cta: 1, act: suggestMovie.bind(null, genre) }, { label: 'Cambiar tipo 🎭', act: movieMenu }].concat(base()));
+    playLoop();
+  }
+
   function base(extra) {
     var c = [
+      { label: '¿Qué veo hoy? 🍿', act: movieMenu },
       { label: '¿Cómo pago? 💳', act: ans.bind(null, 'pago') },
       { label: 'Promociones 🎁', act: ans.bind(null, 'promos') },
       { label: '¿Es seguro? 🔒', act: ans.bind(null, 'seguro') },
