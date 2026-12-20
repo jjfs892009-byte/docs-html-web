@@ -326,6 +326,19 @@
     return COMBO380;
   }
   function tiene(d) { return d === ID380 || IDS180.indexOf(d) >= 0 || !!PLAT_BY_DOC[d]; }
+  function comboInfo() {
+    if (DOCID === ID380) return { name: 'Combo 380', tag: '24 plataformas', price: 'C$380/mes', plats: COMBO380, pitch: '¡Tenés el combo más completo! 🤩 24 plataformas en una sola: Netflix, Disney+, HBO Max, Prime Video, Paramount+, ViX, Crunchyroll, ESPN y muchas más, por solo C$380 al mes. Pelis, series, anime, deportes y TV en vivo… ¡todo sin límites y para toda la familia!' };
+    if (IDS180.indexOf(DOCID) >= 0) return { name: 'Combo 180', tag: '5 plataformas', price: 'C$180/mes', plats: COMBO180, pitch: '¡Un combazo! 😍 5 plataformas: Netflix, Paramount+, ViX, HBO y Flujo TV con canales en vivo, por solo C$180 al mes. Pelis, series y TV en vivo para disfrutar cada día.' };
+    if (PLAT_BY_DOC[DOCID]) { var p = PLAT_BY_DOC[DOCID]; return { name: p, tag: '1 cuenta', price: 'C$120/mes', plats: [p], pitch: '¡Tenés tu cuenta de ' + p + ' por solo C$120 al mes! 🍿 Para disfrutar ' + p + ' cuando quieras, donde quieras.' }; }
+    return null;
+  }
+  function comboPitch() {
+    var ci = comboInfo(); if (!ci) { ans('promos'); return; }
+    addMsg('Cuéntame del ' + ci.name, 1);
+    typing(null, '🎁 ' + ci.name + ' · ' + ci.price + '\n\n' + ci.pitch + '\n\nIncluye: ' + ci.plats.join(', ') + '.');
+    var cs = currentCtx() === 'activo' ? [{ label: '¿Qué veo hoy? 🍿', cta: 1, act: movieMenu }] : [{ label: 'Activar ahora 🚀', cta: 1, act: goPay }];
+    setChips(cs.concat(base()));
+  }
   function movieMenu() {
     addMsg('¿Qué veo hoy? 🍿', 1);
     typing(null, '¡Me encanta ayudarte a elegir! 🍿😄 ¿Qué se te antoja hoy?');
@@ -370,10 +383,20 @@
   function startChat() {
     if (started) return; started = true;
     var ctx = currentCtx();
-    var hi, extra = null;
-    if (ctx === 'suspendido') { hi = '¡Hola! 👋 Soy Nico 🤖\nVi que tu servicio está en pausa… ¡pero tranquilo! Reactivarlo toma menos de 2 minutos y volvés a ver todo 😄'; }
-    else if (ctx === 'pago') { hi = '¡Hola! 👋 Soy Nico 🤖\nTe acompaño para activar tu plan. ¡Es rapidísimo! 🚀'; }
-    else if (ctx === 'activo') { hi = '¡Hola! 👋 Soy Nico 🤖\n¿Querés que te recomiende algo bueno para ver hoy? 🍿'; extra = [{ label: '¿Qué veo hoy? 🍿', act: movieMenu }]; }
+    var hi, extra = null; var ci = comboInfo();
+    if (ctx === 'suspendido') {
+      hi = '¡Hola! 👋 Soy Nico 🤖\n' + (ci ? 'Vi que tu ' + ci.name + ' (' + ci.tag + ') está en pausa 😮 ¡Con todo lo que trae, no te lo podés perder! Reactivarlo toma menos de 2 minutos y volvés a ver todo 😄' : 'Vi que tu servicio está en pausa… ¡pero tranquilo! Reactivarlo toma menos de 2 minutos y volvés a ver todo 😄');
+      if (ci) extra = [{ label: 'Cuéntame del ' + ci.name + ' 🎁', act: comboPitch }];
+    }
+    else if (ctx === 'pago') {
+      hi = '¡Hola! 👋 Soy Nico 🤖\n' + (ci ? '¡Excelente elección con el ' + ci.name + '! ' + ci.pitch.split('\n')[0] + '\nTe ayudo a activarlo rapidísimo 🚀' : 'Te acompaño para activar tu plan. ¡Es rapidísimo! 🚀');
+      if (ci) extra = [{ label: '¿Qué incluye? 🎁', act: comboPitch }];
+    }
+    else if (ctx === 'activo') {
+      hi = '¡Hola! 👋 Soy Nico 🤖\n' + (ci ? '¡Qué bueno tenerte con el ' + ci.name + '! 🎉 ' : '') + '¿Querés que te recomiende algo bueno para ver hoy? 🍿';
+      extra = [{ label: '¿Qué veo hoy? 🍿', act: movieMenu }];
+      if (ci) extra.push({ label: 'Mi ' + ci.name + ' 🎁', act: comboPitch });
+    }
     else if (ctx === 'tienda') { hi = '¡Hola! 👋 Soy Nico 🤖\n¿Buscás Netflix, Disney o un combo con todo? Te ayudo a elegir 😄'; extra = [{ label: 'Ver combos 🎁', act: ans.bind(null, 'promos') }, { label: 'Una plataforma 🎬', act: ans.bind(null, 'sueltas') }]; }
     else { hi = '¡Hola! 👋 Soy Nico 🤖 ¿En qué te ayudo?'; }
     typing(null, hi);
