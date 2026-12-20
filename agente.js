@@ -444,7 +444,7 @@
   // modo demo por enlace: ?agente=suspendido | pago | tienda (para ver cómo queda)
   var forced = '';
   try { forced = new URLSearchParams(location.search).get('agente') || ''; } catch (e) {}
-  if (forced === 'suspendido') { window.Agente.suspendido(DOCID); setTimeout(function () { toggle(true); }, 1300); }
+  if (forced === 'suspendido') { window.Agente.suspendido(DOCID); }
   else if (forced === 'pago') { window.Agente.pago(DOCID); }
   else if (forced === 'tienda') { window.Agente.tienda(); }
   else if (seg === 'contratar') window.Agente.pago(DOCID);
