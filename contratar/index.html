@@ -129,7 +129,7 @@ label.f input:focus{outline:2px solid #f6c453;border-color:transparent}
       <div class="info"><b>Combo 380</b><small>C$380 al mes · 24 plataformas</small></div>
       <button class="btn red pick">Contratar 380</button>
     </article>
-    <article class="combo" data-id="94f93328-74c7-4ec8-977b-8aee9d25f18b">
+    <article class="combo" data-id="9686611a-21b6-4982-886f-462699aabee7">
       <button class="poster" data-img="../ver/img/combo-180.jpg" aria-label="Ver Combo 180 en grande"><img src="../ver/img/combo-180-mini.jpg" alt="Combo 180" width="440" height="586" decoding="async"><span class="ver"><svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>Ver</span><span class="chk">✓</span></button>
       <div class="info"><b>Combo 180</b><small>C$180 al mes · Netflix, HBO, ViX, Paramount+ e IPTV</small></div>
       <button class="btn red pick">Contratar 180</button>
@@ -173,7 +173,9 @@ label.f input:focus{outline:2px solid #f6c453;border-color:transparent}
 <script>
 (function () {
   var SB = 'https://gkxydngfjjhsrvsmfjeg.supabase.co', KEY = 'sb_publishable_lRBSauR5Bjxr0TPKxe1Jdg__ezKB-_f', FN = SB + '/functions/v1/hd-pagos', WA = '50588449696';
-  var COMBOS = {"f1e93b0b-246c-4e2e-884f-0b3d4cf00e37": {"name": "Combo 380", "nio": 380, "usd": 10, "img": "combo-380"}, "32af0068-d7e0-40f9-ad5d-c7ac2b14e475": {"name": "Combo 180", "nio": 180, "usd": 5, "img": "combo-180"}, "94f93328-74c7-4ec8-977b-8aee9d25f18b": {"name": "Combo 180", "nio": 180, "usd": 5, "img": "combo-180"}};
+  var COMBOS = {"f1e93b0b-246c-4e2e-884f-0b3d4cf00e37": {"name": "Combo 380", "nio": 380, "usd": 10, "img": "combo-380"}, "32af0068-d7e0-40f9-ad5d-c7ac2b14e475": {"name": "Combo 180", "nio": 180, "usd": 5, "img": "combo-180"}, "94f93328-74c7-4ec8-977b-8aee9d25f18b": {"name": "Combo 180", "nio": 180, "usd": 5, "img": "combo-180"}, "9686611a-21b6-4982-886f-462699aabee7": {"name": "Combo 180", "nio": 180, "usd": 5, "img": "combo-180"}};
+  // cuenta que se le da a quien contrata el Combo 180 por primera vez (la más nueva: Combo 180 cuenta 05)
+  var CUR180 = '9686611a-21b6-4982-886f-462699aabee7';
   var $ = function (s) { return document.querySelector(s); };
   var st = { combo: null, cf: null, cb: null, vo: null };
   var toast = function (t) { var e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { e.style.display = 'none'; }, 2200); };
@@ -191,7 +193,7 @@ label.f input:focus{outline:2px solid #f6c453;border-color:transparent}
   function pick(id, scroll) {
     var c = COMBOS[id]; if (!c) return;
     st.combo = id;
-    document.querySelectorAll('.combo').forEach(function (a) { a.classList.toggle('on', a.getAttribute('data-id') === id); });
+    document.querySelectorAll('.combo').forEach(function (a) { var k = COMBOS[a.getAttribute('data-id')]; a.classList.toggle('on', !!k && k.name === c.name); });
     $('#chosen').classList.remove('none');
     $('.chosen img').hidden = false;
     $('#change').textContent = 'Cambiar';
@@ -311,9 +313,18 @@ label.f input:focus{outline:2px solid #f6c453;border-color:transparent}
       var path = uid + '/' + Date.now() + '-' + rid() + '.' + ext(vo);
       await upload(path, vo, tok);
       prog('Verificando el pago… (puede tardar hasta 1 minuto)', 0.7);
-      var r = await call('/functions/v1/hd-pagos', { action: 'submit', doc_id: st.combo, months: 1, method: '', image_path: path, ocr_text: '', phone: phone, client_name: name }, tok);
+      // si ya tiene ese combo (renovación), se paga su misma cuenta; si es nuevo en el 180, se le da la cuenta 05
+      var target = st.combo, cn = COMBOS[st.combo].name;
+      try {
+        var cr = await call('/functions/v1/hd-pagos', { action: 'combos' }, tok);
+        var own = ((cr.ok && cr.d && cr.d.combos) || []).filter(function (x) { return x.owned && x.name === cn; });
+        own.sort(function (a, b) { return ((a.expired ? 1 : 0) - (b.expired ? 1 : 0)) || ((b.expires_at ? Date.parse(b.expires_at) : 0) - (a.expires_at ? Date.parse(a.expires_at) : 0)); });
+        if (own.length) target = own[0].doc_id;
+        else if (cn === 'Combo 180') target = CUR180;
+      } catch (e) { if (cn === 'Combo 180') target = CUR180; }
+      var r = await call('/functions/v1/hd-pagos', { action: 'submit', doc_id: target, months: 1, method: '', image_path: path, ocr_text: '', phone: phone, client_name: name }, tok);
       if (!r.ok || r.d.error) throw new Error(msg(r.d, r.status));
-      var p = r.d.payment || {}, c = COMBOS[st.combo];
+      var p = r.d.payment || {}, c = COMBOS[target] || COMBOS[st.combo];
       if (p.status === 'aprobado') {
         modal('<div class="big">✅</div><h3>¡Pago aprobado!</h3><p>Su <b>' + c.name + '</b> ya está activo hasta el <b>' + fmt(p.new_expires) + '</b>.</p><p>Entre con su correo <b>' + email + '</b> para ver sus cuentas.</p><a class="btn red" href="../ver/">Abrir mi combo</a>');
       } else {

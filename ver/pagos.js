@@ -175,7 +175,7 @@ const Pagos = {
       catch (e) { body.innerHTML = `<div class="empty"><h3>No se pudo cargar</h3><p>${esc(e.message)}</p></div>`; return; }
     }
     // 180: hay dos cuentas (anterior y nueva). Cada cliente ve solo una.
-    const LEG180 = '32af0068-d7e0-40f9-ad5d-c7ac2b14e475', NEW180 = '94f93328-74c7-4ec8-977b-8aee9d25f18b';
+    const LEG180 = '32af0068-d7e0-40f9-ad5d-c7ac2b14e475', NEW180 = '94f93328-74c7-4ec8-977b-8aee9d25f18b', CUR180 = '9686611a-21b6-4982-886f-462699aabee7';
     const ownsLeg = this.combos.some((c) => c.doc_id === LEG180 && c.owned);
     this.combos = this.combos.filter((c) => c.doc_id === LEG180 ? c.owned : (c.doc_id === NEW180 ? !ownsLeg : true));
     // Renovar fácil: aquí solo el Combo 180 y el Combo 380. Las plataformas sueltas se contratan en la Tienda.
@@ -184,6 +184,17 @@ const Pagos = {
     const cPrice = (x) => (x.prices && x.prices.NIO) || x.price || 0;
     this.combos = this.combos.filter((x) => isCombo(x) || x.owned || (preview && x.doc_id === docId))
       .sort((a, b) => (isCombo(b) - isCombo(a)) || (cPrice(a) - cPrice(b)));
+    // Una sola tarjeta por combo: si el cliente ya tiene uno (p. ej. otra cuenta del 180), ve solo el suyo;
+    // si no lo tiene, ve la cuenta más nueva (Combo 180 cuenta 05), que es la que se le da al contratar.
+    const dueMs = (x) => (x.expires_at ? new Date(x.expires_at).getTime() : 0);
+    const oneOf = (list) => {
+      const own = list.filter((x) => x.owned);
+      if (own.length) return own.sort((a, b) => ((!!a.expired) - (!!b.expired)) || (dueMs(b) - dueMs(a)))[0];
+      return list.find((x) => x.doc_id === CUR180) || list.find((x) => x.doc_id === docId) || list[0];
+    };
+    const byName = new Map();
+    for (const x of this.combos) { const k = isCombo(x) ? String(x.name).trim().toLowerCase() : 'doc:' + x.doc_id; if (!byName.has(k)) byName.set(k, []); byName.get(k).push(x); }
+    this.combos = [...byName.values()].map(oneOf);
     if (!this.combos.length) {
       body.innerHTML = `<div class="empty"><h3>Sin combos para pagar aquí</h3><p>Escríbanos por WhatsApp y le ayudamos a renovar.</p><button class="btn-filled wa">${ic('chat')} WhatsApp</button></div>`;
       $('.wa', body).addEventListener('click', () => openWa(PAY_WA, 'Hola, quiero renovar mi servicio.'));
