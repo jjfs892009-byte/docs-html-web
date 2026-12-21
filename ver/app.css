@@ -648,6 +648,13 @@ html.dark .pp-status.new { background: #4a3000; color: #ffdcae; }
 .pp-cname b { font-size: 15px; }
 .pp-cname small { font-size: 12px; color: var(--on-2); }
 .pp-combo.on .pp-cname { background: linear-gradient(90deg, rgba(198,40,40,.14), rgba(46,125,50,.14)); }
+.pp-tienda { display: flex; align-items: center; gap: 12px; width: calc(100% - 32px); margin: 14px 16px 4px; padding: 14px 16px; border: 2px solid #f6c453; border-radius: 18px; background: linear-gradient(90deg, rgba(198,40,40,.12), rgba(46,125,50,.12)), var(--surface-2); color: var(--on); text-align: left; font: inherit; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.pp-tienda:active { transform: scale(.98); }
+.pp-tienda em { font-style: normal; font-size: 26px; line-height: 1; }
+.pp-tienda span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.pp-tienda b { font-size: 17px; font-weight: 800; }
+.pp-tienda small { font-size: 13px; color: var(--on-2); margin-top: 2px; }
+.pp-tienda i { font-style: normal; font-size: 28px; line-height: 1; color: #f6c453; }
 .pp-total { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; margin: 0 16px 12px; padding: 12px 16px; border-radius: 16px; background: var(--surface-2); }
 .pp-total span { font-size: 14px; color: var(--on-2); flex: 1 0 100%; }
 .pp-total b { font-size: 28px; font-weight: 800; color: #c62828; }

@@ -178,6 +178,12 @@ const Pagos = {
     const LEG180 = '32af0068-d7e0-40f9-ad5d-c7ac2b14e475', NEW180 = '94f93328-74c7-4ec8-977b-8aee9d25f18b';
     const ownsLeg = this.combos.some((c) => c.doc_id === LEG180 && c.owned);
     this.combos = this.combos.filter((c) => c.doc_id === LEG180 ? c.owned : (c.doc_id === NEW180 ? !ownsLeg : true));
+    // Renovar fácil: aquí solo el Combo 180 y el Combo 380. Las plataformas sueltas se contratan en la Tienda.
+    // (Si el cliente ya tiene una plataforma suelta, la sigue viendo aquí para poder renovarla.)
+    const isCombo = (x) => /^combo\s*(180|380)\b/i.test(String(x.name || '').trim());
+    const cPrice = (x) => (x.prices && x.prices.NIO) || x.price || 0;
+    this.combos = this.combos.filter((x) => isCombo(x) || x.owned || (preview && x.doc_id === docId))
+      .sort((a, b) => (isCombo(b) - isCombo(a)) || (cPrice(a) - cPrice(b)));
     if (!this.combos.length) {
       body.innerHTML = `<div class="empty"><h3>Sin combos para pagar aquí</h3><p>Escríbanos por WhatsApp y le ayudamos a renovar.</p><button class="btn-filled wa">${ic('chat')} WhatsApp</button></div>`;
       $('.wa', body).addEventListener('click', () => openWa(PAY_WA, 'Hola, quiero renovar mi servicio.'));
@@ -210,6 +216,7 @@ const Pagos = {
           <span class="pp-check">${ic('check')}</span>
           ${x.poster ? `<span class="pp-zoom" data-img="${esc(x.poster)}" role="button">${ic('eye')}Ver</span>` : ''}
           <span class="pp-cname"><b>${esc(x.name)}</b><small>${money(priceOf(x, 'NIO'), 'NIO')} al mes${x.owned ? ' · Su combo' : ''}</small></span></button>`).join('')}</div>
+        <button class="pp-tienda"><em aria-hidden="true">🛒</em><span><b>Tienda</b><small>¿Quiere una plataforma suelta? Contrátela aquí</small></span><i aria-hidden="true">›</i></button>
         ${step('Pague a una de las cuentas')}
         <div class="pp-total"><span>Total a pagar · 1 mes</span><b>${money(nio * m, 'NIO')}</b>${usd ? `<small>ó ${money(usd * m, 'USD')}</small>` : ''}<em>${ic('bolt')}Si paga ahora, su combo vence el <b>${esc(fmtDay(this.newDue(c, m)))}</b></em></div>
         ${bank ? `<button class="pp-bank" data-img="${esc(bank)}"><img src="${esc(bank.replace(/\.jpg$/, '-mini.jpg'))}" alt="Cuentas bancarias" loading="lazy" decoding="async"><span>${ic('search')} Toque para ver grande</span></button>` : ''}
@@ -248,6 +255,7 @@ const Pagos = {
       onFile('input.vou', 'file');
       $('.pay-send', body).addEventListener('click', () => preview ? snack('Vista previa: aquí el cliente sube su comprobante y se activa. No se envía nada.', 3500) : this.send(st, body, L));
       $('.pp-wa', body).addEventListener('click', () => openWa(PAY_WA, `Hola, quiero contratar el ${c.name}.`));
+      $('.pp-tienda', body).addEventListener('click', () => (preview ? snack('Vista previa: aquí el cliente abre la Tienda.') : Native.openExternal(typeof TIENDA_URL !== 'undefined' ? TIENDA_URL : 'https://jjfs892009-byte.github.io/docs-html-web/tienda/')));
       $('.pp-share', body).addEventListener('click', () => Native.shareText(`🎄 *Streaming Nicaragua*\nVea los combos y contrate aquí:\n${typeof CONTRACT_URL !== 'undefined' ? CONTRACT_URL : ''}\n\n💬 WhatsApp: https://wa.me/505${PAY_WA.replace(/^505/, '')}`));
     };
     draw();

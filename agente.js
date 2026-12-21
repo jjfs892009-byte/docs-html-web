@@ -66,7 +66,12 @@
     + '.ag-chip.cta{background:#7c3aed;color:#fff}'
     + '.ag-chip:active{transform:scale(.96)}'
     + '.ag-flash{animation:agFlash 1.4s ease 2}'
-    + '@keyframes agFlash{0%,100%{box-shadow:0 0 0 0 rgba(124,58,237,0)}50%{box-shadow:0 0 0 5px rgba(124,58,237,.45)}}';
+    + '@keyframes agFlash{0%,100%{box-shadow:0 0 0 0 rgba(124,58,237,0)}50%{box-shadow:0 0 0 5px rgba(124,58,237,.45)}}'
+    // en la cuenta del cliente (ver/): Nico va en el espacio que queda al final del documento, sin tapar nada
+    + '.ag-clip{position:absolute;left:0;right:0;top:0;height:0;overflow:hidden;pointer-events:none;z-index:1}'
+    + '.ag-foot.ride{position:absolute;left:0;right:0;top:100000px;margin:0;pointer-events:none;background:none}'
+    + '.ag-foot.ride .ag-wrap,.ag-foot.ride .ag-foot-hint{pointer-events:auto}'
+    + '.ag-panel.float{position:fixed;left:0;right:0;margin:0 auto;bottom:calc(52px + env(safe-area-inset-bottom,0px));width:calc(100% - 16px);max-width:380px;max-height:min(70vh,560px);z-index:40}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   // ---------- robot + perrito (SVG) ----------
@@ -378,13 +383,20 @@
     playLoop();
   }
 
+  function hablarJavier() {
+    var t = 'Hola Javier, necesito ayuda con mi servicio' + (comboInfo() ? ' (' + comboInfo().name + ')' : '') + '.';
+    var url = 'https://wa.me/' + WA + '?text=' + encodeURIComponent(t);
+    var w = null; try { w = window.open(url, '_blank'); } catch (e) {}
+    if (!w) location.href = url;
+  }
   function base(extra) {
     var c = [
       { label: '¿Qué veo hoy? 🍿', act: movieMenu },
       { label: '¿Cómo pago? 💳', act: ans.bind(null, 'pago') },
       { label: 'Promociones 🎁', act: ans.bind(null, 'promos') },
       { label: '¿Es seguro? 🔒', act: ans.bind(null, 'seguro') },
-      { label: 'Ya pagué ✅', act: ans.bind(null, 'yapague') }
+      { label: 'Ya pagué ✅', act: ans.bind(null, 'yapague') },
+      { label: 'Escribirle a Javier 💬', act: hablarJavier }
     ];
     return extra ? extra.concat(c) : c;
   }
@@ -429,7 +441,7 @@
     var on = force === undefined ? !panel.classList.contains('on') : force;
     panel.classList.toggle('on', on);
     hint.style.display = on ? 'none' : '';
-    if (on) { startChat(); setTimeout(function () { try { panel.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }, 60); }
+    if (on) { startChat(); if (!panel.classList.contains('float')) setTimeout(function () { try { panel.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} }, 60); }
   }
   panel.querySelector('.ag-x').addEventListener('click', function () { toggle(false); });
 
@@ -442,14 +454,51 @@
     io.observe(foot);
   }
 
+  // ---------- cuenta del cliente: el documento va dentro de un marco con su propio scroll ----------
+  // El marco deja un espacio vacío al final y avisa dónde está (hdAgTail); Nico se dibuja justo ahí,
+  // así queda al final de la página y nunca tapa las tarjetas. El chat se abre como ventanita abajo.
+  var clip = document.createElement('div'); clip.className = 'ag-clip';
+  var rideFrame = null;
+  function ride(host) {
+    if (clip.parentNode !== host) host.appendChild(clip);
+    if (foot.parentNode !== clip) clip.appendChild(foot);
+    foot.classList.add('ride');
+    if (panel.parentNode !== document.body) { document.body.appendChild(panel); panel.classList.add('float'); }
+  }
+  function place(fr, y) {
+    clip.style.top = fr.offsetTop + 'px';
+    clip.style.height = fr.offsetHeight + 'px';
+    foot.style.top = y + 'px';
+  }
+  window.addEventListener('message', function (e) {
+    var d = e.data; if (!d || typeof d.hdAgTail !== 'number' || !isFinite(d.hdAgTail)) return;
+    if (currentCtx() !== 'activo' || !foot.classList.contains('on')) return;
+    var host = document.getElementById('doc-body'); if (!host) return;
+    var fr = null, fs = host.getElementsByTagName('iframe');
+    for (var i = 0; i < fs.length; i++) if (fs[i].contentWindow === e.source) fr = fs[i];
+    if (!fr) return;
+    rideFrame = fr; ride(host); place(fr, d.hdAgTail);
+  });
+  // si el cliente sale de la cuenta con el chat abierto, se cierra
+  setInterval(function () {
+    if (!panel.classList.contains('float') || !panel.classList.contains('on')) return;
+    if (!clip.isConnected || !clip.offsetParent) toggle(false);
+  }, 800);
+  window.addEventListener('resize', function () { if (rideFrame && rideFrame.isConnected) { clip.style.top = rideFrame.offsetTop + 'px'; clip.style.height = rideFrame.offsetHeight + 'px'; } });
+
   // ---------- API pública ----------
   function show(ctx, docId) {
     if (ctx) window.AGENTE_CTX = ctx;
     if (docId) DOCID = docId;
     // ubicar el footer al final del contenido que corresponde (sin tapar nada)
     try {
-      var host = (ctx === 'activo' && document.getElementById('doc-body')) ? document.getElementById('doc-body') : document.body;
-      if (host && foot.parentNode !== host) host.appendChild(foot);
+      var db = ctx === 'activo' ? document.getElementById('doc-body') : null;
+      if (db) ride(db);
+      else {
+        foot.classList.remove('ride'); panel.classList.remove('float');
+        if (panel.parentNode !== foot) foot.appendChild(panel);
+        if (foot.parentNode !== document.body) document.body.appendChild(foot);
+      }
     } catch (e) {}
     foot.classList.add('on');
     playLoop();

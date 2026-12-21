@@ -639,7 +639,10 @@ function linkify(d) {
   return count;
 }
 
-async function buildViewerHtml(html) {
+// espacio al final del documento para el muñequito (Nico): el documento avisa dónde está ese espacio y el robot se pinta ahí, sin tapar nada
+const AG_TAIL_H = 300;
+const AG_TAIL_SCRIPT = `(function(){var t=document.getElementById('hd-ag-tail');if(!t)return;var last=null,q=0;function send(){q=0;var y=Math.round(t.getBoundingClientRect().top);if(y===last)return;last=y;try{parent.postMessage({hdAgTail:y},'*');}catch(e){}}function req(){if(!q){q=1;(window.requestAnimationFrame||setTimeout)(send);}}addEventListener('scroll',req,{passive:true});addEventListener('resize',req);addEventListener('load',req);document.addEventListener('scroll',req,{passive:true,capture:true});setInterval(req,400);req();})();`;
+async function buildViewerHtml(html, opt = {}) {
   const d = parseHtml(html);
   linkify(d);
   await resolveMedia(d);
@@ -653,6 +656,12 @@ async function buildViewerHtml(html) {
   for (const v of $$('video', d)) { v.setAttribute('preload', 'metadata'); v.setAttribute('controlsList', 'nodownload'); v.setAttribute('disablePictureInPicture', ''); v.setAttribute('playsinline', ''); if (!v.hasAttribute('controls')) v.setAttribute('controls', ''); }
   const st = d.createElement('style'); st.textContent = PROTECT_STYLE; d.head.appendChild(st);
   const sc = d.createElement('script'); sc.textContent = PROTECT_SCRIPT; d.body.appendChild(sc);
+  if (opt.agTail) {
+    const tail = d.createElement('div'); tail.id = 'hd-ag-tail'; tail.setAttribute('aria-hidden', 'true');
+    tail.style.cssText = `display:block;clear:both;width:100%;height:${AG_TAIL_H}px;margin:0;padding:0;border:0;background:transparent;pointer-events:none`;
+    d.body.appendChild(tail);
+    const ts = d.createElement('script'); ts.textContent = AG_TAIL_SCRIPT; d.body.appendChild(ts);
+  }
   return serialize(d);
 }
 
@@ -3208,7 +3217,7 @@ const Doc = {
     this.renderTop();
     $('#fmt-bar').hidden = true;
     const body = $('#doc-body');
-    const html = await buildViewerHtml(this.d.content);
+    const html = await buildViewerHtml(this.d.content, { agTail: this.role !== 'propietario' && !!window.Agente });
     body.innerHTML = '';
     body.classList.add('has-bar');
     body.appendChild(el(`<div class="upd-bar"><span class="upd-face" aria-hidden="true">😊</span><span class="upd-txt"></span></div>`));
@@ -3263,8 +3272,9 @@ const Doc = {
   watermark(s) {
     const body = $('#doc-body'); if (!body || !this.frame) return;
     const name = (s && s.client_name) || Auth.name || '';
-    const phone = s && s.phone ? fmtPhone(s.phone) : '';
-    const text = [name && name !== Auth.email ? name : '', phone, !phone ? Auth.email : ''].filter(Boolean).join(' · ') || Auth.email;
+    // el número de la marca de agua es siempre el del negocio (Javier), no el del cliente
+    const phone = fmtPhone(normPhone(PAY_PHONE));
+    const text = [name && name !== Auth.email ? name : '', phone].filter(Boolean).join(' · ');
     let wm = $('.watermark', body);
     if (!wm) { wm = el('<div class="watermark" aria-hidden="true"></div>'); body.appendChild(wm); }
     wm.style.backgroundImage = watermarkBg(text);
