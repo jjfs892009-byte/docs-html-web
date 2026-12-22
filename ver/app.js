@@ -269,6 +269,7 @@ const P = {
   drop: 'M7 10l5 5 5-5z',
   lock: 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z',
   eye: 'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z',
+  clock: 'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z',
   logout: 'M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z',
   key: 'M12.65 10A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z',
   inbox: 'M19 3H4.99c-1.11 0-1.98.89-1.98 2L3 19c0 1.1.88 2 1.99 2H19c1.1 0 2-.9 2-2V5c0-1.11-.9-2-2-2zm0 12h-4c0 1.66-1.35 3-3 3s-3-1.34-3-3H4.99V5H19v10z',
@@ -2936,7 +2937,7 @@ function openShare(d, onChange) {
     sub: 'Elige quién y cuántos pueden usarla',
     items: [
       { icon: 'eye', label: 'Una persona · solo ver', sub: 'Recomendado: registras su nombre y celular', onClick: createKey('lector', 1) },
-      { icon: 'eye', label: 'Prueba 2 h · solo ver', sub: 'Acceso por 2 horas; se cierra solo y le avisás por WhatsApp', onClick: createKey('lector', 1, true) },
+      { icon: 'clock', label: 'Prueba 2 h · solo ver', sub: 'Acceso por 2 horas; se cierra solo y le avisás por WhatsApp', onClick: createKey('lector', 1, true) },
       { icon: 'edit', label: 'Una persona · ver y editar', onClick: createKey('editor', 1) },
       { icon: 'people', label: 'Hasta 10 personas · solo ver', onClick: createKey('lector', 10) },
       { icon: 'people', label: 'Sin límite · solo ver', sub: 'Cualquiera que tenga la clave', onClick: createKey('lector', 0) },
