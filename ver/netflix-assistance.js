@@ -69,7 +69,7 @@ function openNetflixMailbox() {
   $('.full-top .icon-btn',root).addEventListener('click',()=>layer.close());
   const box=$('.nf-mail',root);
   box.style.cssText='max-width:480px;margin:auto;padding:24px 16px;display:grid;gap:14px';
-  box.innerHTML='<div style="font-size:13px;color:#e50914;font-weight:800;letter-spacing:1.5px">NETFLIX · ADMINISTRACIÓN</div><h2 style="margin:0">Recepción de correo</h2><p style="color:var(--on-2);margin:0">El recuento se actualiza cada minuto mientras este panel permanezca abierto. No lee mensajes ni muestra códigos, asuntos o enlaces.</p><div class="bot-card" role="status" aria-live="polite"><b class="nf-mail-state">Comprobando conexión…</b><div class="nf-mail-count" style="font-size:34px;font-weight:800;margin-top:8px" hidden></div><p class="nf-mail-info" style="margin:8px 0 0;color:var(--on-2)"></p></div><button class="btn-filled wide nf-refresh">Actualizar ahora</button><a class="btn-tonal wide" style="text-align:center;text-decoration:none" href="https://mail.google.com/mail/u/?authuser=netflixtrabajo10@gmail.com" target="_blank" rel="noopener noreferrer">Abrir mi Gmail</a>';
+  box.innerHTML='<div style="font-size:13px;color:#e50914;font-weight:800;letter-spacing:1.5px">NETFLIX · ADMINISTRACIÓN</div><h2 style="margin:0">Recepción de correo</h2><p style="color:var(--on-2);margin:0">El recuento se actualiza cada minuto mientras este panel permanezca abierto. No lee mensajes ni muestra códigos, asuntos o enlaces.</p><div class="bot-card" role="status" aria-live="polite"><b class="nf-mail-state">Comprobando conexión…</b><div class="nf-mail-count" style="font-size:34px;font-weight:800;margin-top:8px" hidden></div><p class="nf-mail-info" style="margin:8px 0 0;color:var(--on-2)"></p></div><button class="btn-filled wide nf-refresh">Actualizar ahora</button>';
   const status=$('.nf-mail-state',box),count=$('.nf-mail-count',box),info=$('.nf-mail-info',box),refresh=$('.nf-refresh',box);
   async function poll() {
     if(closed||busy||Auth.uid!==uid||!Auth.s)return;
@@ -85,10 +85,10 @@ function openNetflixMailbox() {
         info.textContent='Resultado del filtro por remitente desde '+String(data.since)+'. No confirma autenticidad ni que sean verificaciones. Revisado: '+new Date(data.checkedAt).toLocaleTimeString('es-NI');
       }else if(data?.status==='configuration_required'){
         status.textContent='Pendiente de conectar Gmail';
-        info.textContent='Guardá la dirección y la nueva contraseña de aplicación en los secretos privados del servidor. Nunca la envíes por chat.';
+        info.textContent='Guardá una contraseña de aplicación nueva en el secreto privado NF_MAIL_APP_PASSWORD. Nunca la envíes por chat.';
       }else if(data?.status==='configuration_invalid'){
         status.textContent='Configuración incompleta o inválida';
-        info.textContent='Revisá la dirección y la contraseña de aplicación en el servidor.';
+        info.textContent='Revisá que la contraseña de aplicación guardada tenga 16 letras.';
       }else{
         status.textContent='No se pudo conectar al buzón';
         info.textContent='Revisá la configuración de Gmail e intentá nuevamente.';
