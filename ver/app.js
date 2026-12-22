@@ -1152,6 +1152,7 @@ async function loadHome(quiet) {
     if (myActive.length) Device.claim().then((r) => { if (r === 'otro') devicePage(); });
     if (/codigos/.test(location.hash || '') && !state.codOpened) { state.codOpened = true; setTimeout(openCodigos, 300); }
     if (location.hash === '#netflix-asistente' && state.netflixUid !== Auth.uid && typeof openNetflixAssistance === 'function') { state.netflixUid = Auth.uid; setTimeout(openNetflixAssistance, 320); }
+    if (location.hash === '#netflix-buzon' && state.netflixMailboxUid !== Auth.uid && typeof openNetflixMailbox === 'function') { state.netflixMailboxUid = Auth.uid; setTimeout(openNetflixMailbox, 320); }
     if (mine.size) Promise.all([ClientIdx.load(), Devices.load(), Cuentas.soon()]).then(() => { if (state.screen === 'home') renderList(); }).catch(() => {});
     if (mine.size && /panel/.test(location.hash || '') && !state.panelOpened) { state.panelOpened = true; setTimeout(openCuentas, 300); }
     if (typeof Pagos !== 'undefined') Pagos.refresh();
