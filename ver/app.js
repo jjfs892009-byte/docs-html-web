@@ -893,6 +893,7 @@ function dueDialog({ title = 'Cambiar fecha de vencimiento', name = '', due = nu
       <div class="due-btns">
         <button type="button" class="btn-tonal" data-m="-1">−1 mes</button><button type="button" class="btn-tonal" data-d="-7">−1 semana</button><button type="button" class="btn-tonal" data-d="-1">−1 día</button>
         <button type="button" class="btn-tonal" data-d="1">+1 día</button><button type="button" class="btn-tonal" data-d="7">+1 semana</button><button type="button" class="btn-tonal" data-m="1">+1 mes</button>
+        <button type="button" class="btn-tonal" data-h="1">+1 h</button><button type="button" class="btn-tonal" data-h="3">+3 h</button><button type="button" class="btn-tonal" data-h="6">+6 h</button><button type="button" class="btn-tonal" data-h="12">+12 h</button>
       </div>
       <label class="field"><span>Nueva fecha</span><input type="date" class="inp due-inp"></label>
       <p class="due-prev"></p></div>`);
@@ -900,11 +901,14 @@ function dueDialog({ title = 'Cambiar fecha de vencimiento', name = '', due = nu
     const show = () => {
       inp.value = toInput(cur);
       const past = cur.getTime() <= Date.now();
-      prev.innerHTML = `<b class="${past ? 'st-off' : dueCls(cur.toISOString())}">${esc(dueText(cur.toISOString()))}</b>${past ? '<br><small>Con esta fecha queda vencido: verá la pantalla de cobro.</small>' : ''}`;
+      const soon = !past && cur.getTime() - Date.now() < 2 * 86400000;
+      const txt = soon ? timeLeftText(cur.toISOString()) : dueText(cur.toISOString());
+      prev.innerHTML = `<b class="${past ? 'st-off' : dueCls(cur.toISOString())}">${esc(txt)}</b>${past ? '<br><small>Con esta fecha queda vencido: verá la pantalla de cobro.</small>' : ''}`;
     };
     for (const b of $$('.due-btns button', body)) b.addEventListener('click', () => {
       const d = new Date(cur);
       if (b.dataset.m) { const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + Number(b.dataset.m)); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); }
+      else if (b.dataset.h) d.setHours(d.getHours() + Number(b.dataset.h));
       else d.setDate(d.getDate() + Number(b.dataset.d));
       cur = d; show();
     });
