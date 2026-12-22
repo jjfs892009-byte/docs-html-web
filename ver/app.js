@@ -2906,16 +2906,20 @@ function openShare(d, onChange) {
   const deleteKey = async (inv) => {
     try { await db.remove('hd_invites', `id=eq.${inv.id}`); invites = invites.filter((x) => x !== inv); renderKeys(); } catch (e) { snack(e.message); }
   };
-  const createKey = (role, max) => async () => {
+  const createKey = (role, max, trial) => async () => {
     let client = { name: '', phone: '' };
     if (max === 1) {
-      client = await clientBox({ title: 'Nuevo cliente', text: 'Registra al cliente para poder cobrarle por WhatsApp cuando venza (1 mes).', ok: 'Crear clave', skip: 'Sin registrar', photo: true });
+      client = await clientBox(trial
+        ? { title: 'Cliente de prueba', text: 'Prueba de 2 horas. Registra su WhatsApp para avisarle cuando venza.', ok: 'Crear prueba', photo: true }
+        : { title: 'Nuevo cliente', text: 'Registra al cliente para poder cobrarle por WhatsApp cuando venza (1 mes).', ok: 'Crear clave', skip: 'Sin registrar', photo: true });
       if (!client) return;
+      if (trial && (!client.phone || client.phone.length < 8)) { snack('La prueba necesita el WhatsApp del cliente para avisarle.'); return; }
       if (client.file) Pagos.saveManual({ doc: d, email: '', phone: client.phone, name: client.name, file: client.file, months: 1 });
     }
-    const stop = busy('Creando clave…');
+    const trialExp = trial ? new Date(Date.now() + 2 * 3600000).toISOString() : null;
+    const stop = busy(trial ? 'Creando prueba…' : 'Creando clave…');
     try {
-      const [inv] = await db.insert('hd_invites', { doc_id: d.id, role, max_uses: max, client_name: client.name, phone: client.phone });
+      const [inv] = await db.insert('hd_invites', { doc_id: d.id, role, max_uses: max, client_name: trial ? ('Prueba · ' + (client.name || '')).trim() : client.name, phone: client.phone, expires_at: trialExp });
       stop();
       invites.unshift(inv); renderKeys();
       const body = el(`<div style="text-align:center"><div class="key-big">${esc(inv.key)}</div><p>${inv.client_name ? `Para <b>${esc(inv.client_name)}</b>${inv.phone ? ` (${esc(fmtPhone(inv.phone))})` : ''}. ` : inv.phone ? `Para ${esc(fmtPhone(inv.phone))}. ` : ''}${role === 'editor' ? 'Podrá ver y editar.' : 'Solo podrá ver.'} ${max === 1 ? 'Sirve para <b>una sola persona</b>.' : max > 1 ? `Sirve para <b>${max} personas</b>.` : 'Sirve para <b>todas las personas</b> que la tengan.'}</p></div>`);
@@ -2932,6 +2936,7 @@ function openShare(d, onChange) {
     sub: 'Elige quién y cuántos pueden usarla',
     items: [
       { icon: 'eye', label: 'Una persona · solo ver', sub: 'Recomendado: registras su nombre y celular', onClick: createKey('lector', 1) },
+      { icon: 'eye', label: 'Prueba 2 h · solo ver', sub: 'Acceso por 2 horas; se cierra solo y le avisás por WhatsApp', onClick: createKey('lector', 1, true) },
       { icon: 'edit', label: 'Una persona · ver y editar', onClick: createKey('editor', 1) },
       { icon: 'people', label: 'Hasta 10 personas · solo ver', onClick: createKey('lector', 10) },
       { icon: 'people', label: 'Sin límite · solo ver', sub: 'Cualquiera que tenga la clave', onClick: createKey('lector', 0) },
