@@ -217,10 +217,19 @@ function timeLeftBar(due) {
   return b;
 }
 function chargeMessage(name, title, expires, docId) {
+  const isTrial = /^Prueba\b/i.test(String(name || '').trim());
+  const realName = String(name || '').replace(/^Prueba\s*·?\s*/i, '').trim();
+  const hola = realName ? `Hola ${realName} 👋` : 'Hola 👋';
   const venc = expires && daysLeft(expires) <= 0 ? ` el ${fmtDay(expires)}` : '';
   const pay = typeof Pagos !== 'undefined' && docId ? Pagos.payText(docId) : '';
-  if (pay) return `${name ? `Hola ${name} 👋` : 'Hola 👋'}\n\nLe informamos que su servicio *${title}* ha vencido${venc}.\n\n${pay}\n\n📲 Renueve aquí: elija su combo, suba su comprobante y se activa al instante 👇\n${WEB_URL}contratar/?combo=${encodeURIComponent(docId)}&renovar=1\n\nTambién puede enviarnos el comprobante por aquí. ¡Gracias por su preferencia!`;
-  return `${name ? `Hola ${name} 👋` : 'Hola 👋'}\n\nLe informamos que su servicio *${title}* ha vencido${venc}.\n\nSi desea renovar nuestro servicio puede pagar al número *${PAY_PHONE}*. Cuando pague, envíenos su comprobante por aquí. ¡Gracias por su preferencia!`;
+  const link = `${WEB_URL}contratar/?combo=${encodeURIComponent(docId)}&renovar=1`;
+  if (isTrial) {
+    const base = `${hola}\n\nSu *prueba* de *${title}* venció${venc}.\n\n¿Le gustó? Active el plan completo aquí 👇\n${link}`;
+    if (pay) return `${base}\n\n${pay}\n\nTambién puede enviarnos el comprobante por aquí. ¡Gracias!`;
+    return `${base}\n\nTambién puede pagar al número *${PAY_PHONE}* y enviarnos el comprobante por aquí. ¡Gracias!`;
+  }
+  if (pay) return `${hola}\n\nLe informamos que su servicio *${title}* ha vencido${venc}.\n\n${pay}\n\n📲 Renueve aquí: elija su combo, suba su comprobante y se activa al instante 👇\n${link}\n\nTambién puede enviarnos el comprobante por aquí. ¡Gracias por su preferencia!`;
+  return `${hola}\n\nLe informamos que su servicio *${title}* ha vencido${venc}.\n\nSi desea renovar nuestro servicio puede pagar al número *${PAY_PHONE}*. Cuando pague, envíenos su comprobante por aquí. ¡Gracias por su preferencia!`;
 }
 function initial(nameOrEmail) { return (String(nameOrEmail || '?').trim()[0] || '?').toUpperCase(); }
 const AV_COLORS = ['#7b1fa2', '#1a73e8', '#188038', '#e8710a', '#c5221f', '#00897b', '#5e35b1', '#d81b60', '#3949ab', '#6d4c41'];
