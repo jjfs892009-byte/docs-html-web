@@ -3060,7 +3060,7 @@ const Doc = {
     const token = ++this.loadToken;
     this.stopLive();
     go('doc');
-    this.d = null; this.role = null; this.mode = 'view'; this.dirty = false; this.range = null;
+    this.d = null; this.role = null; this.mode = 'view'; this.dirty = false; this.range = null; this.previewClient = false;
     this.renderTop();
     $('#doc-body').innerHTML = '<div class="spinner" style="margin-top:80px"></div>'; $('#doc-body').classList.remove('has-bar', 'has-pay', 'has-time');
     $('#fab-edit').hidden = true; $('#fmt-bar').hidden = true;
@@ -3137,6 +3137,7 @@ const Doc = {
   },
 
   back() {
+    if (this.mode === 'view' && this.previewClient) { this.previewClient = false; if (window.Agente) { try { window.Agente.hide(); } catch (e) {} } this.showView(); return; }
     if (this.mode !== 'view') { this.stopEdit(); return; }
     this.loadToken++;
     this.stopLive();
@@ -3199,6 +3200,7 @@ const Doc = {
       this.isOwner && { icon: 'personAdd', label: 'Compartir', onClick: () => openShare(d) },
       this.isOwner && typeof Pagos !== 'undefined' && { icon: 'receipt', label: 'Administrar pagos', sub: 'Comprobantes de los clientes de este documento', onClick: () => Pagos.openAdmin('', d.id) },
       this.isOwner && typeof Pagos !== 'undefined' && { icon: 'eye', label: 'Ver como lo ven los clientes', sub: 'Vista protegida, solo lectura', onClick: () => Pagos.clientView(d) },
+      this.isOwner && { icon: 'clock', label: 'Ver como cliente de prueba', sub: 'Con Nico y el contador de 2 horas', onClick: () => { this.previewClient = true; this.showView().then(() => { if (window.Agente) { try { window.Agente.activo(d.id); } catch (e) {} } snack('Vista de cliente de prueba — tocá atrás para salir.', 4000); }); } },
       this.canEdit && { icon: 'rename', label: 'Cambiar nombre', onClick: () => renameDoc(d, () => this.renderTop()) },
       this.canEdit && { icon: 'upload', label: 'Reemplazar con archivo .html', sub: 'Cambia los datos, mismo enlace', onClick: () => replaceDocFile(d, () => this.open(d.id)) },
       this.isOwner && { icon: 'link', label: 'Copiar enlace', onClick: () => { Native.copyText(shareLink(d)); snack('Enlace copiado.'); } },
@@ -3229,20 +3231,21 @@ const Doc = {
     this.renderTop();
     $('#fmt-bar').hidden = true;
     const body = $('#doc-body');
-    const html = await buildViewerHtml(this.d.content, { agTail: this.role !== 'propietario' && !!window.Agente });
+    const asClient = !this.isOwner || this.previewClient;
+    const html = await buildViewerHtml(this.d.content, { agTail: asClient && !!window.Agente });
     body.innerHTML = '';
     body.classList.add('has-bar');
     body.appendChild(el(`<div class="upd-bar"><span class="upd-face" aria-hidden="true">😊</span><span class="upd-txt"></span></div>`));
     this.updBar();
     body.classList.remove('has-pay');
-    if (!this.isOwner && typeof Pagos !== 'undefined') {
+    if (asClient && typeof Pagos !== 'undefined') {
       body.classList.add('has-pay');
       const bar = el(`<div class="add-days-bar"><button class="add-days">${ic('add')}<span>Agregar más días a mi plan</span></button></div>`);
       $('.add-days', bar).addEventListener('click', () => Pagos.openPay(this.d.id));
       body.appendChild(bar);
     }
     body.classList.remove('has-time');
-    if (!this.isOwner) {
+    if (asClient) {
       const docId = this.d.id;
       const put = (due) => {
         if (!this.d || this.d.id !== docId || state.screen !== 'doc') return;
@@ -3250,6 +3253,9 @@ const Doc = {
         body.classList.add('has-time');
         body.appendChild(timeLeftBar(due));
       };
+      if (this.previewClient) {
+        put(new Date(Date.now() + 2 * 3600000).toISOString());
+      } else {
       const known = state.myDue && state.myDue[docId];
       if (known) put(known);
       db.select('hd_shares', `doc_id=eq.${docId}&email=eq.${encodeURIComponent(Auth.email)}&select=expires_at,created_at,revoked_at,client_name,phone,role`)
@@ -3262,6 +3268,7 @@ const Doc = {
           }
         })
         .catch(() => {});
+      }
     }
     this.startLive();
     const f = document.createElement('iframe');
