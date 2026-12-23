@@ -216,8 +216,8 @@ function timeLeftBar(due) {
   upd(); b.upd = upd;
   return b;
 }
-function chargeMessage(name, title, expires, docId) {
-  const isTrial = /^Prueba\b/i.test(String(name || '').trim());
+function chargeMessage(name, title, expires, docId, email) {
+  const isTrial = /^anon_/i.test(String(email || '')) || /^Prueba\b/i.test(String(name || '').trim());
   const realName = String(name || '').replace(/^Prueba\s*·?\s*/i, '').trim();
   const hola = realName ? `Hola ${realName} 👋` : 'Hola 👋';
   const venc = expires && daysLeft(expires) <= 0 ? ` el ${fmtDay(expires)}` : '';
@@ -1335,7 +1335,7 @@ function clientSheet(d, s, inv) {
     typeof Pagos !== 'undefined' && { icon: 'receipt', label: 'Registrar pago con foto', sub: 'Guarda el comprobante y suma el mes', onClick: () => Pagos.manualDialog(d, s, (add) => (add ? renewN(1) : refresh())) },
     typeof Pagos !== 'undefined' && phone && { icon: 'search', label: 'Ver sus pagos y comprobantes', onClick: () => Pagos.openAdmin(String(phone).replace(/^505/, '')) },
     '-',
-    phone && { icon: 'money', label: 'Cobrar por WhatsApp', sub: 'Mensaje con las formas de pago', onClick: () => openWa(phone, chargeMessage(s.client_name, d.title, dueOf(s), d.id)) },
+    phone && { icon: 'money', label: 'Cobrar por WhatsApp', sub: 'Mensaje con las formas de pago', onClick: () => openWa(phone, chargeMessage(s.client_name, d.title, dueOf(s), d.id, s.email)) },
     phone && { icon: 'phone', label: 'Escribirle por WhatsApp', onClick: () => openWa(phone, '') },
     { icon: 'edit', label: 'Cambiar fecha de vencimiento', sub: 'Aumentar o disminuir días', onClick: async () => {
       const iso = await dueDialog({ name, due: dueOf(s) });
@@ -2808,7 +2808,7 @@ function openShare(d, onChange) {
   // aviso de cobro por WhatsApp; si no tiene celular, primero lo pide
   const charge = async (target, kind, expires) => {
     if (!target.phone && !(await editClient(target, kind))) return;
-    openWa(target.phone, chargeMessage(target.client_name, d.title, expires, d.id));
+    openWa(target.phone, chargeMessage(target.client_name, d.title, expires, d.id, target.email));
   };
   const renew = async (s) => {
     const exp = addMonth(isOff(s) ? null : dueOf(s));
@@ -2878,7 +2878,7 @@ function openShare(d, onChange) {
       renderKeys(); render(); snack('Acceso quitado: le saldrá «servicio vencido».', 4000);
       const s = list[0];
       if (list.length === 1 && s.phone && (await confirmBox('¿Avisarle por WhatsApp?', `Se abrirá WhatsApp con el mensaje de cobro para ${s.client_name || fmtPhone(s.phone)}.`, 'Enviar aviso'))) {
-        openWa(s.phone, chargeMessage(s.client_name, d.title, dueOf(s), d.id));
+        openWa(s.phone, chargeMessage(s.client_name, d.title, dueOf(s), d.id, s.email));
       }
     } catch (e) { snack(e.message); }
   };
@@ -2942,7 +2942,7 @@ function openShare(d, onChange) {
     }
     const stop = busy(trial ? 'Creando prueba…' : 'Creando clave…');
     try {
-      const [inv] = await db.insert('hd_invites', { doc_id: d.id, role, max_uses: max, client_name: trial ? ('Prueba · ' + (client.name || '')).trim() : client.name, phone: client.phone, trial_min: trial ? 120 : null });
+      const [inv] = await db.insert('hd_invites', { doc_id: d.id, role, max_uses: max, client_name: client.name, phone: client.phone, trial_min: trial ? 120 : null });
       stop();
       invites.unshift(inv); renderKeys();
       if (trial) {
