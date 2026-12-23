@@ -653,6 +653,18 @@ function linkify(d) {
 // espacio al final del documento para el muñequito (Nico): el documento avisa dónde está ese espacio y el robot se pinta ahí, sin tapar nada
 const AG_TAIL_H = 300;
 const AG_TAIL_SCRIPT = `(function(){var t=document.getElementById('hd-ag-tail');if(!t)return;var last=null,q=0;function send(){q=0;var y=Math.round(t.getBoundingClientRect().top);if(y===last)return;last=y;try{parent.postMessage({hdAgTail:y},'*');}catch(e){}}function req(){if(!q){q=1;(window.requestAnimationFrame||setTimeout)(send);}}addEventListener('scroll',req,{passive:true});addEventListener('resize',req);addEventListener('load',req);document.addEventListener('scroll',req,{passive:true,capture:true});setInterval(req,400);req();})();`;
+function promoHtml() {
+  const wa = 'https://wa.me/50588449696?text=' + encodeURIComponent('Hola, estuve probando y quiero contratar el combo 😊');
+  return `<div style="max-width:520px;margin:28px auto 0;padding:20px 14px 40px;background:#0a0916;border-top:1px solid rgba(205,188,255,.18);font-family:system-ui,-apple-system,sans-serif;color:#efeafe;text-align:center">
+    <div style="font-size:21px;font-weight:800">🍿 ¿Te gustó?</div>
+    <div style="font-size:14px;color:#c3b8e0;margin:4px 0 16px">Contratá el combo completo y seguí disfrutando</div>
+    <img src="${WEB_URL}promo/combo180.jpg" loading="lazy" style="width:100%;border-radius:16px;display:block;margin-bottom:12px">
+    <img src="${WEB_URL}promo/combo380.jpg" loading="lazy" style="width:100%;border-radius:16px;display:block;margin-bottom:18px">
+    <div style="font-size:16px;font-weight:800;margin-bottom:8px">💳 Métodos de pago</div>
+    <img src="${WEB_URL}promo/pago.jpg" loading="lazy" style="width:100%;border-radius:16px;display:block;margin-bottom:18px">
+    <a href="${wa}" style="display:block;background:linear-gradient(135deg,#1f9d4e,#13713a);color:#fff;font-weight:700;font-size:16px;text-decoration:none;padding:14px;border-radius:14px">💬 Contratar por WhatsApp</a>
+  </div>`;
+}
 async function buildViewerHtml(html, opt = {}) {
   const d = parseHtml(html);
   linkify(d);
@@ -673,6 +685,7 @@ async function buildViewerHtml(html, opt = {}) {
     d.body.appendChild(tail);
     const ts = d.createElement('script'); ts.textContent = AG_TAIL_SCRIPT; d.body.appendChild(ts);
   }
+  if (opt.promo) { const pr = d.createElement('div'); pr.innerHTML = opt.promo; d.body.appendChild(pr); }
   return serialize(d);
 }
 
@@ -3251,7 +3264,8 @@ const Doc = {
     $('#fmt-bar').hidden = true;
     const body = $('#doc-body');
     const asClient = !this.isOwner || this.previewClient;
-    const html = await buildViewerHtml(this.d.content, { agTail: asClient && !!window.Agente });
+    const esPrueba = this.previewClient || !!(Auth.s && Auth.s.user && Auth.s.user.is_anonymous);
+    const html = await buildViewerHtml(this.d.content, { agTail: asClient && !!window.Agente, promo: esPrueba ? promoHtml() : '' });
     body.innerHTML = '';
     body.classList.add('has-bar');
     body.appendChild(el(`<div class="upd-bar"><span class="upd-face" aria-hidden="true">😊</span><span class="upd-txt"></span></div>`));
