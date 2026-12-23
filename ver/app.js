@@ -368,6 +368,7 @@ const Auth = {
     if (d && d.access_token) this.set(d);
     else await this.signIn(email, password);
   },
+  async signInGuest() { this.set(await this.call('signup', { data: {} })); },
   async refresh() {
     if (!this.s) throw new Error('Inicia sesión.');
     if (!this.refreshing) {
@@ -2926,18 +2927,27 @@ function openShare(d, onChange) {
       if (trial && (!client.phone || client.phone.length < 8)) { snack('La prueba necesita el WhatsApp del cliente para avisarle.'); return; }
       if (client.file) Pagos.saveManual({ doc: d, email: '', phone: client.phone, name: client.name, file: client.file, months: 1 });
     }
-    const trialExp = trial ? new Date(Date.now() + 2 * 3600000).toISOString() : null;
     const stop = busy(trial ? 'Creando prueba…' : 'Creando clave…');
     try {
-      const [inv] = await db.insert('hd_invites', { doc_id: d.id, role, max_uses: max, client_name: trial ? ('Prueba · ' + (client.name || '')).trim() : client.name, phone: client.phone, expires_at: trialExp });
+      const [inv] = await db.insert('hd_invites', { doc_id: d.id, role, max_uses: max, client_name: trial ? ('Prueba · ' + (client.name || '')).trim() : client.name, phone: client.phone, trial_min: trial ? 120 : null });
       stop();
       invites.unshift(inv); renderKeys();
-      const body = el(`<div style="text-align:center"><div class="key-big">${esc(inv.key)}</div><p>${inv.client_name ? `Para <b>${esc(inv.client_name)}</b>${inv.phone ? ` (${esc(fmtPhone(inv.phone))})` : ''}. ` : inv.phone ? `Para ${esc(fmtPhone(inv.phone))}. ` : ''}${role === 'editor' ? 'Podrá ver y editar.' : 'Solo podrá ver.'} ${max === 1 ? 'Sirve para <b>una sola persona</b>.' : max > 1 ? `Sirve para <b>${max} personas</b>.` : 'Sirve para <b>todas las personas</b> que la tengan.'}</p></div>`);
-      dialog({ title: 'Clave de acceso', body, actions: [
-        { label: 'Copiar', onClick: () => { Native.copyText(inv.key); snack('Clave copiada.'); return false; } },
-        inv.phone && { label: 'Otra app', onClick: () => Native.shareText(inviteMessage(d, inv)) },
-        { label: inv.phone ? 'Enviar por WhatsApp' : 'Enviar enlace y clave', primary: true, onClick: () => sendInvite(inv) },
-      ].filter(Boolean) });
+      if (trial) {
+        const link = shareLink(d, inv.key) + '&p=1';
+        const msg = `🎬 *Streaming Nicaragua*\n\n¡Te regalo *2 horas* de prueba! 🍿\n\nSolo tocá este enlace y entrás directo — sin registrarte ni clave 👇\n\n${link}\n\nA las 2 horas se cierra. Si te gusta, escribime y lo activamos 😉`;
+        const tbody = el(`<div style="text-align:center"><p>Prueba de <b>2 horas</b> para ${inv.client_name ? `<b>${esc(inv.client_name)}</b>` : esc(fmtPhone(inv.phone || ''))}.</p><p>Mandale este enlace: lo abre y <b>entra solo</b>, sin registrarse. A las 2 h se cierra.</p><div style="word-break:break-all;background:rgba(124,58,237,.12);border:1px solid rgba(167,139,250,.3);border-radius:12px;padding:10px;margin-top:10px;font-size:12.5px">${esc(link)}</div></div>`);
+        dialog({ title: 'Enlace de prueba', body: tbody, actions: [
+          { label: 'Copiar enlace', onClick: () => { Native.copyText(link); snack('Enlace de prueba copiado.'); return false; } },
+          { label: inv.phone ? 'Enviar por WhatsApp' : 'Compartir enlace', primary: true, onClick: () => { if (inv.phone) openWa(inv.phone, msg); else Native.shareText(msg); } },
+        ] });
+      } else {
+        const body = el(`<div style="text-align:center"><div class="key-big">${esc(inv.key)}</div><p>${inv.client_name ? `Para <b>${esc(inv.client_name)}</b>${inv.phone ? ` (${esc(fmtPhone(inv.phone))})` : ''}. ` : inv.phone ? `Para ${esc(fmtPhone(inv.phone))}. ` : ''}${role === 'editor' ? 'Podrá ver y editar.' : 'Solo podrá ver.'} ${max === 1 ? 'Sirve para <b>una sola persona</b>.' : max > 1 ? `Sirve para <b>${max} personas</b>.` : 'Sirve para <b>todas las personas</b> que la tengan.'}</p></div>`);
+        dialog({ title: 'Clave de acceso', body, actions: [
+          { label: 'Copiar', onClick: () => { Native.copyText(inv.key); snack('Clave copiada.'); return false; } },
+          inv.phone && { label: 'Otra app', onClick: () => Native.shareText(inviteMessage(d, inv)) },
+          { label: inv.phone ? 'Enviar por WhatsApp' : 'Enviar enlace y clave', primary: true, onClick: () => sendInvite(inv) },
+        ].filter(Boolean) });
+      }
     } catch (e) { stop(); snack(e.message); }
   };
   $('.pay-page-btn', node).addEventListener('click', openPayPage);
@@ -2946,7 +2956,7 @@ function openShare(d, onChange) {
     sub: 'Elige quién y cuántos pueden usarla',
     items: [
       { icon: 'eye', label: 'Una persona · solo ver', sub: 'Recomendado: registras su nombre y celular', onClick: createKey('lector', 1) },
-      { icon: 'clock', label: 'Prueba 2 h · solo ver', sub: 'Acceso por 2 horas; se cierra solo y le avisás por WhatsApp', onClick: createKey('lector', 1, true) },
+      { icon: 'clock', label: 'Prueba 2 h · solo ver', sub: 'Entra solo con el enlace, sin registrarse · 2 h y se cierra', onClick: createKey('lector', 1, true) },
       { icon: 'edit', label: 'Una persona · ver y editar', onClick: createKey('editor', 1) },
       { icon: 'people', label: 'Hasta 10 personas · solo ver', onClick: createKey('lector', 10) },
       { icon: 'people', label: 'Sin límite · solo ver', sub: 'Cualquiera que tenga la clave', onClick: createKey('lector', 0) },
@@ -3690,7 +3700,10 @@ function init() {
   if (qc) { store.set('hd_pending_code', qc.toUpperCase()); history.replaceState(null, '', location.pathname); }
   const qp = qs ? (qs.get('pagar') || '') : '';
   if (qp) { store.set('hd_pending_pay', /^[0-9a-f-]{36}$/.test(qp) ? qp : '1'); history.replaceState(null, '', location.pathname); }
-  if (Auth.s && Auth.s.refresh_token) go('home'); else go('login');
+  const qpru = qs ? (qs.get('p') || '') : '';
+  if (Auth.s && Auth.s.refresh_token) go('home');
+  else if (qpru && qc) { Auth.signInGuest().then(() => go('home')).catch(() => { go('login'); snack('No se pudo abrir la prueba. Pedí el enlace de nuevo o escribinos.', 5000); }); }
+  else go('login');
   if (IS_WEB) {
     const dl = $('#web-app-link'); if (dl) dl.hidden = false;
   }
