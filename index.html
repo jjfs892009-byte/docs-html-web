@@ -133,7 +133,14 @@ h1{font-size:22px;font-weight:500;margin:0 0 6px;line-height:1.3;color:#fff}
   if (from) $('from').textContent = from + ' te compartió este documento.';
   else if (code) $('from').textContent = 'Te compartieron este documento.';
   if (key) $('step3').innerHTML = '<span>¡Listo! Tu <b>clave de acceso</b> ya viene en este enlace: entras de una vez.</span>';
-  if (code) { $('view').href = 'ver/?c=' + code + kq; }
+  // Enlace de prueba (2 h): se pasa la marca p=1 al visor para que entre solo, sin registrarse.
+  // Antes esta página la perdía y el cliente caía en «Inicia sesión o crea tu cuenta».
+  var trial = q.get('p') === '1' && !!key;
+  if (trial) {
+    $('from').textContent = (from ? from + ' te regaló' : 'Te regalaron') + ' una prueba de 2 horas.';
+    document.querySelector('.steps').innerHTML = '<li><span>Toca <b>Ver el documento</b>.</span></li><li><span>Entras <b>directo</b>, sin registrarte ni escribir clave.</span></li><li><span>A las <b>2 horas</b> se cierra solo.</span></li>';
+  }
+  if (code) { $('view').href = 'ver/?c=' + code + kq + (trial ? '&p=1' : ''); }
   else { $('title').textContent = 'Documentos protegidos'; $('from').textContent = 'Solo los correos aprobados pueden abrirlos.'; $('view').lastChild.textContent = ' Entrar'; document.querySelector('.steps').style.display = 'none'; }
 
   // nieve liviana: pocos copos y se detiene si la pestaña no se ve
