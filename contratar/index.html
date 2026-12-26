@@ -106,6 +106,10 @@ label.f input:focus{outline:2px solid #d4af37;border-color:transparent}
 .bar{height:8px;border-radius:8px;background:#ffffff1a;overflow:hidden;margin:16px 0 4px}
 .bar div{height:100%;width:0;background:linear-gradient(90deg,#b8891e,#fbe7a6);transition:width .3s}
 .big{font-size:46px;line-height:1}
+.rn{margin:0 0 12px;padding:14px 16px;border-radius:18px;background:linear-gradient(120deg,#1a1f45,#2b2160);border:1px solid #d4af37;color:#e7e9f5;font-size:15px;line-height:1.45}
+.rn b{color:#f2d27a}
+.rn.no{background:#3a1d1d;border-color:#ff8a80}
+.rn a,.rn button.lk{color:#f2d27a;font-weight:700;background:none;border:0;padding:0;font:inherit;text-decoration:underline;cursor:pointer}
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#323232;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:60;display:none}
 @media (prefers-reduced-motion:reduce){.stars li{animation:none}#fx{display:none}}
@@ -139,12 +143,13 @@ label.f input:focus{outline:2px solid #d4af37;border-color:transparent}
     <button class="bank" data-img="../ver/img/cuentas.jpg" aria-label="Ver cuentas en grande"><img src="../ver/img/cuentas-mini.jpg" alt="Cuentas bancarias" width="440" height="587" loading="lazy" decoding="async"><span class="ver"><svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>Ver</span></button>
     <details class="nums"><summary>📋 Copiar un número de cuenta</summary><div class="acc"><span class="lg" style="background:#00843d">BP</span><div><small>Banpro · Córdobas</small><b>10022300117604</b><em>Javier de Jesus Flores Sanchez</em></div><button class="cp" data-v="10022300117604" aria-label="Copiar"><svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg></button></div><div class="acc"><span class="lg" style="background:#2e9d4f">BP</span><div><small>Billetera Banpro · Córdobas</small><b>55037785</b><em>Duglass Castro</em></div><button class="cp" data-v="55037785" aria-label="Copiar"><svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg></button></div><div class="acc"><span class="lg" style="background:#e4002b">BAC</span><div><small>BAC · Córdobas</small><b>367522844</b><em>Javier de Jesus Flores Sanchez</em></div><button class="cp" data-v="367522844" aria-label="Copiar"><svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg></button></div><div class="acc"><span class="lg" style="background:#00845a">LF</span><div><small>Lafise · Córdobas</small><b>130086171</b><em>Javier de Jesus Flores Sanchez</em></div><button class="cp" data-v="130086171" aria-label="Copiar"><svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg></button></div><div class="acc"><span class="lg" style="background:#e4002b">BAC</span><div><small>BAC · Dólares</small><b>368769220</b><em>Javier de Jesus Flores Sanchez</em></div><button class="cp" data-v="368769220" aria-label="Copiar"><svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg></button></div><div class="acc"><span class="lg" style="background:#00845a">LF</span><div><small>Lafise · Dólares</small><b>119203250</b><em>Javier de Jesus Flores Sanchez</em></div><button class="cp" data-v="119203250" aria-label="Copiar"><svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg></button></div></details>
 
-    <h2><i>3</i><span>Sus datos<small>Con este correo y contraseña entrará a ver su combo</small></span></h2>
+    <h2 id="h3"><i>3</i><span>Sus datos<small>Con este correo y contraseña entrará a ver su combo</small></span></h2>
+    <div class="rn" id="rn" hidden></div>
     <div class="card">
-      <label class="f"><span>Nombre completo</span><input id="nm" autocomplete="name"></label>
+      <label class="f" id="f-nm"><span>Nombre completo</span><input id="nm" autocomplete="name"></label>
       <label class="f"><span>Número de celular</span><input id="ph" type="tel" inputmode="tel" placeholder="8888 8888" autocomplete="tel"></label>
-      <label class="f"><span>Correo electrónico</span><input id="em" type="email" inputmode="email" autocomplete="email" placeholder="sucorreo@gmail.com"></label>
-      <label class="f"><span>Contraseña (mínimo 6 letras o números)</span><input id="pw" type="password" autocomplete="new-password"></label>
+      <label class="f" id="f-em"><span>Correo electrónico</span><input id="em" type="email" inputmode="email" autocomplete="email" placeholder="sucorreo@gmail.com"></label>
+      <label class="f" id="f-pw"><span>Contraseña (mínimo 6 letras o números)</span><input id="pw" type="password" autocomplete="new-password"></label>
       <p class="hint">Si ya tiene cuenta en nuestra app, use el mismo correo y su misma contraseña.</p>
     </div>
 
@@ -205,6 +210,7 @@ label.f input:focus{outline:2px solid #d4af37;border-color:transparent}
     a.querySelector('.info').addEventListener('click', function () { pick(a.getAttribute('data-id'), true); });
   });
   $('#change').addEventListener('click', function () { document.querySelector('.combos').scrollIntoView({ behavior: 'smooth' }); });
+  var fmt = function (s) { try { return new Date(s).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } };
   var qs = new URLSearchParams(location.search), q = qs.get('combo');
   // enlace corto de los SMS: ?r=380 (renovar el Combo 380)
   var short = qs.get('r');
@@ -215,10 +221,49 @@ label.f input:focus{outline:2px solid #d4af37;border-color:transparent}
     document.title = 'Renueve su combo · Streaming Nicaragua';
     document.querySelector('header h1').textContent = 'Renueve su combo';
     document.querySelector('header p').textContent = 'Elija su combo, pague y suba el comprobante: se activa al instante.';
+    // renovación: solo el número de celular (sin correo ni contraseña)
+    document.querySelector('#h3 span').innerHTML = 'Su número de celular<small>El mismo que nos dio: con él encontramos su cuenta</small>';
+    ['#f-nm', '#f-em', '#f-pw'].forEach(function (k) { $(k).hidden = true; });
     var hint = document.querySelector('.card .hint');
-    if (hint) hint.innerHTML = '<b>Use el mismo correo y la misma contraseña con los que entra a ver su combo.</b> Así se le suman los días a su cuenta.';
+    if (hint) hint.innerHTML = '🔓 <b>No necesita correo ni contraseña.</b> Solo su número y la foto del comprobante: se le suma el mes a su misma cuenta.';
+    var tel = (qs.get('tel') || '').replace(/\D/g, '').replace(/^505(?=\d{8}$)/, '');
+    if (/^\d{8}$/.test(tel)) $('#ph').value = tel.slice(0, 4) + ' ' + tel.slice(4);
   }
+  var RN = { on: renovar, t: (qs.get('t') || '').replace(/[^0-9a-f]/gi, '').slice(0, 40), found: null, lastPh: '' };
+  function rnBox(html, bad) { var b = $('#rn'); b.innerHTML = html; b.hidden = !html; b.classList.toggle('no', !!bad); }
+  function toNew() {
+    // no es cliente todavía: se vuelve al formulario normal (con correo y contraseña)
+    RN.on = false; rnBox('');
+    ['#f-nm', '#f-em', '#f-pw'].forEach(function (k) { $(k).hidden = false; });
+    document.querySelector('#h3 span').innerHTML = 'Sus datos<small>Con este correo y contraseña entrará a ver su combo</small>';
+    var hint = document.querySelector('.card .hint'); if (hint) hint.textContent = 'Si ya tiene cuenta en nuestra app, use el mismo correo y su misma contraseña.';
+  }
+  async function rnLookup() {
+    if (!RN.on) return;
+    var ph = $('#ph').value.replace(/\D/g, '').replace(/^505(?=\d{8}$)/, '');
+    if (ph.length !== 8 || ph === RN.lastPh) return;
+    RN.lastPh = ph;
+    try {
+      var r = await fetch(FN, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'renew_lookup', doc_id: st.combo || q || '', phone: ph, t: RN.t }) });
+      var d = await r.json();
+      if (ph !== RN.lastPh) return;
+      if (d && d.found) {
+        RN.found = d;
+        var c = (d.combos || [])[0] || {}, mine = st.combo && COMBOS[st.combo] && (d.combos || []).filter(function (x) { return x.name === COMBOS[st.combo].name; })[0];
+        var x = mine || c;
+        if (!st.combo && x.doc_id && COMBOS[x.doc_id]) pick(x.doc_id, false);
+        rnBox('👋 ' + (d.name ? 'Hola <b>' + d.name + '</b>. ' : '') + 'Encontramos su <b>' + (x.name || 'combo') + '</b>' + (x.expires_at ? (x.expired ? ', venció el <b>' + fmt(x.expires_at) + '</b>' : ', vence el <b>' + fmt(x.expires_at) + '</b>') : '') + '. Solo suba la foto del comprobante y se le suma 1 mes.');
+      } else {
+        RN.found = false;
+        rnBox('No encontramos el número <b>' + ph + '</b> entre nuestros clientes. Revíselo, o si es cliente nuevo <button class="lk" type="button" id="to-new">toque aquí para contratar</button>.', true);
+        var tn = $('#to-new'); if (tn) tn.addEventListener('click', toNew);
+      }
+    } catch (e) { RN.lastPh = ''; }
+  }
+  $('#ph').addEventListener('input', function () { if (RN.on) setTimeout(rnLookup, 300); });
+  $('#ph').addEventListener('blur', rnLookup);
   if (q && COMBOS[q]) pick(q, renovar);
+  if (RN.on) setTimeout(rnLookup, 200);
   // copiar cuentas
   document.querySelectorAll('.cp').forEach(function (b) { b.addEventListener('click', function () {
     var t = b.getAttribute('data-v');
@@ -286,10 +331,51 @@ label.f input:focus{outline:2px solid #d4af37;border-color:transparent}
   }
   var ext = function (f) { return ((f.type || '').split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '').slice(0, 5) || 'jpg'; };
   var rid = function () { return Math.random().toString(36).slice(2, 10); };
-  var fmt = function (s) { try { return new Date(s).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } };
+
+  // foto a base64 (achicada a JPEG para que suba rápido con datos móviles)
+  function toB64(file) {
+    return new Promise(function (res, rej) {
+      var img = new Image(), u = URL.createObjectURL(file);
+      img.onload = function () {
+        var s = Math.min(1, 1800 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg', 0.86));
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(u);
+        var fr = new FileReader(); fr.onload = function () { res(String(fr.result)); }; fr.onerror = function () { rej(new Error('No se pudo leer la foto.')); }; fr.readAsDataURL(file);
+      };
+      img.src = u;
+    });
+  }
+  async function sendRenew() {
+    var phone = $('#ph').value.replace(/\D/g, '').replace(/^505(?=\d{8}$)/, '');
+    if (!st.combo) { document.querySelector('.combos').scrollIntoView({ behavior: 'smooth' }); return err('Primero toque el combo que quiere renovar (arriba).'); }
+    if (phone.length !== 8) return err('Escriba su número de celular (8 dígitos).');
+    if (!st.vo) return err('Suba la foto del comprobante.');
+    try {
+      prog('Preparando la foto…', 0.15);
+      var b64 = await toB64(st.vo);
+      prog('Verificando el pago… (puede tardar hasta 1 minuto)', 0.6);
+      var r = await fetch(FN, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'renew_submit', doc_id: st.combo, phone: phone, t: RN.t, months: 1, image: b64, mime: 'image/jpeg' }) });
+      var d = {}; try { d = await r.json(); } catch (e) {}
+      if (!r.ok || d.error) throw new Error(msg(d, r.status));
+      var p = d.payment || {}, cn = p.combo || (COMBOS[st.combo] || {}).name || 'combo';
+      if (p.status === 'aprobado') {
+        modal('<div class="big">✅</div><h3>¡Renovación lista!</h3><p>Su <b>' + cn + '</b> ya está activo' + (p.new_expires ? ' hasta el <b>' + fmt(p.new_expires) + '</b>' : '') + '.</p><p>Entre como siempre a ver su combo. ¡Feliz 2027! 🥂</p><a class="btn red" href="../ver/">Abrir mi combo</a>');
+      } else {
+        modal('<div class="big">📩</div><h3>Comprobante recibido</h3><p>Lo revisaremos pronto y se le activará su <b>' + cn + '</b>. No tiene que hacer nada más.</p><a class="btn green" href="https://wa.me/' + WA + '?text=' + encodeURIComponent('Hola, envié mi comprobante para renovar mi ' + cn + '. Mi número es ' + phone) + '">Avisar por WhatsApp</a>');
+      }
+    } catch (e) {
+      $('#modal').classList.remove('on');
+      err(e.message || 'No se pudo enviar. Revise su conexión e inténtelo de nuevo.');
+    }
+  }
 
   $('#send').addEventListener('click', async function () {
     err('');
+    if (RN.on) return sendRenew();
     var name = $('#nm').value.trim(), phone = $('#ph').value.replace(/\D/g, '').replace(/^505(?=\d{8}$)/, ''), email = $('#em').value.trim().toLowerCase(), pw = $('#pw').value;
     if (!st.combo) { document.querySelector('.combos').scrollIntoView({ behavior: 'smooth' }); return err('Primero toque «Contratar» en el combo que quiere pagar (arriba).'); }
     if (name.length < 3) return err('Escriba su nombre completo.');
