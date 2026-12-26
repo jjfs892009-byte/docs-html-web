@@ -10,10 +10,10 @@ P.camera = 'M12 15.2A3.2 3.2 0 1 0 12 8.8a3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4c-1.1
 
 const PAGOS_FN = SB_URL + '/functions/v1/hd-pagos';
 const PAGOS_BUCKET = 'hd-pagos';
-// ---------------------------------------------------------------- Navidad (página de cobros)
-const XMAS_LIGHTS = '<ul class="xp-lights" aria-hidden="true">' + Array.from({ length: 20 }, (_, i) => `<li style="--c:${['#ff3b3b', '#ffd23f', '#3ddc84', '#3fa9ff', '#ff7ad9'][i % 5]};--d:${((i * 0.37) % 1.6).toFixed(2)}s"></li>`).join('') + '</ul>';
+// ---------------------------------------------------------------- Año Nuevo (página de cobros)
+const XMAS_LIGHTS = '<ul class="xp-lights" aria-hidden="true">' + Array.from({ length: 16 }, (_, i) => `<li style="--d:${(-(i * 0.71) % 5).toFixed(2)}s"></li>`).join('') + '</ul>';
 const XMAS_HAT = '<svg class="xp-hat" viewBox="0 0 64 52" aria-hidden="true"><path d="M6 40 C14 18 30 4 48 8 C56 10 60 18 58 26 L50 22 C46 34 40 38 34 40 Z" fill="#d32f2f"/><path d="M10 38 C22 30 34 28 34 40 Z" fill="#b71c1c" opacity=".55"/><rect x="2" y="36" width="40" height="11" rx="5.5" fill="#fff"/><circle cx="56" cy="27" r="6.5" fill="#fff"/></svg>';
-const XMAS_BANNER = '<div class="xp-banner"><span class="xp-e" aria-hidden="true">🎄</span><div><b>¡Feliz Navidad!</b><span>Renueve su combo y disfrute las fiestas con todas sus plataformas.</span></div><span class="xp-e" aria-hidden="true">🎁</span></div>';
+const XMAS_BANNER = '<div class="xp-banner"><span class="xp-e" aria-hidden="true">🥂</span><div><b>¡Feliz Año Nuevo 2027!</b><span>Renueve su combo y empiece el año con todas sus plataformas.</span></div><span class="xp-e" aria-hidden="true">✨</span></div>';
 const PAY_ST = { aprobado: ['Aprobado', 'ok'], revision: ['En revisión', 'warn'], rechazado: ['Rechazado', 'bad'] };
 const money = (v, cur) => (v == null ? '—' : `${cur === 'USD' ? '$' : 'C$'}${Number(v).toLocaleString('es', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`);
 // estado del pago; si está aprobado dice quién lo aprobó (el sistema solo o el vendedor)
@@ -267,7 +267,7 @@ const Pagos = {
       $('.pay-send', body).addEventListener('click', () => preview ? snack('Vista previa: aquí el cliente sube su comprobante y se activa. No se envía nada.', 3500) : this.send(st, body, L));
       $('.pp-wa', body).addEventListener('click', () => openWa(PAY_WA, `Hola, quiero contratar el ${c.name}.`));
       $('.pp-tienda', body).addEventListener('click', () => (preview ? snack('Vista previa: aquí el cliente abre la Tienda.') : Native.openExternal(typeof TIENDA_URL !== 'undefined' ? TIENDA_URL : 'https://jjfs892009-byte.github.io/docs-html-web/tienda/')));
-      $('.pp-share', body).addEventListener('click', () => Native.shareText(`🎄 *Streaming Nicaragua*\nVea los combos y contrate aquí:\n${typeof CONTRACT_URL !== 'undefined' ? CONTRACT_URL : ''}\n\n💬 WhatsApp: https://wa.me/505${PAY_WA.replace(/^505/, '')}`));
+      $('.pp-share', body).addEventListener('click', () => Native.shareText(`🥂 *Streaming Nicaragua*\nVea los combos y contrate aquí:\n${typeof CONTRACT_URL !== 'undefined' ? CONTRACT_URL : ''}\n\n💬 WhatsApp: https://wa.me/505${PAY_WA.replace(/^505/, '')}`));
     };
     draw();
   },
@@ -329,7 +329,7 @@ const Pagos = {
       const c = combos.find((x) => x.doc_id === docId) || combos[0];
       if (!c) { box.remove(); return; }
       const nio = (c.prices && c.prices.NIO) || c.price;
-      bodyEl.innerHTML = `<div class="pp-box-head">🎄 <b>Active su combo de nuevo</b></div>
+      bodyEl.innerHTML = `<div class="pp-box-head">✨ <b>Active su combo de nuevo</b></div>
         ${c.poster_mini ? `<button class="pp-box-img" data-img="${esc(c.poster)}"><img src="${esc(c.poster_mini)}" alt="${esc(c.name)}" loading="lazy" decoding="async"></button>` : this.comboCard(c, { on: true })}
         <button class="pay-send pb-go">${ic('money')}<span>Pagar y activar · ${money(nio, 'NIO')} al mes</span></button>
         <p class="pay-safe">${ic('bolt')}Elija los meses, suba su comprobante y se activa al instante.</p>`;
