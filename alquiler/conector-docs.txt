@@ -1,0 +1,46 @@
+// Conector de Alquiler El Leones. Lee TUS documentos de Google para pasarlos a la app.
+// Solo responde si quien pregunta entró a la app con la cuenta del dueño. El documento sigue privado.
+var SERVIDOR = 'https://gkxydngfjjhsrvsmfjeg.supabase.co';
+var CLAVE_PUBLICA = 'sb_publishable_lRBSauR5Bjxr0TPKxe1Jdg__ezKB-_f';
+
+function doPost(e) {
+  var r;
+  try {
+    var p = JSON.parse(e.postData.contents);
+    if (!esElDueno(p.token)) throw new Error('No autorizado. Entrá a la app con tu cuenta.');
+    if (!/^[A-Za-z0-9_-]{20,}$/.test(p.doc || '')) throw new Error('Ese enlace no es de un documento de Google.');
+    var d = DocumentApp.openById(p.doc), x = recorrer(d.getBody());
+    if (p.fotos) r = { fotos: p.fotos.slice(0, 6).map(function (i) { return foto(x.imgs[i]); }) };
+    else r = { titulo: d.getName(), partes: x.partes };
+  } catch (err) { r = { error: String(err.message || err) }; }
+  return ContentService.createTextOutput(JSON.stringify(r)).setMimeType(ContentService.MimeType.JSON);
+}
+function esElDueno(token) {
+  if (!token) return false;
+  var r = UrlFetchApp.fetch(SERVIDOR + '/rest/v1/rpc/mt_autorizado', { method: 'post', contentType: 'application/json', payload: '{}', headers: { apikey: CLAVE_PUBLICA, Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+  return r.getResponseCode() === 200 && r.getContentText().trim() === 'true';
+}
+function foto(img) {
+  if (!img) return null;
+  try { var b = img.getBlob(); } catch (err) { return null; }
+  return { tipo: b.getContentType(), b64: Utilities.base64Encode(b.getBytes()) };
+}
+// Devuelve en orden: ['t', texto], ['f', número de foto], ['s'] separador
+function recorrer(cuerpo) {
+  var T = DocumentApp.ElementType, partes = [], imgs = [];
+  function ver(el) {
+    var t = el.getType(), i;
+    if (t === T.TEXT) { if (el.getText()) partes.push(['t', el.getText()]); return; }
+    if (t === T.INLINE_IMAGE) { partes.push(['f', imgs.length]); imgs.push(el); return; }
+    if (t === T.HORIZONTAL_RULE) { partes.push(['s']); return; }
+    if (t === T.PARAGRAPH || t === T.LIST_ITEM) {
+      if (t === T.PARAGRAPH) el.getPositionedImages().forEach(function (g) { partes.push(['f', imgs.length]); imgs.push(g); });
+      partes.push(['t', '\n']);
+    }
+    if (el.getNumChildren) for (i = 0; i < el.getNumChildren(); i++) ver(el.getChild(i));
+  }
+  ver(cuerpo);
+  return { partes: partes, imgs: imgs };
+}
+// Tocá «Ejecutar» una vez para dar el permiso
+function autorizar() { UrlFetchApp.fetch(SERVIDOR + '/auth/v1/health', { muteHttpExceptions: true, headers: { apikey: CLAVE_PUBLICA } }); }
