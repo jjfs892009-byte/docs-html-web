@@ -150,6 +150,7 @@ async function ver() {
     return pCliente(null);
   }
   if (a === 'contratos') return pContratos();
+  if (a === 'importar') return pImportar();
   if (a === 'c' && cli(id)) return x === 'editar' ? pCliente(cli(id)) : x === 'alquilar' ? pAlquilar(cli(id), null) : pFicha(cli(id), v);
   if (a === 'a' && alq(id)) return x === 'editar' ? pAlquilar(cli(alq(id).cliente_id), alq(id)) : pAlquiler(alq(id), v);
   pInicio(v);
@@ -180,7 +181,7 @@ function pInicio(v) {
     if (q) {
       const r = D.cli.filter((c) => { const as = D.alq.filter((a) => a.cliente_id === c.id); const t = llano([c.nombre, c.cedula, c.telefono, c.direccion, c.municipio, c.notas, ...(c.referencias || []).flatMap((x) => [x.nombre, x.telefono]), ...as.flatMap((a) => [a.vehiculo, a.placa])].join(' | ')); return q.split(/\s+/).every((w) => t.includes(w)) || t.replace(/[\s-]/g, '').includes(qn); });
       h = r.map((c) => fila(c, D.alq.find((a) => a.cliente_id === c.id && !a.devuelto))).join('') || `<p class="vac">Nadie registrado con «${esc(busca)}».</p>`;
-    } else if (filtro === 'cli') h = `<button class="btn" data-ir="/contratos" style="margin-bottom:10px">${ic('doc')}Repartir contratos</button>` + (D.cli.map((c) => fila(c)).join('') || '<p class="vac">Todavía no hay clientes.</p>');
+    } else if (filtro === 'cli') h = `<div class="fila"><button class="btn" data-ir="/contratos">${ic('doc')}Repartir contratos</button><button class="btn" data-ir="/importar">${ic('doc')}Importar documento</button></div>` + (D.cli.map((c) => fila(c)).join('') || '<p class="vac">Todavía no hay clientes.</p>');
     else h = (filtro === 'tarde' ? at : act).map((a) => fila(cli(a.cliente_id), a, '/a/' + a.id)).join('') || `<p class="vac">${filtro === 'tarde' ? 'Ninguna atrasada.' : 'No hay motos alquiladas ahora.'}</p>`;
     $('#li').innerHTML = h;
   };
@@ -295,7 +296,7 @@ function pCliente(c0) {
     const btn = ev.currentTarget, fs = await elegir({ varias: true }); if (!fs.length) return;
     sucio = true; $('#gu').disabled = true;
     await ocupado(btn, 'Leyendo…', async (di) => {
-      const hay = []; choque.length = 0; let mal = 0;
+      const hay = [], pis = []; choque.length = 0; let mal = 0;
       for (let k = 0; k < fs.length; k++) {
         let r = null;
         try { r = await Lector.analizar(fs[k], (t) => di(`Captura ${k + 1} de ${fs.length}: ${t}`)); } catch (e) { mal++; }
@@ -306,7 +307,7 @@ function pCliente(c0) {
         }
         const t = r?.clase || (r && !pend.some((p) => p.tipo === 'rostro') && !D.caras[creado?.id] ? 'rostro' : 'otra');
         pend.push({ file: r?.foto || fs[k], tipo: t });
-        if (r?.clase === 'cedula_frente' || r?.clase === 'cedula_reverso') { llenar('#n', r.nombre, 'Nombre'); llenar('#ce', r.cedula, 'Cédula'); if (r.direccion && !V('#d').value.trim()) V('#d').value = r.direccion; llenar('#mu', r.municipio, 'Municipio'); hay.push(TIPOS[r.clase].toLowerCase()); }
+        if (r?.clase === 'cedula_frente' || r?.clase === 'cedula_reverso') { llenar('#n', r.nombre, 'Nombre'); llenar('#ce', r.cedula, 'Cédula'); if (r.direccion && !V('#d').value.trim()) V('#d').value = r.direccion; llenar('#mu', r.municipio, 'Municipio'); pis.push(r.pistas); if (!V('#ce').value.trim()) llenar('#ce', Lector.unir(pis), 'Cédula'); hay.push(TIPOS[r.clase].toLowerCase()); }
         else if (t === 'contrato') hay.push('contrato (la letra a mano se escribe a mano)');
         else if (r) hay.push(t === 'rostro' ? 'foto de rostro' : 'otra foto');
       }

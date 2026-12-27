@@ -18,16 +18,22 @@ const Lector = {
   },
   // Texto → datos sueltos. Solo se da por buena una cédula cuya letra coincide.
   datos(txt) {
-    const r = { cedulas: [], nombres: [], apellidos: [], dirs: [], mun: '', nac: '', clase: '', puntos: 0 };
+    const r = { cedulas: [], casi: [], mrzA: [], mrzB: [], nacs: [], nombres: [], apellidos: [], dirs: [], mun: '', nac: '', clase: '', puntos: 0 };
     const T = String(txt || '').toUpperCase().replace(/€/g, 'E');
     const L = T.split('\n').map((x) => x.trim()).filter(Boolean);
     for (const m of T.matchAll(/(\d{3})[\s-]*(\d{6})[\s-]*(\d{4})\s?([A-Z])/g)) {
       const c = m.slice(1).join('');
       if (this.cedulaOk(c)) r.cedulas.push(this.cedulaFmt(c));
     }
+    // Casi completa (falta o se confundió la letra): solo cuenta si la fecha de adentro es la de nacimiento
+    const nacs = [...T.matchAll(/(\d{2})\s?-\s?(\d{2})\s?-?\s*(\d{4})/g)].map((m) => m[1] + m[2] + m[3].slice(2));
+    r.nacs = nacs.slice(0, 1);
+    for (const m of T.matchAll(/(\d{3})\D{0,4}(\d{6})\D{0,4}(\d{4})(?!\d{2})/g)) if (nacs.includes(m[2])) { const c = m[1] + m[2] + m[3]; r.casi.push(this.cedulaFmt(c + this.LETRAS[Number(c) % 23])); }
     // Reverso: tres renglones con «<» (la zona que leen las máquinas)
     const z = T.replace(/[ \t]/g, '');
     const a = z.match(/NIC<?(\d{3})(\d{4})([A-Z])\d?</), b = z.match(/(\d{2})(\d{2})(\d{2})\d[MF]\d{6}/);
+    for (const m of z.matchAll(/NIC<?(\d{3})(\d{4})([A-Z])/g)) r.mrzA.push([m[1], m[2], m[3]]);
+    for (const m of z.matchAll(/(?:^|\n)\D{0,3}(\d{2})(\d{2})(\d{2})\d[MF]\d{4}/g)) r.mrzB.push(m[3] + m[2] + m[1]);
     if (a && b) {
       const c = a[1] + b[3] + b[2] + b[1] + a[2] + a[3];
       if (this.cedulaOk(c)) r.cedulas.push(this.cedulaFmt(c));
@@ -36,36 +42,41 @@ const Lector = {
     if (n && !/IDNIC/.test(n[1])) { r.apellidos.push(this.titulo(n[1].replace(/</g, ' '))); r.nombres.push(this.titulo(n[2].replace(/</g, ' '))); }
     const rev = (z.match(/</g) || []).length > 12 || /RESIDENCIA|DOMICILIO/.test(T);
     // Frente: renglones en mayúsculas; el primero son los nombres y el segundo los apellidos
-    const solo = L.map((x) => x.replace(/^[^A-ZÑÁÉÍÓÚ]+|[^A-ZÑÁÉÍÓÚ]+$/g, ''));
+    const solo = L.map((x) => x.replace(/^[^A-ZÑÁÉÍÓÚ]+|[^A-ZÑÁÉÍÓÚ]+$/g, '').replace(/^([A-ZÑ]\s+)+|(\s+[A-ZÑ])+$/g, ''));
     const orig = String(txt || '').split('\n').map((x) => x.trim()).filter(Boolean);
-    const caps = solo.map((x, i) => ({ x, i })).filter(({ x, i }) => /^[A-ZÑÁÉÍÓÚÜ]{3,}( [A-ZÑÁÉÍÓÚÜ]{2,})*$/.test(x) && x.length >= 4 && (orig[i].match(/[a-z]/g) || []).length < 2 && !/REP[UÚ]|PUBLICA|NICAR|NOMBRE|APELLI|FECHA|LUGAR|SEXO|FIRMA|C[EÉ]DULA|IDENTI|RESIDEN|DOMICI/.test(x));
+    const caps = solo.map((x, i) => ({ x, i })).filter(({ x, i }) => /^[A-ZÑÁÉÍÓÚÜ]{3,}( [A-ZÑÁÉÍÓÚÜ]{2,})*$/.test(x) && x.length >= 4 && !this.municipio(x) && (orig[i].match(/[a-z]/g) || []).length < 2 && !/REP[UÚ]|PUBLICA|NICAR|NOMBRE|APELLI|FECHA|LUGAR|SEXO|FIRMA|C[EÉ]DULA|IDENTI|RESIDEN|DOMICI|CONSEJO|SUPREM|ELECTORAL|EMISI|EXPIR|DIRECTOR|GENERAL/.test(x));
     const fechas = [...T.matchAll(/(\d{2})\s?-\s?(\d{2})\s?-\s*(\d{4})/g)].map((m) => `${m[1]}-${m[2]}-${m[3]}`);
     const frente = /PUBLICA|NICARAG/.test(T) || fechas.length > 0;
     if (frente && !rev && caps.length >= 2) {
       const iF = L.findIndex((x) => /\d{2}\s?-\s?\d{2}\s?-\s*\d{4}/.test(x) && !/\d{3}\s?-\s?\d{6}/.test(x));
       const antes = caps.filter((c) => iF < 0 || c.i < iF);
       const dos = antes.filter((c) => c.x.replace(/ /g, '').length >= 4).slice(-2);
-      if (dos.length === 2) { r.nombres.push(this.titulo(dos[0].x)); r.apellidos.push(this.titulo(dos[1].x)); }
+      // El diseño viejo trae rótulos: manda lo que está debajo de «Nombres» y «Apellidos»
+      const bajo = (re) => { const i = L.findIndex((x) => re.test(x)); return i < 0 ? '' : (caps.find((c) => c.i > i && c.i <= i + 2 && c.x.length >= 5) || {}).x || ''; };
+      const bn = bajo(/NOMBRES?/), ba = bajo(/PELLIDO/);
+      if (bn && ba && bn !== ba) { r.nombres.push(this.titulo(bn), this.titulo(bn)); r.apellidos.push(this.titulo(ba), this.titulo(ba)); }
+      else if (dos.length === 2) { r.nombres.push(this.titulo(dos[0].x)); r.apellidos.push(this.titulo(dos[1].x)); }
     }
     if (rev) {
       const d = [];
       for (const x of L) {
         if (/</.test(x) || /^[^A-Z]*[0-9A-F]{7,9}[^A-Z]*$/.test(x)) break;
-        const y = x.replace(/^[^A-ZÑÁÉÍÓÚ0-9]+/, '').replace(/[^A-ZÑÁÉÍÓÚ0-9.)]+$/, '');
+        if (d.length && /MUNICIP|DEPARTAM/.test(x)) break;
+        const y = (orig[L.indexOf(x)] || x).replace(/€/g, 'E').split(/\s+/).filter((w) => !/[a-zñáéíóú]/.test(w)).join(' ').toUpperCase().replace(/^[^A-ZÑÁÉÍÓÚ0-9]+/, '').replace(/[^A-ZÑÁÉÍÓÚ0-9.)]+$/, '');
         if (!/[A-ZÑÁÉÍÓÚ]{4,}/.test(y) || y.length < 6) continue;
         if (/RESIDEN|MUNICIP|DOMICIL|MENSAJE|REENVIAD|AYER|TALLER|FALTO|MANDO/.test(y)) continue;
         if ((y.match(/[^A-ZÑÁÉÍÓÚ0-9 .,½/()#-]/g) || []).length > 2) continue;
         const o = orig[L.indexOf(x)] || ''; if ((o.match(/[a-z]/g) || []).length > 3) continue;
         const mu = this.municipio(y, true);
         if (mu && d.length) { r.mun = mu; break; }
-        d.push(y.replace(/(^|\s)(?:Y|%|V|Z|1\/2|YA|14)\s?C\b/g, '$1½ C'));
+        d.push(y.replace(/(^|\s)(?:Y|%|V|Z|1\/2|YA|14)\s?C\b/g, '$1½ C').replace(/(\d)%/g, '$1½').replace(/\b[S5][O0]\s?VRS/g, '50 VRS').replace(/\$\.?/g, 'S.').replace(/^([0-9A-Z]\s+)+(?=[A-Z]{2})/, '').replace(/(\s+\d)$/, ''));
       }
       if (d.length) {
         if (d.length) r.dirs.push(d.slice(0, 4).join(' ').replace(/\s+/g, ' '));
       }
       if (!r.mun) for (const x of solo) { const m = this.municipio(x); if (m) r.mun = m; }
     }
-    if (rev && (r.cedulas.length || n || /IDNIC/.test(z) || (z.match(/</g) || []).length > 20)) r.clase = 'cedula_reverso';
+    if (rev && ((/DOMICIL/.test(T) && /MUNICIP|DEPARTAM/.test(T)) || r.cedulas.length || n || /IDNIC/.test(z) || (z.match(/</g) || []).length > 20)) r.clase = 'cedula_reverso';
     else if (/CONTRATO DE|ARRENDATARIO|ALQUILER DE VEH|VEH[IÍ]CULO ALQUILADO|DEL TIEMPO ACORDADO|SELLO DE TALLER/.test(T)) r.clase = 'contrato';
     else if (r.cedulas.length || (/PUBLICA DE NIC|DE NICARAG/.test(T)) || (fechas.length >= 2 && caps.length >= 2)) r.clase = 'cedula_frente';
     if (r.clase === 'contrato') { r.nombres = []; r.apellidos = []; r.dirs = []; r.mun = ''; }
@@ -85,10 +96,12 @@ const Lector = {
     for (const x of L) {
       // «86/78» = un 7 que se leyó como raya
       const t = x.replace(/[Oo](?=\d)/g, '0').replace(/(\d)\/(?=\d)/g, '$1');
+      const tras = t.match(/^\D{0,3}([25786]\d{3})[\s-]?(\d{4})\s+([A-Za-zÁÉÍÓÚÑáéíóúñ].{2,40})$/);
+      if (tras) { out.push({ nombre: tras[3].trim(), telefono: tras[1] + tras[2] }); nombre = ''; continue; }
       const m = t.match(/(?:\+?\s?505)[\s-]*(\d{4})[\s-]*(\d{4})\b/) || t.match(/^\D{0,3}([25786]\d{3})[\s-]?(\d{4})\D{0,3}$/);
       if (m) { out.push({ nombre, telefono: m[1] + m[2] }); nombre = ''; continue; }
-      if (/informaci[oó]n de los|^.{0,2}[oó]vil|^\W*m[oó]vil|^\d{1,2}:\d{2}|mensaje|ver todos/i.test(x)) continue;
-      const n = x.replace(/^(?:[^A-Za-zÁÉÍÓÚÑáéíóúñ]+|[a-z0-9]{1,2}\s+)+/, '').replace(/[^\wÁÉÍÓÚÑáéíóúñ .)]+$/, '').trim();
+      if (/informaci[oó]n de los|^.{0,2}[oó]vil|^\W*m[oó]vil|^\d{1,2}:\d{2}|mensaje|ver todos|^.{0,4}celular|^\W*(casa|trabajo)$/i.test(x)) continue;
+      const n = x.replace(/^(?:[^A-Za-zÁÉÍÓÚÑáéíóúñ]+|[a-z0-9]{1,2}\s+|[A-Z]\s+)+/, '').replace(/[^\wÁÉÍÓÚÑáéíóúñ .)]+$/, '').trim();
       if ((n.match(/[A-Za-zÁÉÍÓÚÑáéíóúñ]/g) || []).length >= 3) nombre = n.slice(0, 60);
     }
     const v = new Set();
@@ -185,6 +198,12 @@ const Lector = {
       return c;
     } finally { URL.revokeObjectURL(u); }
   },
+  // Junta lo leído en el frente y en el reverso; el número solo sale si cuadra
+  unir(ps) {
+    const t = (k) => ps.filter(Boolean).flatMap((p) => p[k]), c = this.mejor(t('cedulas')); if (c) return c;
+    for (const [x, y, l] of t('mrzA')) for (const f of t('fechas')) if (this.cedulaOk(x + f + y + l)) return this.cedulaFmt(x + f + y + l);
+    const q = this.mejor(t('casi')); return t('casi').filter((w) => w === q).length > 1 ? q : '';
+  },
   mejor(a) { // el valor que más se repite; si empatan, el más largo
     const n = new Map(); a.filter(Boolean).forEach((x) => n.set(x, (n.get(x) || 0) + 1));
     return [...n].sort((x, y) => y[1] - x[1] || y[0].length - x[0].length)[0]?.[0] || '';
@@ -221,12 +240,12 @@ const Lector = {
     const recortada = await new Promise((ok) => this.girar(foto, g0, 1).toBlob(ok, 'image/jpeg', 0.9));
     if (!r0.clase) return { clase: '', foto: rec ? recortada : null };
     if (r0.clase === 'contrato') return { clase: 'contrato', foto: recortada };
-    const rs = [r0];
-    for (const [d, psm] of [[0, 3], [4, 3], [4, 11], [-4, 11], [-4, 3], [2, 11]]) {
-      const listo = rs.some((r) => r.cedulas.length) && rs.some((r) => r.nombres.length);
+    const rs = [r0], cuantas = (l) => { const t = l.flatMap((r) => r.casi); return t.some((x, i) => t.indexOf(x) !== i); };
+    for (const [d, psm, z = 1] of [[0, 3], [4, 3], [4, 11], [-4, 11], [-4, 3], [2, 11], [0, 11, 1.35], [0, 6, 1.2]]) {
+      const listo = (rs.some((r) => r.cedulas.length) || cuantas(rs)) && rs.some((r) => r.nombres.length);
       if (listo && (r0.clase === 'cedula_frente' ? rs.length > 2 : rs.length > 4 && rs.some((r) => r.dirs.length))) break;
-      aviso(`Leyendo la cédula… ${rs.length}/6`);
-      rs.push(this.datos(await this.leer(this.parejo(this.girar(foto, g0 + d, e2)), psm)));
+      aviso(`Leyendo la cédula… ${rs.length}/8`);
+      rs.push(this.datos(await this.leer(this.parejo(this.girar(foto, g0 + d, e2 * z)), psm)));
     }
     const todos = (k) => rs.flatMap((r) => r[k]);
     const nom = this.mejor(todos('nombres')), ape = this.mejor(todos('apellidos'));
@@ -234,8 +253,9 @@ const Lector = {
     const cuenta = new Map();
     todos('dirs').forEach((d) => new Set(d.split(/[^A-ZÑÁÉÍÓÚ]+/).filter((w) => w.length > 3)).forEach((w) => cuenta.set(w, (cuenta.get(w) || 0) + 1)));
     const valor = (d) => d.split(/[^A-ZÑÁÉÍÓÚ]+/).filter((w) => w.length > 3).reduce((s, w) => s + (cuenta.get(w) > 1 ? 2 : -1), 0) + (/½|\bBO\b|BARRIO|\bBO\./.test(d) ? 1 : 0);
+    const pistas = { cedulas: todos('cedulas'), casi: todos('casi'), mrzA: todos('mrzA'), fechas: [...todos('mrzB'), ...todos('nacs')] };
     const dir = todos('dirs').sort((a, b) => valor(b) - valor(a) || a.length - b.length)[0] || '';
-    return { clase: r0.clase, foto: recortada, cedula: this.mejor(todos('cedulas')), nombre: [nom, ape].filter(Boolean).join(' '), direccion: dir, municipio: this.mejor(rs.map((r) => r.mun)) };
+    return { clase: r0.clase, foto: recortada, cedula: this.unir([pistas]), pistas, nombre: [nom, ape].filter(Boolean).join(' '), direccion: dir, municipio: this.mejor(rs.map((r) => r.mun)) };
   },
   async cerrar() { const w = this.worker; this.worker = null; if (w) try { (await w).terminate(); } catch (e) { /* nada */ } },
 };
