@@ -208,7 +208,7 @@ if (typeof history !== 'undefined' && 'scrollRestoration' in history) history.sc
 let vuelta = 0;
 const pinta = (titulo, html, atras = true, extra = '') => { $('#app').innerHTML = `<header>${atras ? `<button data-atras aria-label="Atrás">${ic('atras')}</button>` : ''}<h1>${esc(titulo)}</h1>${extra}</header><main>${html}</main>`; $('[data-atras]')?.addEventListener('click', () => { const p = location.hash.split('/'); if (sucio && !confirm('Hay datos sin guardar. ¿Salir sin guardar?')) return; sucio = false; if (p[1] === 'a') return ir('/c/' + (alq(p[2])?.cliente_id || '')); if (p[3]) return ir('/c/' + p[2]); ir('/'); }); };
 let sucio = false, desdeWa = '', sincronizando = false;
-const puedeSincronizar = () => D.listo && !D.oficial && !!Auth.s && !sucio && !$('dialog[open]') && (/^#?\/?$/.test(location.hash) || /^#\/c\/[^/]+$/.test(location.hash));
+const puedeSincronizar = () => D.listo && !!Auth.s && !sucio && !$('dialog[open]') && (D.oficial || esInicio(location.hash) || /^#\/c\/[^/]+$/.test(location.hash));
 async function sincronizar(manual = false) {
   if (sincronizando || !puedeSincronizar()) return;
   if (!manual && (document.visibilityState !== 'visible' || Date.now() - D.ultimaCarga < 30000 || document.activeElement?.id === 'q')) return;
@@ -217,9 +217,9 @@ async function sincronizar(manual = false) {
   if (btn) { btn.disabled = true; btn.classList.add('cargando'); }
   try {
     if (!await cargar(() => puedeSincronizar() && Auth.uid === uid && hash === location.hash && v === vuelta)) return;
-    if (hash === location.hash && v === vuelta) { if (esInicio(hash)) { const p = estadoLista(); pInicio(v); reponerLista(p); } else { const y = scrollY; await ver(); scrollTo(0, y); } }
-    if (manual) toast('Actualizado: ' + D.cli.length + ' clientes');
-  } catch (e) { if (manual) toast('No se pudo actualizar: ' + e.message); }
+    if (hash === location.hash && v === vuelta) { if (D.oficial) { const q = $('#q')?.value || '', y = scrollY; pOficial(q); scrollTo(0, y); } else if (esInicio(hash)) { const p = estadoLista(); pInicio(v); reponerLista(p); } else { const y = scrollY; await ver(); scrollTo(0, y); } }
+    if (manual) toast('Actualizado: ' + (D.oficial ? D.lista.length + ' clientes autorizados' : D.cli.length + ' clientes'));
+  } catch (e) { if (!Auth.s) { ver(); return; } if (manual) toast('No se pudo actualizar: ' + e.message); }
   finally { sincronizando = false; if (btn?.isConnected) { btn.disabled = false; btn.classList.remove('cargando'); } }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizar(); });
@@ -326,10 +326,10 @@ function equipo() {
 // ---------- Pantalla del oficial ----------
 const WA_JAVIER = '50588449696'; // a este WhatsApp le escriben los oficiales
 const waAviso = (nombre) => `https://wa.me/${WA_JAVIER}?text=${encodeURIComponent(nombre ? `Hola Javier, le aviso sobre el cliente ${nombre}: ` : 'Hola Javier, le escribo por un cliente del alquiler: ')}`;
-function pOficial() {
-  pinta('Verificación de clientes', `<p class="mut">Clientes del Taller El Leones que aceptaron la verificación. Tocá uno para dejar tu observación.</p><a class="btn" style="margin-bottom:12px" href="${waAviso()}" target="_blank" rel="noopener">${ic('chat')}Escribirle a Javier</a><div class="busca">${ic('lupa')}<input type="search" id="q" placeholder="Nombre, cédula o placa" aria-label="Buscar"></div><div id="li"></div>`, false, `<button id="sal" aria-label="Cerrar sesión">${ic('salir')}</button>`);
+function pOficial(busqueda = '') {
+  pinta('Verificación de clientes', `<p class="mut">Clientes del Taller El Leones que aceptaron la verificación. Tocá uno para dejar tu observación.</p><a class="btn" style="margin-bottom:12px" href="${waAviso()}" target="_blank" rel="noopener">${ic('chat')}Escribirle a Javier</a><div class="busca">${ic('lupa')}<input type="search" id="q" placeholder="Nombre, cédula o placa" aria-label="Buscar" value="${esc(busqueda)}"></div><div class="syncbar"><span class="mut ch">${D.lista.length} clientes autorizados · actualizado ${new Date(D.ultimaCarga).toLocaleTimeString('es-NI', {hour:'numeric',minute:'2-digit'})}</span><button type="button" id="act" class="btn sync-btn">${ic('sync')}Actualizar</button></div><div id="li"></div>`, false, `<button id="sal" aria-label="Cerrar sesión">${ic('salir')}</button>`);
   const lista = () => { const q = llano($('#q').value).trim(), l = D.lista.filter((c) => !q || q.split(/\s+/).every((w) => llano([c.nombre, c.cedula, c.vehiculo, c.placa].join(' ')).includes(w)) || llano([c.cedula, c.placa].join('|')).replace(/[\s-]/g, '').includes(q.replace(/[\s-]/g, ''))); $('#li').innerHTML = l.map((c) => `<button class="it" data-c="${c.id}"><span class="av">${ic('escudo')}</span><span><b>${esc(c.nombre)}</b><small>${esc(c.cedula || 'Sin cédula')}${c.vehiculo ? `<br><b style="color:var(--ink)">Tiene: ${esc([c.vehiculo, c.placa].filter(Boolean).join(' · '))}</b>` : ''}${c.nota ? '<br>' + esc(c.nota) : ''}</small></span><span class="et ${RIE[c.riesgo || 'sin_consultar'][1]}">${c.riesgo ? RIE[c.riesgo][0] : 'Sin revisar'}</span></button>`).join('') || '<p class="vac">No hay clientes para mostrar.</p>'; };
-  lista(); $('#q').oninput = lista;
+  lista(); $('#q').oninput = lista; $('#act').onclick = () => sincronizar(true);
   $('#sal').onclick = async () => { if (await preguntar('¿Cerrar sesión?', 'Para volver a entrar vas a necesitar tu contraseña.', 'Cerrar sesión')) { Auth.salir(); ver(); } };
   $('#li').onclick = (e) => {
     const b = e.target.closest('[data-c]'); if (!b) return; const c = D.lista.find((x) => x.id === b.dataset.c);
