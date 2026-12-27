@@ -6,3 +6,4 @@ Página privada para el alquiler de motos: https://jjfs892009-byte.github.io/doc
 - Los datos están en Supabase (tablas `mt_*` y carpeta privada `mt-fotos`). Solo entran el dueño (`mt_duenos`) y hasta 2 trabajadores (`mt_equipo`), que se agregan con un código de un solo uso.
 - `lector.js` lee las capturas dentro del teléfono con Tesseract (Apache-2.0). `lib/jspdf.umd.min.js` (MIT) arma el expediente.
 - Plática abre `alquiler/#nuevo-tel-NUMERO` para registrar a un cliente desde su chat.
+- Los oficiales (`rol = policia`) no leen ninguna tabla: solo `mt_oficial_clientes()` (nombre y cédula de quienes autorizaron) y `mt_oficial_observar()`.
