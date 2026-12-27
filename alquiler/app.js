@@ -12,7 +12,7 @@ const P = {
 const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 const LS = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin espacio */ } }, del(k) { try { localStorage.removeItem(k); } catch (e) { /* nada */ } } };
 let tT; function toast(t) { let n = $('#toast'); if (!n) { n = document.createElement('div'); n.id = 'toast'; n.setAttribute('role', 'status'); } ($('dialog[open]') || document.body).append(n); n.textContent = t; n.hidden = false; clearTimeout(tT); tT = setTimeout(() => { n.hidden = true; }, 3200); }
-const TIPOS = { rostro: 'Rostro', rostro_cedula: 'Retrato de la cédula', cedula_frente: 'Cédula (frente)', cedula_reverso: 'Cédula (reverso)', contrato: 'Contrato', vehiculo_antes: 'Antes de entregar', vehiculo_despues: 'Al devolver', casco: 'Casco', otra: 'Otra' };
+const TIPOS = { rostro: 'Rostro', rostro_cedula: 'Retrato de la cédula', rostro_cedula_elegido: 'Retrato de la cédula (perfil)', circulacion: 'Circulación', cedula_frente: 'Cédula (frente)', cedula_reverso: 'Cédula (reverso)', contrato: 'Contrato', vehiculo_antes: 'Antes de entregar', vehiculo_despues: 'Al devolver', casco: 'Casco', otra: 'Otra' };
 const INC = { no_devolvio: 'No devolvió el vehículo', choque: 'Choque o accidente', dano: 'Daños al vehículo', no_pago: 'No pagó', multa: 'Multa de tránsito', otro: 'Otro' };
 
 // ---------- Cuenta ----------
@@ -71,7 +71,7 @@ async function cargar(aplicar = () => true) {
   const [c, a, i, f, o] = await Promise.all([tb.leer('mt_clientes', 'order=numero_cliente.asc,id'), tb.leer('mt_alquileres', 'order=salida.desc,id'), tb.leer('mt_incidentes', 'order=creado.desc,id'), tb.leer('mt_fotos', 'tipo=in.(rostro,cedula_frente)&order=creado,id&select=id,cliente_id,ruta,tipo'), tb.leer('mt_observaciones', 'order=creado.desc,id')]);
   if (!valido()) return false;
   Object.assign(D, { oficial: false, negocio: ac.negocio, dueno: ac.dueno, cli: c, alq: a, inc: i, obs: o,
-    caras: Object.fromEntries(f.filter(x => x.tipo === 'rostro' && !esRecorteCedula(x) && !esVideo(x.ruta)).map(x => [x.cliente_id, x.ruta])),
+    caras: fotosPersonales(f),
     cedulas: Object.fromEntries(f.filter(x => x.tipo === 'cedula_frente' && !esVideo(x.ruta)).map(x => [x.cliente_id, x.ruta])),
     recortes: Object.fromEntries(f.filter(esRecorteCedula).map(x => [x.cliente_id, x.ruta])),
     listo: true, ultimaCarga: Date.now() });
@@ -123,7 +123,17 @@ async function cargarPerfiles(rutas) {
 const esVideo = (p) => /\.(mp4|webm|mov|3gp)$/i.test(p);
  // El retrato derivado se guarda como rostro con una ruta que conserva su procedencia.
  // No reemplaza el original ni cuenta como una fotografía personal.
-const esRecorteCedula = f => f?.tipo === 'rostro' && /-perfil-cedula\.jpg$/i.test(f.ruta || '');
+const esRecorteCedula = f => f?.tipo === 'rostro' && /-perfil-cedula(?:-elegido)?\.jpg$/i.test(f.ruta || '');
+const esRecorteElegido = f => esRecorteCedula(f) && /-perfil-cedula-elegido\.jpg$/i.test(f.ruta);
+function fotosPersonales(fs) {
+  // La última elección explícita prevalece hasta que se suba una foto personal posterior.
+  const caras = {};
+  for (const f of fs) {
+    if (esRecorteElegido(f)) delete caras[f.cliente_id];
+    else if (f.tipo === 'rostro' && !esRecorteCedula(f) && !esVideo(f.ruta)) caras[f.cliente_id] = f.ruta;
+  }
+  return caras;
+}
 const tipoFoto = f => esRecorteCedula(f) ? TIPOS.rostro_cedula : (TIPOS[f.tipo] || 'Foto');
 const avatarCedula = c => urlDe(D.recortes[c.id]) || perfilDe(D.cedulas[c.id]);
 
@@ -137,9 +147,9 @@ async function subir(file, tipo, cliente, alquiler, prog) {
   const b = await achicar(file), v = b.type.startsWith('video/');
   if (v && b.size > 50 * 1048576) throw new Error('El video pasa de 50 MB. Grabalo más corto (unos 30 segundos).');
   const ext = v ? ({ 'video/webm': 'webm', 'video/quicktime': 'mov', 'video/3gpp': '3gp' }[b.type] || 'mp4') : 'jpg';
-  const derivada = tipo === 'rostro_cedula';
-  if (derivada && v) throw new Error('El retrato debe ser una foto.');
-  const ruta = `${D.negocio}/${cliente}/${crypto.randomUUID()}${derivada ? '-perfil-cedula' : ''}.${ext}`, t = await Auth.token();
+  const derivada = tipo === 'rostro_cedula' || tipo === 'rostro_cedula_elegido';
+  if ((derivada || tipo === 'circulacion') && v) throw new Error('El documento debe ser una foto.');
+  const ruta = `${D.negocio}/${cliente}/${crypto.randomUUID()}${derivada ? '-perfil-cedula' + (tipo === 'rostro_cedula_elegido' ? '-elegido' : '') : ''}.${ext}`, t = await Auth.token();
   await new Promise((ok, no) => {
     const x = new XMLHttpRequest(); x.open('POST', `${CFG.url}/storage/v1/object/${B}/${ruta}`);
     x.setRequestHeader('apikey', CFG.key); x.setRequestHeader('Authorization', 'Bearer ' + t); x.setRequestHeader('Content-Type', v ? b.type.split(';')[0] : 'image/jpeg');
@@ -452,35 +462,52 @@ function bandeja(caja, tipos, pend, alCambiar = () => {}) {
     urls.splice(0).forEach((u) => URL.revokeObjectURL(u));
     caja.innerHTML = pend.length ? `<div class="fotos">${pend.map((p, i) => { const u = URL.createObjectURL(p.file); urls.push(u); return `<button type="button" class="fo" data-i="${i}" aria-label="${esc(TIPOS[p.tipo])}, cambiar o quitar">${p.file.type.startsWith('video/') ? `<video src="${u}#t=0.1" muted playsinline preload="metadata"></video><i class="play">▶</i>` : `<img src="${u}" alt="">`}<span>${esc(TIPOS[p.tipo])}</span></button>`; }).join('')}</div>` : '';
   };
-  caja.onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b) return; const i = +b.dataset.i, d = dlg(`<h2>¿Qué es esta foto?</h2>${tipos.filter(t => t !== 'rostro_cedula' || pend[i].tipo === t).map((t) => `<button class="btn" style="margin-bottom:8px" data-t="${t}">${TIPOS[t]}${pend[i].tipo === t ? ' ✓' : ''}</button>`).join('')}<button class="btn r" data-t="">Quitar</button>`); d.addEventListener('click', (z) => { const t = z.target.closest('[data-t]'); if (!t) return; if (t.dataset.t) pend[i].tipo = t.dataset.t; else pend.splice(i, 1); d.close(); dib(); alCambiar(); }); };
+  caja.onclick = (e) => { const b = e.target.closest('[data-i]'); if (!b) return; const i = +b.dataset.i, d = dlg(`<h2>¿Qué es esta foto?</h2>${([...tipos,...(pend[i].tipo==='rostro_cedula_elegido'?['rostro_cedula_elegido']:[])]).filter(t => (!t.startsWith('rostro_cedula') || pend[i].tipo === t) && (t!=='circulacion'||!pend[i].file.type.startsWith('video/'))).map((t) => `<button class="btn" style="margin-bottom:8px" data-t="${t}">${TIPOS[t]}${pend[i].tipo === t ? ' ✓' : ''}</button>`).join('')}<button class="btn r" data-t="">Quitar</button>`); d.addEventListener('click', (z) => { const t = z.target.closest('[data-t]'); if (!t) return; if (t.dataset.t) pend[i].tipo = t.dataset.t; else pend.splice(i, 1); d.close(); dib(); alCambiar(); }); };
   dib(); return dib;
 }
 async function subirPend(pend, cid, aid, di) {
   let n = 0; const tot = pend.length;
-  while (pend.length) { n++; di(`Subiendo ${n} de ${tot}…`); const f = await subir(pend[0].file, pend[0].tipo, cid, aid, (x) => di(`Subiendo ${n} de ${tot}… ${Math.round(x * 100)}%`)); pend.shift(); if (esRecorteCedula(f)) D.recortes[cid] = f.ruta; else if (f.tipo === 'rostro' && !esVideo(f.ruta)) D.caras[cid] = f.ruta; else if (f.tipo === 'cedula_frente') D.cedulas[cid] = f.ruta; }
+  while (pend.length) { n++; di(`Subiendo ${n} de ${tot}…`); const f = await subir(pend[0].file, pend[0].tipo, cid, aid, (x) => di(`Subiendo ${n} de ${tot}… ${Math.round(x * 100)}%`)); pend.shift(); if (esRecorteCedula(f)) { D.recortes[cid] = f.ruta; if(esRecorteElegido(f)) delete D.caras[cid]; } else if (f.tipo === 'rostro' && !esVideo(f.ruta)) D.caras[cid] = f.ruta; else if (f.tipo === 'cedula_frente') D.cedulas[cid] = f.ruta; }
 }
 
 // ---------- Retrato del documento, sin modificar el original ----------
 async function recortarRetrato(fuente) {
   let original = await Lector.abrir(fuente);
   return new Promise((resolver) => {
-    let resultado = null, cx = .28, cy = .54, zoom = .44;
-    const d = dlg(`<h2>Foto de la cédula para el perfil</h2><p class="mut ch">Tocá el centro del rostro y ajustá el cuadro. Solo se guarda este recorte con los colores originales.</p><div class="recorte-doc"><canvas id="rec-doc" aria-label="Tocá el rostro de la cédula"></canvas></div><label class="c">Tamaño del cuadro<input type="range" id="rec-tam" min="16" max="95" value="44" aria-label="Tamaño del recorte"></label><div class="recorte-prev"><canvas id="rec-prev" width="160" height="160" aria-label="Vista previa del retrato"></canvas><button type="button" class="btn" id="rec-girar">Girar foto 90°</button></div><div class="fila"><button class="btn" data-x>Omitir</button><button class="btn circulando" id="rec-ok">Usar retrato</button></div>`);
+    let resultado = null, cx = .28, cy = .54, zoom = .44, color = 115, luz = 105, contraste = 105;
+    const d = dlg(`<h2>Ajustar foto con la cédula</h2><p class="mut ch">Tocá o arrastrá el cuadro hasta el rostro. Ajustá tamaño, color y luz. Si el original está en blanco y negro, no se inventan colores.</p><div class="recorte-doc"><canvas id="rec-doc" aria-label="Tocá el rostro de la cédula"></canvas></div><label class="c">Tamaño del cuadro<input type="range" id="rec-tam" min="5" max="95" value="44" aria-label="Tamaño del recorte"></label><div class="dos"><label class="c">Color<input type="range" id="rec-color" min="0" max="200" value="115"></label><label class="c">Luz<input type="range" id="rec-luz" min="70" max="145" value="105"></label></div><label class="c">Contraste<input type="range" id="rec-contraste" min="80" max="140" value="105"></label><div class="recorte-prev"><canvas id="rec-prev" width="160" height="160" aria-label="Vista previa del retrato"></canvas><button type="button" class="btn" id="rec-girar">Girar foto 90°</button></div><div class="fila"><button class="btn" data-x>Omitir</button><button class="btn circulando" id="rec-ok">Guardar foto de perfil</button></div>`);
     const cv = $('#rec-doc', d), prev = $('#rec-prev', d);
     function area() {
       const lado = Math.min(original.width, original.height) * zoom;
       return [Math.max(0, Math.min(original.width-lado, cx*original.width-lado/2)), Math.max(0, Math.min(original.height-lado, cy*original.height-lado/2)), lado];
     }
+    function pintarRecorte(o) {
+      const [x,y,lado]=area(), ctx=o.getContext('2d',{willReadFrequently:true});
+      ctx.imageSmoothingQuality='high';
+      ctx.drawImage(original,x,y,lado,lado,0,0,o.width,o.height);
+      // Ajuste de los colores que ya existen en la foto, no generación de un rostro.
+      const im=ctx.getImageData(0,0,o.width,o.height), data=im.data;
+      for(let i=0;i<data.length;i+=4){
+        const gris=(data[i]*.299+data[i+1]*.587+data[i+2]*.114);
+        for(let k=0;k<3;k++) data[i+k]=((gris+(data[i+k]-gris)*color/100)*luz/100-128)*contraste/100+128;
+      }
+      ctx.putImageData(im,0,0);
+    }
     function dibujar() {
       const k = Math.min(1, 720 / Math.max(original.width, original.height)); cv.width = Math.max(1,Math.round(original.width*k)); cv.height = Math.max(1,Math.round(original.height*k));
       const ctx = cv.getContext('2d'), [x,y,lado] = area(), sx = cv.width/original.width, sy = cv.height/original.height;
       ctx.drawImage(original,0,0,cv.width,cv.height); ctx.strokeStyle='#22c55e'; ctx.lineWidth=3; ctx.strokeRect(x*sx,y*sy,lado*sx,lado*sy);
-      prev.getContext('2d').drawImage(original,x,y,lado,lado,0,0,prev.width,prev.height);
+      pintarRecorte(prev);
     }
-    cv.addEventListener('pointerdown', e => { const r=cv.getBoundingClientRect(); cx=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)); cy=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height)); dibujar(); });
+    const mover = e => { const r=cv.getBoundingClientRect(); cx=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)); cy=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height)); dibujar(); };
+    cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId);}catch{} mover(e);});
+    cv.addEventListener('pointermove',e=>{if(cv.hasPointerCapture(e.pointerId))mover(e);});
+    $('#rec-color',d).oninput=e=>{color=+e.target.value;dibujar();};
+    $('#rec-luz',d).oninput=e=>{luz=+e.target.value;dibujar();};
+    $('#rec-contraste',d).oninput=e=>{contraste=+e.target.value;dibujar();};
     $('#rec-tam',d).oninput = e => { zoom=Number(e.target.value)/100; dibujar(); };
     $('#rec-girar',d).onclick=()=>{original=Lector.girar(original,90,1);cx=.5;cy=.5;dibujar();};
-    $('#rec-ok',d).onclick=()=>ocupado($('#rec-ok',d),'Preparando…',async()=>{const [x,y,lado]=area(), o=Lector.lienzo(256,256);o.getContext('2d').drawImage(original,x,y,lado,lado,0,0,256,256);const b=await new Promise(ok=>o.toBlob(ok,'image/jpeg',.92));if(!b)throw new Error('No se pudo preparar el retrato.');resultado=new File([b],'retrato-de-cedula.jpg',{type:'image/jpeg'});d.close();});
+    $('#rec-ok',d).onclick=()=>ocupado($('#rec-ok',d),'Preparando…',async()=>{const o=Lector.lienzo(384,384);pintarRecorte(o);const b=await new Promise(ok=>o.toBlob(ok,'image/jpeg',.92));if(!b)throw new Error('No se pudo preparar el retrato.');resultado=new File([b],'retrato-de-cedula.jpg',{type:'image/jpeg'});d.close();});
     d.addEventListener('close',()=>resolver(resultado)); dibujar();
   });
 }
@@ -491,7 +518,7 @@ function pCliente(c0) {
   desdeWa = '';
   const pend = [], refs = [0, 1, 2, 3].map((i) => ({ nombre: '', telefono: '', ...(c.referencias || [])[i] }));
   let pt = tienePunto(c) ? { lat: c.lat, lng: c.lng } : null, creado = c0;
-  pinta(c0 ? 'Editar cliente' : 'Cliente nuevo', `<button type="button" class="sub leer" id="cap"><span style="display:flex;gap:8px">${ic('cam')}Cargar capturas</span><small>Cédula, contactos de referencia, rostro y contrato, todas juntas</small></button><div id="res" aria-live="polite" style="margin:10px 0"></div><div id="ban"></div><button type="button" class="btn" id="rec-pend" hidden style="margin-bottom:12px">${ic('cam')}Recortar rostro de la cédula</button>
+  pinta(c0 ? 'Editar cliente' : 'Cliente nuevo', `<button type="button" class="sub leer" id="cap"><span style="display:flex;gap:8px">${ic('cam')}Cargar capturas</span><small>Cédula, contactos de referencia, rostro y contrato, todas juntas</small></button><div id="res" aria-live="polite" style="margin:10px 0"></div><div id="ban"></div><button type="button" class="btn" id="rec-pend" hidden style="margin-bottom:12px">${ic('cam')}Ajustar foto con la cédula</button>
   <form><div class="card"><h2>Datos</h2><label class="c">Nombre completo<input id="n" required maxlength="120" autocomplete="off" value="${esc(c.nombre)}"></label><label class="c">Cédula<input id="ce" maxlength="30" autocapitalize="characters" autocomplete="off" placeholder="000-000000-0000A" value="${esc(c.cedula)}"><small id="cx"></small></label><label class="c">Teléfono<input id="t" type="tel" maxlength="40" autocomplete="off" value="${esc(c.telefono)}"></label></div>
   ${!c0 ? `<div class="card" id="entrega-cliente"><h2>Entrega de vehículo</h2><label class="circulando-selector"><input id="moto-circulando" type="checkbox"><span>Moto circulando</span></label><p class="mut ch" style="margin:7px 0 0">Marcá esta opción si vas a entregarle una moto ahora.</p><fieldset id="casco-cliente" class="casco-opciones" hidden><legend>¿Lleva casco?</legend><div class="fila"><label><input type="radio" name="casco-cliente" value="si"> Sí lleva casco</label><label><input type="radio" name="casco-cliente" value="no"> No lleva casco</label></div></fieldset></div>` : ''}
   <div class="card" id="editar-domicilio"><h2>Dirección y ubicación</h2><label class="c">Domicilio según cédula<textarea id="dc" rows="3" maxlength="400" placeholder="Copiá el domicilio del reverso">${esc(c.domicilio_cedula || '')}</textarea></label><label class="c">Municipio según cédula<input id="mc" maxlength="80" value="${esc(c.municipio_cedula || '')}"></label><label class="chk"><input type="checkbox" id="dp" ${c.domicilio_cedula_parcial ? 'checked' : ''}><span>Lectura parcial: falta verificar parte del domicilio</span></label><label class="c">Otra dirección (si es distinta)<textarea id="d" rows="2" maxlength="400">${esc(c.direccion)}</textarea></label><label class="c">Municipio de la otra dirección<input id="mu" maxlength="80" value="${esc(c.municipio)}"></label><p class="ch" id="px"></p><button type="button" class="btn" id="buscar-ubicacion">${ic('mapa')}Buscar dirección en Google Maps</button><div class="fila" style="margin-top:10px"><button type="button" class="btn" id="aq">${ic('mapa')}Estoy en el lugar</button><button type="button" class="btn" id="pe">Pegar ubicación</button></div><button type="button" class="btn r" id="quitar-ubicacion" hidden>Quitar punto guardado</button></div>
@@ -500,10 +527,15 @@ function pCliente(c0) {
 
   <div class="fijo"><button class="btn p" id="gu">Guardar cliente</button></div></form>`);
   const V = (s) => $(s), dibFotos = bandeja($('#ban'), ['rostro', 'rostro_cedula', 'cedula_frente', 'cedula_reverso', 'contrato', 'otra'], pend, () => revisarRecorte());
-  const revisarRecorte = () => { $('#rec-pend').hidden = !pend.some(p=>p.tipo==='cedula_frente' && p.file.type.startsWith('image/')) || pend.some(p=>p.tipo==='rostro' || p.tipo==='rostro_cedula') || Boolean(D.caras[creado?.id]); };
+  const revisarRecorte = () => { $('#rec-pend').hidden = !pend.some(p=>p.tipo==='cedula_frente' && p.file.type.startsWith('image/')) && !D.cedulas[creado?.id]; };
   const dib = () => { dibFotos(); revisarRecorte(); };
-  const recortarPend = async () => { const f=pend.filter(p=>p.tipo==='cedula_frente' && p.file.type.startsWith('image/')).at(-1); if(!f)return; const archivo=await recortarRetrato(f.file);if(archivo){pend.push({file:archivo,tipo:'rostro_cedula'});sucio=true;dib();} };
-  $('#rec-pend').onclick=()=>ocupado($('#rec-pend'),'Preparando…',recortarPend);
+  const recortarPend = async (elegido=false) => {
+    const f=pend.filter(p=>p.tipo==='cedula_frente' && p.file.type.startsWith('image/')).at(-1), ruta=D.cedulas[creado?.id];
+    if(!f&&!ruta)return;
+    const archivo=await recortarRetrato(f?f.file:await blobFoto(ruta));
+    if(archivo){for(let i=pend.length-1;i>=0;i--)if(['rostro_cedula','rostro_cedula_elegido'].includes(pend[i].tipo))pend.splice(i,1);pend.push({file:archivo,tipo:elegido?'rostro_cedula_elegido':'rostro_cedula'});sucio=true;dib();}
+  };
+  $('#rec-pend').onclick=()=>ocupado($('#rec-pend'),'Preparando…',()=>recortarPend(true));
   if ($('#moto-circulando')) {
     const cambiarEntrega = () => { const si=$('#moto-circulando').checked; $('#casco-cliente').hidden=!si; $$('input[name="casco-cliente"]').forEach(r=>r.required=si); $('#gu').textContent=si?'Guardar y registrar moto':'Guardar cliente'; $('#gu').classList.toggle('circulando',si); };
     $('#moto-circulando').onchange=cambiarEntrega; cambiarEntrega();
@@ -539,7 +571,7 @@ function pCliente(c0) {
         else if (r) hay.push(t === 'rostro' ? 'foto de rostro' : 'otra foto');
       }
       await Lector.cerrar(); revC(); dib();
-      if (!$('#rec-pend').hidden) await recortarPend();
+      if (!$('#rec-pend').hidden && !D.caras[creado?.id] && !pend.some(p=>['rostro','rostro_cedula','rostro_cedula_elegido'].includes(p.tipo)) && pend.some(p=>p.tipo==='cedula_frente')) await recortarPend();
       $('#res').innerHTML = `<div class="aviso ${choque.length || mal ? '' : 'ver'}">${hay.length ? `<b>Encontré: ${esc([...new Set(hay)].join(', '))}.</b> Revisá los datos antes de guardar, sobre todo la dirección. Tocá una foto para cambiar qué es.` : 'No pude leer los datos. Escribilos a mano; las fotos sí quedan.'}${choque.map((x) => `<br>${esc(x)}`).join('')}${mal ? `<br>${mal} no se pudieron leer.` : ''}</div>`;
     });
     if ($('#gu')) $('#gu').disabled = false;
@@ -600,7 +632,7 @@ const galeria = (fs) => (fs.length ? `<div class="fotos">${fs.map((f) => `<butto
 function visor(f) {
   const u = urlDe(f.ruta), v = esVideo(f.ruta), d = dlg(`<div class="med">${v ? `<video src="${esc(u)}" controls autoplay playsinline></video>` : `<img src="${esc(u)}" alt="${esc(tipoFoto(f))}">`}</div><div class="fila"><button class="btn" data-x>Cerrar</button><button class="btn" id="sh">Compartir</button><button class="btn" id="ft">Cambiar tipo</button>${D.dueno ? '<button class="btn" id="bo">Borrar</button>' : ''}</div>`, 'visor');
   $('#sh', d).onclick = (e) => ocupado(e.currentTarget, '…', async () => { const b = await (await fetch(u)).blob(); await compartir(new File([b], `${f.tipo}.${f.ruta.split('.').pop()}`, { type: b.type })); });
-  $('#ft', d).onclick = () => { const tipos = f.alquiler_id ? ['vehiculo_antes','vehiculo_despues','casco','contrato','otra'] : ['rostro','cedula_frente','cedula_reverso','contrato','otra']; if(!tipos.includes(f.tipo)) tipos.push(f.tipo); const q=dlg(`<h2>Corregir tipo de documento</h2><p class="mut">Comprobá que corresponde a la imagen guardada. No se borra el archivo.</p><label class="c">Tipo<select id="ft-tipo">${tipos.map(k=>`<option value="${esc(k)}"${k===f.tipo?' selected':''}>${esc(TIPOS[k]||k)}</option>`).join('')}</select></label><div class="fila"><button class="btn" data-x>Cancelar</button><button class="btn p" id="ft-ok">Guardar</button></div>`); $('#ft-ok',q).onclick=e=>ocupado(e.currentTarget,'Guardando…',async()=>{const tipo=$('#ft-tipo',q).value; if(!tipos.includes(tipo))throw new Error('Tipo no válido.'); if(tipo!==f.tipo)await tb.cambiar('mt_fotos', f.id,{tipo});q.close();d.close();await ver();toast('Tipo de documento actualizado');}); };
+  $('#ft', d).onclick = () => { const tipos = f.alquiler_id ? ['vehiculo_antes','vehiculo_despues',...(!esVideo(f.ruta)?['circulacion']:[]),'casco','contrato','otra'] : ['rostro','cedula_frente','cedula_reverso','contrato','otra']; if(!tipos.includes(f.tipo)) tipos.push(f.tipo); const q=dlg(`<h2>Corregir tipo de documento</h2><p class="mut">Comprobá que corresponde a la imagen guardada. No se borra el archivo.</p><label class="c">Tipo<select id="ft-tipo">${tipos.map(k=>`<option value="${esc(k)}"${k===f.tipo?' selected':''}>${esc(TIPOS[k]||k)}</option>`).join('')}</select></label><div class="fila"><button class="btn" data-x>Cancelar</button><button class="btn p" id="ft-ok">Guardar</button></div>`); $('#ft-ok',q).onclick=e=>ocupado(e.currentTarget,'Guardando…',async()=>{const tipo=$('#ft-tipo',q).value; if(!tipos.includes(tipo))throw new Error('Tipo no válido.'); if(tipo!==f.tipo)await tb.cambiar('mt_fotos', f.id,{tipo});q.close();d.close();await ver();toast('Tipo de documento actualizado');}); };
   if ($('#bo', d)) $('#bo', d).onclick = async () => { if (!await preguntar('¿Borrar?', 'No se puede recuperar.', 'Borrar')) return; try { await borrarArchivos([f.ruta]); await tb.borrar('mt_fotos', f.id); if (D.caras[f.cliente_id] === f.ruta) delete D.caras[f.cliente_id]; if (D.cedulas[f.cliente_id] === f.ruta) delete D.cedulas[f.cliente_id]; if (D.recortes[f.cliente_id] === f.ruta) delete D.recortes[f.cliente_id]; d.close(); ver(); } catch (e) { toast(e.message); } };
 }
 // Dentro del APK se comparte con el menú de Android (el visor web no trae navigator.share)
@@ -624,8 +656,8 @@ async function pFicha(c, v) {
   let fs = [], fe = ''; try {
     fs = await tb.leer('mt_fotos', `cliente_id=eq.${c.id}&order=creado,id`);
     if (v !== vuelta) return;
-    const personal = fs.filter(f => f.tipo === 'rostro' && !esRecorteCedula(f) && !esVideo(f.ruta)).at(-1), frente = fs.filter(f => f.tipo === 'cedula_frente' && !esVideo(f.ruta)).at(-1), recorte = fs.filter(esRecorteCedula).at(-1);
-    if (personal) D.caras[c.id] = personal.ruta; else delete D.caras[c.id];
+    const personal = fotosPersonales(fs)[c.id], frente = fs.filter(f => f.tipo === 'cedula_frente' && !esVideo(f.ruta)).at(-1), recorte = fs.filter(esRecorteCedula).at(-1);
+    if (personal) D.caras[c.id] = personal; else delete D.caras[c.id];
     if (frente) D.cedulas[c.id] = frente.ruta; else delete D.cedulas[c.id];
     if (recorte) D.recortes[c.id] = recorte.ruta; else delete D.recortes[c.id];
     await Promise.all([firmar(fs.map(f => f.ruta)), personal || recorte || !frente ? Promise.resolve() : cargarPerfiles([frente.ruta]).catch(() => {})]);
@@ -633,7 +665,7 @@ async function pFicha(c, v) {
   if (v !== vuelta) return;
   const rg = riesgoDe(c), ap = alertasPrioritarias(c), ob = D.obs.filter((o) => o.cliente_id === c.id), as = D.alq.filter((a) => a.cliente_id === c.id), is = D.inc.filter((i) => i.cliente_id === c.id), t = tel(c.telefono), per = fs.filter((f) => !f.alquiler_id);
   pinta(c.nombre, `<div class="card" style="display:flex;gap:14px;align-items:center">${cara(c, 'g')}<div style="min-width:0"><b style="font-size:19px">${esc(c.nombre)}</b>${numeroEtiqueta(c) ? `<div class="mut ch">Registro ${esc(numeroEtiqueta(c))}</div>` : ''}<div>${esc(c.cedula || 'Sin cédula')}</div><div class="mut">${esc(telV(c.telefono) || 'Sin teléfono')}</div>${!D.caras[c.id] && avatarCedula(c) ? '<div class="mut ch">Foto de cédula</div>' : ''}<div class="estado-circulacion">${circulacionCliente(c)}</div></div></div>
-  ${!D.caras[c.id] && D.cedulas[c.id] ? `<button type="button" id="rec-ficha" class="btn" style="margin-bottom:12px">${ic('cam')}${avatarCedula(c) ? 'Ajustar retrato de la cédula' : 'Usar foto de la cédula en el perfil'}</button>` : ''}
+  <button type="button" id="rec-ficha" class="btn" style="margin-bottom:12px">${ic('cam')}Ajustar foto con la cédula</button>
   ${ap.length ? `<div class="aviso rojo"><b>Alerta de revisión prioritaria.</b>${ap.map(o => `<p style="margin:6px 0 0">${esc(o.oficial)} · ${esc(F(o.creado))}: ${esc(motivoObservacion(o))}</p>`).join('')}<p class="ch" style="margin:8px 0 0">Revisá la observación antes de decidir.</p></div>` : ''}${rg.riesgo === 'no_alquilar' ? `<div class="aviso rojo"><b>No alquilar.</b> ${esc(rg.nota)}</div>` : rg.riesgo === 'precaucion' && !ap.length ? `<div class="aviso"><b>Precaución.</b> ${esc(rg.nota)}</div>` : ''}${is.some((i) => !i.resuelto) ? '<div class="aviso rojo"><b>Tiene incidentes sin resolver.</b> Revisalos antes de volver a alquilarle.</div>' : ''}${fe ? `<div class="aviso">No se cargaron las fotos: ${esc(fe)}</div>` : ''}
   ${t ? `<div class="fila"><a class="btn" href="tel:+${t}">${ic('tel')}Llamar</a><a class="btn" href="https://wa.me/${t}" target="_blank" rel="noopener">${ic('chat')}WhatsApp</a></div>` : ''}
   <button type="button" id="editar-datos-cliente" class="btn" style="margin-bottom:10px">${ic('edit')}Editar datos del cliente</button>
@@ -656,14 +688,39 @@ async function pFicha(c, v) {
   $('#no-alquilar').onclick = e => marcarNoAlquilar(c, e.currentTarget);
   const nuevoAlquiler = async (e) => { const tipo = e.currentTarget.dataset.tipo; if (c.riesgo === 'no_alquilar') return toast('Quitá la marca interna de No alquilar para registrar un nuevo alquiler.'); if (rg.riesgo === 'no_alquilar' && !await preguntar('Marcado como «No alquilar»', rg.nota || 'Hay una alerta con esta persona.', 'Alquilar igual')) return; tipoNuevo = tipo; cascoNuevo = null; ir(`/c/${c.id}/alquilar`); };
   $('#al').onclick = nuevoAlquiler; $('#al-auto').onclick = nuevoAlquiler;
-  if ($('#rec-ficha')) $('#rec-ficha').onclick = e => ocupado(e.currentTarget,'Preparando…',async(di)=>{
-    const ruta=D.cedulas[c.id], u=urlDe(ruta); if(!u)throw new Error('No se cargó el frente de la cédula. Actualizá e intentá otra vez.');
-    const res=await fetch(u); if(!res.ok)throw new Error('No se pudo abrir la cédula.'); const fuente=await res.blob(); const foto=await recortarRetrato(fuente); if(!foto)return;
-    await subirPend([{file:foto,tipo:'rostro_cedula'}],c.id,null,di);toast('Retrato guardado');ver();
-  });
+  $('#rec-ficha').onclick = e => ajustarPerfilCedula(c,e.currentTarget);
   $('#fo').onclick = () => agregar(c.id, null, ['rostro', 'cedula_frente', 'cedula_reverso', 'contrato', 'otra']);
   $('#in').onclick = () => incidente(c, as); $('#po').onclick = () => expediente(c, as, fs, is);
   if ($('#bo')) $('#bo').onclick = async (e) => { const b = e.currentTarget; if (!await preguntar('¿Borrar a ' + c.nombre + '?', 'Se borran sus datos, alquileres, incidentes, fotos y videos. No se puede recuperar.', 'Borrar todo')) return; await ocupado(b, 'Borrando…', async () => { const f = await tb.leer('mt_fotos', `cliente_id=eq.${c.id}&order=id`); await borrarArchivos(f.map((x) => x.ruta)); await tb.borrar('mt_clientes', c.id); D.cli = D.cli.filter((x) => x.id !== c.id); D.alq = D.alq.filter((x) => x.cliente_id !== c.id); D.inc = D.inc.filter((x) => x.cliente_id !== c.id); delete D.caras[c.id]; delete D.cedulas[c.id]; delete D.recortes[c.id]; ir('/'); }); };
+}
+async function blobFoto(ruta) {
+  if(!ruta)throw new Error('No hay foto guardada.');
+  await firmar([ruta]);
+  const u=urlDe(ruta);if(!u)throw new Error('No se cargó la imagen original.');
+  const r=await fetch(u);if(!r.ok)throw new Error('No se pudo abrir la imagen.');
+  return r.blob();
+}
+function fuenteRetrato(c) {
+  return new Promise(resolver=>{
+    let ruta='',archivo=null,terminado=false;
+    const d=dlg(`<h2>Elegir foto de la cédula</h2><p class="mut ch">Elegí el frente donde se ve el rostro, no el reverso.</p>${D.caras[c.id]?`<button class="btn" id="usar-actual" style="margin-bottom:8px">Usar la foto actual si es la cédula</button>`:''}<button class="btn p" id="elegir-cedula">${ic('cam')}Elegir o tomar foto de cédula</button><button class="btn" data-x style="margin-top:8px">Cancelar</button>`);
+    const acabar=()=>{if(!terminado){terminado=true;resolver({ruta,archivo});d.close();}};
+    if($('#usar-actual',d))$('#usar-actual',d).onclick=()=>{ruta=D.caras[c.id];acabar();};
+    $('#elegir-cedula',d).onclick=async()=>{const [f]=await elegir();if(f&&/^image\//.test(f.type)){archivo=f;acabar();}};
+    d.addEventListener('close',()=>{if(!terminado){terminado=true;resolver(null);}});
+  });
+}
+async function ajustarPerfilCedula(c,btn) {
+  await ocupado(btn,'Preparando…',async(di)=>{
+    const ruta=D.cedulas[c.id];
+    const fuente=ruta?{ruta}:await fuenteRetrato(c);
+    if(!fuente||(!fuente.ruta&&!fuente.archivo))return;
+    const original=fuente.archivo||await blobFoto(fuente.ruta), foto=await recortarRetrato(original);
+    if(!foto)return;
+    const pend=[...(!ruta?[{file:fuente.archivo||original,tipo:'cedula_frente'}]:[]),{file:foto,tipo:'rostro_cedula_elegido'}];
+    await subirPend(pend,c.id,null,di);
+    ver();toast('Foto de perfil ajustada');
+  });
 }
 function agregar(cid, aid, tipos) {
   const d = dlg(`<h2>¿Qué vas a agregar?</h2>${tipos.map((t) => `<button class="btn" style="margin-bottom:8px" data-t="${t}">${TIPOS[t]}</button>`).join('')}<button class="btn" data-x>Cancelar</button>`);
@@ -675,19 +732,69 @@ function incidente(c, as) {
   $('#ok', d).onclick = (e) => ocupado(e.currentTarget, 'Guardando…', async () => { poner(D.inc, await tb.crear('mt_incidentes', { cliente_id: c.id, alquiler_id: $('#aa', d).value || null, tipo: $('#ti', d).value, detalle: $('#de', d).value.trim(), denuncia: $('#nd', d).value.trim() })); d.close(); ver(); });
 }
 
+// ---------- Circulación: OCR dentro del dispositivo, y revisión antes de guardar ----------
+const normalPlaca=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const resumenCirculacion=d=>Object.entries(Circulacion.campos).filter(([k])=>d?.[k]).map(([k,et])=>et+': '+d[k]).join(' · ');
+function dialogoCirculacion(file,a,guardar,accion='Guardar circulación') {
+  return new Promise(resolver=>{
+    let u=URL.createObjectURL(file),ocupada=false,leido=false;
+    const d=dlg(`<h2>Foto de la circulación</h2><div class="circulacion-preview"><img id="ci-foto" src="${u}" alt="Foto de la circulación"></div><div id="ci-estado" class="aviso" role="status">Preparando lectura…</div><form id="ci-form"><div class="dos"><label class="c">Placa<input id="ci-placa" maxlength="30" autocapitalize="characters" value="${esc(a.placa)}"></label><label class="c">Marca y modelo<input id="ci-vehiculo" maxlength="120" value="${esc(a.vehiculo)}"></label></div><div class="dos">${Object.entries(Circulacion.campos).map(([k,et])=>`<label class="c">${esc(et)}<input data-ci="${k}" maxlength="80" value="${esc(a.circulacion?.[k])}"></label>`).join('')}</div><div class="fila"><button type="button" class="btn" id="ci-releer">Leer de nuevo</button><button type="button" class="btn" data-x>Cancelar</button></div><button type="submit" class="btn circulando" id="ci-ok">${ic('ok')}${esc(accion)}</button></form>`);
+    const st=$('#ci-estado',d),btn=$('#ci-ok',d),re=$('#ci-releer',d),form=$('#ci-form',d);
+    async function leer(){
+      if(ocupada)return;ocupada=true;btn.disabled=true;re.disabled=true;$$('[data-x]',d).forEach(b=>b.disabled=true);$$('input',form).forEach(i=>i.disabled=true);
+      st.className='aviso';st.textContent='Leyendo la circulación…';
+      try{
+        const {datos,dudas}=await Circulacion.leer(file,t=>st.textContent=t);
+        if(!d.open)return;
+        const placa=datos.placa;let ve=[datos.marca,datos.modelo].filter(Boolean).join(' ');
+        const anterior=normalPlaca(a.placa),distinta=!!(placa&&anterior&&normalPlaca(placa)!==anterior);
+        if(placa)$('#ci-placa',d).value=placa;
+        if(!distinta&&ve&&(!datos.marca||!datos.modelo)&&llano(a.vehiculo||'').includes(llano(ve)))ve=a.vehiculo;
+        if(ve)$('#ci-vehiculo',d).value=ve;
+        if(distinta){if(!ve)$('#ci-vehiculo',d).value='';$$('[data-ci]',d).forEach(i=>i.value='');}
+        for(const i of $$('[data-ci]',d)) if(datos[i.dataset.ci]) i.value=datos[i.dataset.ci];
+        const n=Object.keys(datos).length;
+        st.className='aviso '+(n&&!distinta&&!dudas.length?'ver':'');
+        st.textContent=n?('Leí '+n+' datos. Revisá los campos y guardá.'+(distinta?' La placa de la imagen es distinta de la anterior.':'')+(dudas.length?' Hay datos con lecturas distintas; comprobá esos campos.':'')):'No pude leer los datos con claridad. La foto se puede guardar igual; completá lo que se vea.';
+      }catch(e){if(d.open)st.textContent='No pude leer la imagen. Podés guardar la foto y completar los datos manualmente.';}
+      finally{ocupada=false;leido=true;btn.disabled=false;re.disabled=false;$$('[data-x]',d).forEach(b=>b.disabled=false);$$('input',form).forEach(i=>i.disabled=false);}
+    }
+    re.onclick=leer;
+    d.addEventListener('cancel',e=>{if(ocupada){e.preventDefault();}});
+    form.onsubmit=async e=>{
+      e.preventDefault();if(ocupada||!leido)return;
+      const placa=$('#ci-placa',d).value.trim().toUpperCase(),vehiculo=$('#ci-vehiculo',d).value.trim(),datos=Object.fromEntries($$('[data-ci]',d).map(i=>[i.dataset.ci,i.value.trim()]).filter(([,v])=>v));
+      ocupado(btn,'Guardando…',async(di)=>{ocupada=true;re.disabled=true;$$('[data-x]',d).forEach(b=>b.disabled=true);try{await guardar({placa,vehiculo,datos},di);d.close();}finally{ocupada=false;re.disabled=false;$$('[data-x]',d).forEach(b=>b.disabled=false);}});
+    };
+    d.addEventListener('close',()=>{URL.revokeObjectURL(u);resolver();});leer();
+  });
+}
+async function editarCirculacion(a,btn,foto=null) {
+  const [file]=foto?[await blobFoto(foto.ruta)]:await elegir();
+  if(!file)return;
+  let fotoGuardada=!!foto;
+  await ocupado(btn,'Preparando…',()=>dialogoCirculacion(file,a,async(r,di)=>{
+    const pl=r.placa,oc=pl&&D.alq.find(x=>!x.devuelto&&normalPlaca(x.placa)===normalPlaca(pl)&&x.id!==a.id);
+    if(oc&&!await preguntar('Esa placa está en la calle','Hay otro alquiler con esta placa sin devolver. ¿Guardar igual?', 'Guardar igual'))throw new Error('No se cambió el alquiler.');
+    if(!fotoGuardada){di('Guardando foto…');await subir(file,'circulacion',a.cliente_id,a.id);fotoGuardada=true;}
+    di('Guardando datos…');
+    const b={placa:pl,vehiculo:r.vehiculo||a.vehiculo,circulacion:r.datos};
+    poner(D.alq,await tb.cambiar('mt_alquileres',a.id,b));await ver();toast('Circulación guardada');
+  }));
+}
 // ---------- Alquiler ----------
 function pAlquilar(c, a0) {
   if (!a0 && c.riesgo === 'no_alquilar') { toast('El cliente está marcado como No alquilar.'); return ir('/c/' + c.id); }
-  const pend = [], a = a0 || { tipo: tipoNuevo, vehiculo: '', placa: '', salida: new Date(), regreso: Date.now() + 864e5, precio: '', pagado: '', casco: tipoNuevo === 'moto' ? cascoNuevo : null, cascos_nota: '', kilometraje: '', combustible: '', notas: '' };
-  let creado = a0;
+  const pend = [], a = a0 || { tipo: tipoNuevo, vehiculo: '', placa: '', circulacion: {}, salida: new Date(), regreso: Date.now() + 864e5, precio: '', pagado: '', casco: tipoNuevo === 'moto' ? cascoNuevo : null, cascos_nota: '', kilometraje: '', combustible: '', notas: '' };
+  let creado = a0, datosCirculacion = a.circulacion || {}, placaCirculacion = a.placa || '';
   const veh = [...new Map(D.alq.filter((x) => x.placa).map((x) => [x.placa, x])).values()];
-  pinta(a0 ? 'Editar alquiler' : 'Nuevo alquiler', `<p class="mut">Cliente: <b>${esc(c.nombre)}</b></p><form><div class="card"><h2>Vehículo</h2><div class="dos"><label class="c">Tipo<select id="ti"><option value="moto">Moto</option><option value="auto">Auto</option></select></label><label class="c">Placa<input id="pl" list="pls" maxlength="30" autocapitalize="characters" autocomplete="off" value="${esc(a.placa)}"></label></div><datalist id="pls">${veh.map((x) => `<option value="${esc(x.placa)}">${esc(x.vehiculo)}</option>`).join('')}</datalist><label class="c">Marca y modelo<input id="ve" required maxlength="120" value="${esc(a.vehiculo)}"></label><div class="dos"><label class="c">Kilometraje<input id="km" inputmode="numeric" maxlength="40" value="${esc(a.kilometraje)}"></label><label class="c">Combustible<input id="co" maxlength="40" placeholder="Medio tanque" value="${esc(a.combustible)}"></label></div></div>
+  pinta(a0 ? 'Editar alquiler' : 'Nuevo alquiler', `<p class="mut">Cliente: <b>${esc(c.nombre)}</b></p><form><div class="card"><h2>Vehículo</h2><button type="button" class="sub leer" id="foto-circulacion"><span>${ic('cam')}Foto de la circulación</span><small>Completa placa y datos del vehículo desde la imagen</small></button><div id="res-circulacion" aria-live="polite" style="margin:8px 0"></div><div class="dos"><label class="c">Tipo<select id="ti"><option value="moto">Moto</option><option value="auto">Auto</option></select></label><label class="c">Placa<input id="pl" list="pls" maxlength="30" autocapitalize="characters" autocomplete="off" value="${esc(a.placa)}"></label></div><datalist id="pls">${veh.map((x) => `<option value="${esc(x.placa)}">${esc(x.vehiculo)}</option>`).join('')}</datalist><label class="c">Marca y modelo<input id="ve" required maxlength="120" value="${esc(a.vehiculo)}"></label><div class="dos"><label class="c">Kilometraje<input id="km" inputmode="numeric" maxlength="40" value="${esc(a.kilometraje)}"></label><label class="c">Combustible<input id="co" maxlength="40" placeholder="Medio tanque" value="${esc(a.combustible)}"></label></div></div>
   <div class="card"><h2>Tiempo y pago</h2><label class="c">Sale<input type="datetime-local" id="sa" required value="${local(a.salida)}"></label>${a0 ? '' : '<div class="fila tres"><button type="button" class="btn" data-h="24">24 horas</button><button type="button" class="btn" data-h="48">48 horas</button><button type="button" class="btn" data-h="168">1 semana</button></div>'}<label class="c">Tiene que volver<input type="datetime-local" id="rg" required value="${local(a.regreso)}"></label><div class="dos"><label class="c">Precio total C$<input id="pr" inputmode="decimal" value="${esc(a.precio)}"></label><label class="c">Ya pagó C$<input id="pa" inputmode="decimal" value="${esc(a.pagado)}"></label></div></div>
   <div class="card" id="casco-card"><fieldset class="casco-opciones"><legend>¿Lleva casco?</legend><div class="fila"><label><input type="radio" id="ca-si" name="casco" value="si" ${a.casco === true ? 'checked' : ''}> Sí lleva casco</label><label><input type="radio" id="ca-no" name="casco" value="no" ${a.casco === false ? 'checked' : ''}> No lleva casco</label></div></fieldset><label class="c" id="cn">Cuántos y cómo están<input id="cd" maxlength="300" placeholder="1 casco negro, sin rayones" value="${esc(a.cascos_nota)}"></label></div>
   <div class="card"><h2>Fotos y videos antes de entregar</h2><p class="mut ch" id="veh-fotos-nota"></p><div id="ban"></div><button type="button" class="sub" data-ft="vehiculo_antes">${ic('cam')}Vehículo</button><div class="fila" style="margin-top:8px"><button type="button" class="sub" data-ft="casco">Casco</button><button type="button" class="sub" data-ft="contrato">Contrato</button></div></div>
   <div class="card"><label class="c">Notas<textarea id="no" rows="2" maxlength="2000">${esc(a.notas)}</textarea></label></div><div class="fijo"><button class="btn p" id="gu">Guardar alquiler</button></div></form>`);
   $('#ti').value = a.tipo;
-  const tiposFoto = ['vehiculo_antes', 'contrato', 'otra'];
+  const tiposFoto = ['vehiculo_antes', 'circulacion', 'contrato', 'otra'];
   const dib = bandeja($('#ban'), tiposFoto, pend);
   const cs = () => {
     const moto = $('#ti').value === 'moto';
@@ -695,19 +802,38 @@ function pAlquilar(c, a0) {
     $$('input[name="casco"]').forEach(r=>r.required=moto);
     $('[data-ft="casco"]').hidden = !moto || !$('#ca-si').checked;
     $('#gu').classList.toggle('circulando',moto && !a0); $('#gu').textContent = a0 ? 'Guardar alquiler' : moto ? (new Date($('#sa').value).getTime()<=Date.now()?'Guardar moto circulando':'Guardar alquiler de moto') : 'Guardar alquiler de auto';
-    tiposFoto.splice(0, tiposFoto.length, 'vehiculo_antes', ...(moto ? ['casco'] : []), 'contrato', 'otra');
+    tiposFoto.splice(0, tiposFoto.length, 'vehiculo_antes', 'circulacion', ...(moto ? ['casco'] : []), 'contrato', 'otra');
     $('#veh-fotos-nota').textContent = moto ? 'Los cuatro lados, los rayones, el tablero y el casco. Un video corto también sirve (hasta 50 MB).' : 'Los cuatro lados, el interior, el tablero, el combustible, el kilometraje y los daños previos. Un video corto también sirve (hasta 50 MB).';
     $('#pls').innerHTML = veh.filter((x) => x.tipo === $('#ti').value).map((x) => `<option value="${esc(x.placa)}">${esc(x.vehiculo)}</option>`).join('');
   };
   cs(); $('#sa').onchange=cs; $$('input[name="casco"]').forEach(r=>r.onchange=cs); $('#ti').onchange = () => { cs(); sucio = true; };
   $('form').oninput = () => { sucio = true; };
+  const estadoDoc = () => {
+    const n=Object.values(datosCirculacion).filter(Boolean).length;
+    $('#res-circulacion').innerHTML=n||pend.some(p=>p.tipo==='circulacion')?`<div class="aviso ver"><b>${pend.some(p=>p.tipo==='circulacion')?'Foto lista para guardar':'Datos de circulación registrados'}</b>${n?'<br>'+esc(resumenCirculacion(datosCirculacion)):''}</div>`:'';
+  };
+  estadoDoc();
+  $('#foto-circulacion').onclick=async e=>{
+    const btn=e.currentTarget,[file]=await elegir();if(!file)return;
+    const actual={placa:$('#pl').value,vehiculo:$('#ve').value,circulacion:datosCirculacion};
+    await ocupado(btn,'Preparando…',()=>dialogoCirculacion(file,actual,async r=>{
+      $('#pl').value=r.placa;$('#ve').value=r.vehiculo;datosCirculacion=r.datos;placaCirculacion=r.placa;
+      for(let i=pend.length-1;i>=0;i--)if(pend[i].tipo==='circulacion')pend.splice(i,1);
+      pend.push({file,tipo:'circulacion'});sucio=true;dib();estadoDoc();
+    },'Usar datos y foto'));
+  };
   $('#pl').onchange = (e) => { const x = veh.find((y) => y.tipo === $('#ti').value && y.placa === e.target.value); if (x && !$('#ve').value) $('#ve').value = x.vehiculo; };
   $('form').onclick = async (e) => { const h = e.target.closest('[data-h]'); if (h) { $('#rg').value = local(new Date($('#sa').value).getTime() + h.dataset.h * 36e5); return; } const f = e.target.closest('[data-ft]'); if (f) { const l = await elegir({ varias: true, acepta: 'image/*,video/*' }); l.forEach((file) => pend.push({ file, tipo: f.dataset.ft })); if (l.length) { sucio = true; dib(); } } };
   $('form').onsubmit = async (e) => {
     e.preventDefault(); if($('#ti').value==='moto' && !$('input[name="casco"]:checked')) return toast('Elegí si lleva casco o no.'); const sa = new Date($('#sa').value), rg = new Date($('#rg').value); if (!(rg > sa)) return toast('La hora de volver tiene que ser después de la salida');
-    const pl = $('#pl').value.trim().toUpperCase(), oc = pl && D.alq.find((x) => !x.devuelto && x.placa === pl && x.id !== creado?.id); if (oc && !await preguntar('Esa placa está en la calle', `La tiene ${cli(oc.cliente_id).nombre} y no está marcada como devuelta. ¿Guardar igual?`, 'Guardar igual')) return;
+    const pl = $('#pl').value.trim().toUpperCase();
+    if(pend.some(p=>p.tipo==='circulacion')&&normalPlaca(pl)!==normalPlaca(placaCirculacion)){
+      if(!await preguntar('Revisar placa de la circulación','La placa cambió después de leer el documento. ¿Confirmás que la foto corresponde a esta placa?', 'Sí, corresponde'))return;
+      placaCirculacion=pl;
+    }
+    const oc = pl && D.alq.find((x) => !x.devuelto && x.placa === pl && x.id !== creado?.id); if (oc && !await preguntar('Esa placa está en la calle', `La tiene ${cli(oc.cliente_id).nombre} y no está marcada como devuelta. ¿Guardar igual?`, 'Guardar igual')) return;
     await ocupado($('#gu'), 'Guardando…', async (di) => {
-      const b = { cliente_id: c.id, tipo: $('#ti').value, vehiculo: $('#ve').value.trim(), placa: pl, salida: sa.toISOString(), regreso: rg.toISOString(), precio: num($('#pr').value), pagado: num($('#pa').value), casco: $('#ti').value === 'moto' && $('#ca-si').checked, cascos_nota: $('#ti').value === 'moto' && $('#ca-si').checked ? $('#cd').value.trim() : '', kilometraje: $('#km').value.trim(), combustible: $('#co').value.trim(), notas: $('#no').value.trim() };
+      const b = { cliente_id: c.id, tipo: $('#ti').value, vehiculo: $('#ve').value.trim(), placa: pl, circulacion: normalPlaca(pl)===normalPlaca(placaCirculacion)?datosCirculacion:{}, salida: sa.toISOString(), regreso: rg.toISOString(), precio: num($('#pr').value), pagado: num($('#pa').value), casco: $('#ti').value === 'moto' && $('#ca-si').checked, cascos_nota: $('#ti').value === 'moto' && $('#ca-si').checked ? $('#cd').value.trim() : '', kilometraje: $('#km').value.trim(), combustible: $('#co').value.trim(), notas: $('#no').value.trim() };
       creado = creado ? await tb.cambiar('mt_alquileres', creado.id, b) : await tb.crear('mt_alquileres', b); poner(D.alq, creado);
       try { await subirPend(pend, c.id, creado.id, di); } catch (x) { dib(); throw new Error(`El alquiler quedó guardado, pero faltan fotos: ${x.message} Tocá Guardar otra vez.`); }
       sucio = false; cascoNuevo=null; ir('/a/' + creado.id);
@@ -717,14 +843,19 @@ function pAlquilar(c, a0) {
 async function pAlquiler(a, v) {
   const c = cli(a.cliente_id); let fs = [], fe = ''; try { fs = await tb.leer('mt_fotos', `alquiler_id=eq.${a.id}&order=creado,id`); await firmar(fs.map((f) => f.ruta)); } catch (e) { fe = e.message; }
   if (v !== vuelta) return;
+  const docs=fs.filter(x=>x.tipo==='circulacion'), otrasFotos=fs.filter(x=>x.tipo!=='circulacion');
   const f = falta(a), debe = Math.max(0, a.precio - a.pagado), t = tel(c.telefono), ln = (k, x) => (x ? `<div class="ln"><span>${k}</span><span>${esc(x)}</span></div>` : '');
   const msj = tarde(a) ? `Hola ${c.nombre.split(' ')[0]}, el alquiler de ${a.vehiculo || 'el vehículo'} venció el ${F(a.regreso)}. ¿A qué hora lo trae? Si necesita más tiempo, avíseme para extenderlo.` : `Hola ${c.nombre.split(' ')[0]}, le recuerdo que ${a.vehiculo || 'el vehículo'} se entrega el ${F(a.regreso)}.${debe ? ` Queda pendiente ${C$(debe)}.` : ''}`;
   pinta([a.vehiculo, a.placa].filter(Boolean).join(' · ') || 'Alquiler', `<button class="it" data-ir="/c/${c.id}">${cara(c)}<span><b>${esc(c.nombre)}</b><small>${esc(telV(c.telefono))}</small></span><span class="et ${f[1]}">${f[0]}</span></button>
+  <button type="button" id="rec-alq" class="btn" style="margin-bottom:12px">${ic('cam')}Ajustar foto con la cédula</button>
   ${alquilerActivo(a) ? `<div class="estado-circulacion" style="margin:0 0 12px">${estadoCirculando(a)}</div>` : ''}
   ${a.devuelto ? '' : `<div class="fila"><button class="btn" id="ex">${ic('reloj')}Dar más tiempo</button>${t ? `<a class="btn" href="https://wa.me/${t}?text=${encodeURIComponent(msj)}" target="_blank" rel="noopener">${ic('chat')}Recordarle</a>` : ''}</div><button class="btn p" id="de" style="margin-bottom:12px">${ic('ok')}Ya la devolvió</button>`}
   <div class="card">${ln('Tipo de vehículo', nombreTipo(a))}${ln('Salió', F(a.salida))}${ln('Tiene que volver', F(a.regreso))}${ln('Devuelta', a.devuelto && F(a.devuelto))}${ln('Precio', C$(a.precio))}${ln('Pagó', C$(a.pagado))}${ln('Debe', debe ? C$(debe) : 'Nada')}${a.tipo === 'moto' ? ln('Casco', a.casco ? `Sí${a.cascos_nota ? ': ' + a.cascos_nota : ''}` : 'No lleva') : ''}${ln('Kilometraje', a.kilometraje)}${ln('Combustible', a.combustible)}${ln('Notas', a.notas)}${(a.extensiones || []).map((x) => ln('Más tiempo', `${x.horas} h · ${C$(x.cobro)} · ${F(x.fecha)}`)).join('')}</div>
-  ${debe ? '<button class="btn" id="pg">Registrar pago</button>' : ''}<h2>Fotos y videos</h2>${fe ? `<div class="aviso">${esc(fe)}</div>` : ''}${galeria(fs)}<button class="sub" id="fo">${ic('cam')}Agregar foto o video</button>`, true, `<button id="ed" aria-label="Editar">${ic('edit')}</button>`);
+  ${debe ? '<button class="btn" id="pg">Registrar pago</button>' : ''}<div class="card"><h2>Circulación del vehículo</h2>${ln('Placa',a.placa)}${ln('Marca y modelo',a.vehiculo)}${Object.entries(Circulacion.campos).map(([k,et])=>ln(et,a.circulacion?.[k])).join('')}${galeria(docs)}<button class="sub leer" id="doc-circulacion" style="margin-top:8px"><span>${ic('cam')}Guardar foto de circulación</span><small>Leer datos automáticamente</small></button>${docs.length?`<button class="btn" id="leer-circulacion" style="margin-top:8px">${ic('edit')}Leer o corregir datos de la circulación</button>`:''}</div><h2>Fotos y videos</h2>${fe ? `<div class="aviso">${esc(fe)}</div>` : ''}${galeria(otrasFotos)}<button class="sub" id="fo">${ic('cam')}Agregar foto o video</button>`, true, `<button id="ed" aria-label="Editar">${ic('edit')}</button>`);
   engancharFotos($('main'), fs); $('[data-ir]').onclick = () => ir('/c/' + c.id); $('#ed').onclick = () => ir(`/a/${a.id}/editar`);
+  $('#rec-alq').onclick=e=>ajustarPerfilCedula(c,e.currentTarget);
+  $('#doc-circulacion').onclick=e=>editarCirculacion(a,e.currentTarget).catch(x=>toast(x.message));
+  if($('#leer-circulacion'))$('#leer-circulacion').onclick=e=>editarCirculacion(a,e.currentTarget,docs.at(-1)).catch(x=>toast(x.message));
   $('#fo').onclick = () => agregar(c.id, a.id, ['vehiculo_antes', 'vehiculo_despues', ...(a.tipo === 'moto' ? ['casco'] : []), 'contrato', 'otra']);
   const cambio = (b, d) => async () => { poner(D.alq, await tb.cambiar('mt_alquileres', a.id, b())); d.close(); ver(); };
   if ($('#ex')) $('#ex').onclick = () => { const d = dlg(`<h2>Dar más tiempo</h2><div class="dos"><label class="c">Horas<input id="h" inputmode="numeric" value="24"></label><label class="c">Se le cobra C$<input id="p" inputmode="decimal"></label></div><p class="mut" id="nv"></p><div class="fila"><button class="btn" data-x>Cancelar</button><button class="btn p" id="ok">Guardar</button></div>`), n = () => new Date(new Date(a.regreso).getTime() + num($('#h', d).value) * 36e5), m = () => { $('#nv', d).textContent = `Tiene que volver: ${F(n())}`; }; m(); $('#h', d).oninput = m; $('#ok', d).onclick = (e) => { if (!num($('#h', d).value)) return toast('Poné las horas'); ocupado(e.currentTarget, 'Guardando…', cambio(() => ({ regreso: n().toISOString(), precio: Number(a.precio) + num($('#p', d).value), extensiones: [...(a.extensiones || []), { horas: num($('#h', d).value), cobro: num($('#p', d).value), fecha: new Date().toISOString() }] }), d)); }; };
@@ -754,7 +885,7 @@ async function hacerPdf(c, a, motivo, conRefs, fs) {
   tx('Expediente de alquiler de vehículo', 18, true); y += 1; tx('Taller El Leones, Jinotega, Nicaragua'); tx(`Preparado el ${new Date().toLocaleString('es-NI', { dateStyle: 'long', timeStyle: 'short' })}`);
   sec('Qué pasó, según el propietario del negocio'); tx(motivo);
   sec('Cliente'); dt('Nombre', c.nombre); dt('Cédula', c.cedula); dt('Teléfono', telV(c.telefono)); dt('Dirección', [c.direccion, c.municipio].filter(Boolean).join(', ')); if (c.lat != null) dt('Punto en el mapa', `${c.lat}, ${c.lng}`);
-  sec('Vehículo y alquiler'); dt('Tipo', nombreTipo(a)); dt('Vehículo', a.vehiculo); dt('Placa', a.placa); dt('Salió', FA(a.salida)); dt('Debía volver', FA(a.regreso)); dt('Devuelto', a.devuelto ? FA(a.devuelto) : 'No consta la devolución'); if (a.tipo === 'moto') dt('Casco', a.casco ? a.cascos_nota || 'Sí' : 'No'); dt('Kilometraje', a.kilometraje); dt('Notas', a.notas);
+  sec('Vehículo y alquiler'); dt('Tipo', nombreTipo(a)); dt('Vehículo', a.vehiculo); dt('Placa', a.placa); Object.entries(Circulacion.campos).forEach(([k,et])=>dt(et,a.circulacion?.[k])); dt('Salió', FA(a.salida)); dt('Debía volver', FA(a.regreso)); dt('Devuelto', a.devuelto ? FA(a.devuelto) : 'No consta la devolución'); if (a.tipo === 'moto') dt('Casco', a.casco ? a.cascos_nota || 'Sí' : 'No'); dt('Kilometraje', a.kilometraje); dt('Notas', a.notas);
   if (conRefs && c.referencias?.length) { sec('Referencias dadas por el cliente'); c.referencias.forEach((r) => tx(`${r.nombre || 'Sin nombre'}: ${telV(r.telefono)}`)); }
   const us = fs.filter((f) => f.tipo !== 'otra' && (!f.alquiler_id || f.alquiler_id === a.id)), im = us.filter((f) => !esVideo(f.ruta)), vi = us.length - im.length;
   if (vi) { y += 3; tx(`Hay ${vi} video(s) del vehículo que se entregan aparte.`); }
