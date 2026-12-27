@@ -57,3 +57,18 @@ dialog.visor{width:100vw;max-width:none;height:100dvh;max-height:none;border-rad
 
 .num-cliente{display:inline-block;vertical-align:baseline;color:var(--azul);font-size:13px;line-height:1.3;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;padding:2px 6px;border-radius:6px;background:var(--sua);margin-right:3px}
 #editar-domicilio{scroll-margin-top:78px}
+
+/* Entrega rápida y retrato de la cédula (colores del original). */
+.btn.circulando{background:#187438;color:#fff;border-color:#187438;font-weight:750}
+.circulando-selector{display:flex;align-items:center;gap:12px;min-height:54px;border-radius:14px;padding:10px 14px;border:1px solid var(--verde);background:var(--sver);color:var(--verde);font-size:17px;font-weight:750;cursor:pointer}
+.circulando-selector:has(input:checked){background:#187438;color:#fff;border-color:#187438}
+.circulando-selector input{width:24px;height:24px;margin:0;flex:none;accent-color:#187438}
+.casco-opciones{border:0;margin:14px 0 0;padding:0;min-width:0}.casco-opciones legend{font-size:15px;font-weight:750;margin-bottom:8px}
+.casco-opciones .fila{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:8px}
+.casco-opciones label{display:flex;align-items:center;gap:8px;padding:11px 8px;border:1px solid var(--lin);border-radius:12px;min-height:56px;background:var(--bg);font-size:14px;font-weight:650;cursor:pointer}
+.casco-opciones input{width:21px;height:21px;flex:none;accent-color:#187438;margin:0}.casco-opciones label:has(input:checked){border-color:var(--verde);background:var(--sver);color:var(--verde)}
+.et.circulando{background:var(--sver);color:var(--verde);font-weight:750}.estado-circulacion:not(:empty){margin-top:6px;display:flex;flex-wrap:wrap;gap:4px}
+.recorte-doc{display:flex;justify-content:center;max-width:100%;border-radius:12px;overflow:hidden;background:var(--bg);margin:10px 0}
+.recorte-doc canvas{display:block;max-width:100%;max-height:42vh;object-fit:contain;cursor:crosshair;touch-action:manipulation}
+.recorte-prev{display:flex;align-items:center;gap:12px;margin:8px 0 14px}.recorte-prev canvas{width:100px;height:100px;border-radius:18px;border:1px solid var(--lin);flex:none}
+.recorte-prev .btn{flex:1;min-width:0;font-size:14px}
