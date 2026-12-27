@@ -547,7 +547,7 @@ function pCliente(c0) {
     }if(n)sucio=true;return n;
   }
   $('#mas-ref').onclick=()=>agregarRef();
-  $('#leer-refs').onclick=async e=>{const fs=await elegir({varias:true});if(!fs.length)return;$('#gu').disabled=true;try{await ocupado(e.currentTarget,'Leyendo…',async di=>{let n=0;for(const f of fs){try{n+=guardarRefs(await Lector.leerReferencias(f,di));}catch{}}await Lector.cerrar();$('#ref-status').textContent=n? n+' referencias agregadas. Revisá y guardá el cliente.':'No encontré números nuevos legibles. Podés escribirlos manualmente.';});}finally{$('#gu').disabled=false;}};
+  $('#leer-refs').onclick=async e=>{const btn=e.currentTarget,fs=await elegir({varias:true});if(!fs.length)return;$('#gu').disabled=true;try{await ocupado(btn,'Leyendo…',async di=>{let n=0;for(const f of fs){try{n+=guardarRefs(await Lector.leerReferencias(f,di));}catch{}}await Lector.cerrar();$('#ref-status').textContent=n? n+' referencias agregadas. Revisá y guardá el cliente.':'No encontré números nuevos legibles. Podés escribirlos manualmente.';});}finally{$('#gu').disabled=false;}};
 
   const recortarPend = async (elegido=false) => {
     const f=pend.filter(p=>p.tipo==='cedula_frente' && p.file.type.startsWith('image/')).at(-1), ruta=D.cedulas[creado?.id];
@@ -755,6 +755,7 @@ async function ajustarPerfilCedula(c,btn) {
     }
     const pend=[...(!fuente.corregir&&(!ruta||fuente.archivo)?[{file:fuente.archivo||original,tipo:'cedula_frente'}]:[]),{file:foto,tipo:'rostro_cedula_elegido'}];
     await subirPend(pend,c.id,null,di);
+    await firmar([D.caras[c.id],D.recortes[c.id]]);
     ver();toast(D.caras[c.id]?'Retrato alternativo guardado. Se conserva la foto personal.':'Foto de perfil ajustada');
   });
 }
@@ -852,7 +853,7 @@ function pAlquilar(c, a0) {
   estadoDoc();
   if(traslado){sucio=true;if(traslado.dudas.length)toast('Revisá los datos leídos de la circulación.');}
   $('#datos-manual').onclick=()=>dialogoCirculacion(null,{placa:$('#pl').value,vehiculo:$('#ve').value,circulacion:datosCirculacion},async r=>{$('#pl').value=r.placa;$('#ve').value=r.vehiculo;datosCirculacion=r.datos;placaCirculacion=r.placa;sucio=true;estadoDoc();},'Usar datos');
-  $('#lote-moto').onclick=async e=>{const fs=await elegir({varias:true});if(!fs.length)return;const btn=e.currentTarget;$('#gu').disabled=true;try{await ocupado(btn,'Leyendo…',async di=>{let docs=0;for(const file of fs){let r=null;try{r=await Lector.leerVehiculoRapido(file,di);}catch{}if(r?.clase==='circulacion'){
+  $('#lote-moto').onclick=async e=>{const btn=e.currentTarget,fs=await elegir({varias:true});if(!fs.length)return;$('#gu').disabled=true;try{await ocupado(btn,'Leyendo…',async di=>{let docs=0;for(const file of fs){let r=null;try{r=await Lector.leerVehiculoRapido(file,di);}catch{}if(r?.clase==='circulacion'){
     const d=r.datos,prev=normalPlaca($('#pl').value),next=normalPlaca(d.placa);
     if(prev&&next&&prev!==next){pend.push({file,tipo:'otra'});toast('La placa de una foto no coincide. Se guardará como otra foto hasta que la revisés.');continue;}
     if(!$('#pl').value)$('#pl').value=d.placa||'';if(!$('#ve').value)$('#ve').value=[d.marca,d.modelo].filter(Boolean).join(' ');for(const k of Object.keys(Circulacion.campos))if(d[k]&&!datosCirculacion[k])datosCirculacion={...datosCirculacion,[k]:d[k]};placaCirculacion=$('#pl').value;pend.push({file,tipo:'circulacion'});docs++;
@@ -886,7 +887,7 @@ function pAlquilar(c, a0) {
   };
 }
 async function pAlquiler(a, v) {
-  const c = cli(a.cliente_id); let fs = [], fe = ''; try { fs = await tb.leer('mt_fotos', `alquiler_id=eq.${a.id}&order=creado,id`); await firmar(fs.map((f) => f.ruta)); } catch (e) { fe = e.message; }
+  const c = cli(a.cliente_id); let fs = [], fe = ''; try { fs = await tb.leer('mt_fotos', `alquiler_id=eq.${a.id}&order=creado,id`); await Promise.all([firmar([...fs.map(f=>f.ruta),D.caras[c.id],D.recortes[c.id]]),!D.caras[c.id]&&!D.recortes[c.id]&&D.cedulas[c.id]?cargarPerfiles([D.cedulas[c.id]]).catch(()=>{}):Promise.resolve()]); } catch (e) { fe = e.message; }
   if (v !== vuelta) return;
   const docs=fs.filter(x=>x.tipo==='circulacion'), cascos=fs.filter(x=>x.tipo==='casco'), otrasFotos=fs.filter(x=>x.tipo!=='circulacion'&&(a.tipo!=='moto'||x.tipo!=='casco'));
   const f = falta(a), debe = Math.max(0, a.precio - a.pagado), t = tel(c.telefono), ln = (k, x) => (x ? `<div class="ln"><span>${k}</span><span>${esc(x)}</span></div>` : '');
@@ -901,7 +902,7 @@ async function pAlquiler(a, v) {
   $('#personal-alq').onclick=e=>agregarPersonal(c,e.currentTarget);
   $('#rec-alq').onclick=e=>ajustarPerfilCedula(c,e.currentTarget);
   if($('#estado-casco'))$('#estado-casco').onclick=()=>{const d=dlg(`<h2>¿Lleva casco?</h2><label class="c">Estado<select id="casco-estado"><option value="si">Sí lleva casco</option><option value="no">No lleva casco</option><option value="pendiente">Pendiente de confirmar</option></select></label><label class="c">Cantidad y estado<input id="casco-nota" maxlength="300" value="${esc(a.cascos_nota)}"></label><div class="fila"><button class="btn" data-x>Cancelar</button><button class="btn p" id="casco-guardar">Guardar</button></div>`);$('#casco-estado',d).value=a.casco===true?'si':a.casco===false?'no':'pendiente';$('#casco-guardar',d).onclick=e=>ocupado(e.currentTarget,'Guardando…',async()=>{poner(D.alq,await tb.cambiar('mt_alquileres',a.id,{casco:cascoValor($('#casco-estado',d).value),cascos_nota:$('#casco-nota',d).value.trim()}));d.close();await ver();});};
-  if($('#foto-casco'))$('#foto-casco').onclick=async e=>{const files=await elegir({varias:true});if(!files.length)return;await ocupado(e.currentTarget,'Guardando…',async di=>{await subirPend(files.map(file=>({file,tipo:'casco'})),c.id,a.id,di);await ver();toast('Foto del casco guardada');});};
+  if($('#foto-casco'))$('#foto-casco').onclick=async e=>{const btn=e.currentTarget,files=await elegir({varias:true});if(!files.length)return;await ocupado(btn,'Guardando…',async di=>{await subirPend(files.map(file=>({file,tipo:'casco'})),c.id,a.id,di);await ver();toast('Foto del casco guardada');});};
   $('#manual-detalle').onclick=()=>dialogoCirculacion(null,a,async(r,di)=>{const pl=r.placa,oc=pl&&D.alq.find(x=>!x.devuelto&&normalPlaca(x.placa)===normalPlaca(pl)&&x.id!==a.id);if(oc&&!await preguntar('Esa placa está en la calle','Hay otro alquiler con esa placa. ¿Guardar igual?','Guardar igual'))throw new Error('No se cambió el alquiler.');di('Guardando…');poner(D.alq,await tb.cambiar('mt_alquileres',a.id,{placa:pl,vehiculo:r.vehiculo,circulacion:r.datos}));await ver();toast('Datos guardados');});
   $('#doc-circulacion').onclick=e=>editarCirculacion(a,e.currentTarget).catch(x=>toast(x.message));
   if($('#leer-circulacion'))$('#leer-circulacion').onclick=e=>editarCirculacion(a,e.currentTarget,docs.at(-1)).catch(x=>toast(x.message));
