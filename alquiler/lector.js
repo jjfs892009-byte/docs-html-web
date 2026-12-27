@@ -91,21 +91,51 @@ const Lector = {
   },
   // ---------- Lista de contactos compartida por WhatsApp ----------
   contactos(txt) {
-    const L = String(txt || '').split('\n').map((x) => x.trim()).filter(Boolean), out = [];
-    let nombre = '';
-    for (const x of L) {
-      // «86/78» = un 7 que se leyó como raya
-      const t = x.replace(/[Oo](?=\d)/g, '0').replace(/(\d)\/(?=\d)/g, '$1');
-      const tras = t.match(/^\D{0,3}([25786]\d{3})[\s-]?(\d{4})\s+([A-Za-zÁÉÍÓÚÑáéíóúñ].{2,40})$/);
-      if (tras) { out.push({ nombre: tras[3].trim(), telefono: tras[1] + tras[2] }); nombre = ''; continue; }
-      const m = t.match(/(?:\+?\s?505)[\s-]*(\d{4})[\s-]*(\d{4})\b/) || t.match(/^\D{0,3}([25786]\d{3})[\s-]?(\d{4})\D{0,3}$/);
-      if (m) { out.push({ nombre, telefono: m[1] + m[2] }); nombre = ''; continue; }
-      if (/informaci[oó]n de los|^.{0,2}[oó]vil|^\W*m[oó]vil|^\d{1,2}:\d{2}|mensaje|ver todos|^.{0,4}celular|^\W*(casa|trabajo)$/i.test(x)) continue;
-      const n = x.replace(/^(?:[^A-Za-zÁÉÍÓÚÑáéíóúñ]+|[a-z0-9]{1,2}\s+|[A-Z]\s+)+/, '').replace(/[^\wÁÉÍÓÚÑáéíóúñ .)]+$/, '').trim();
-      if ((n.match(/[A-Za-zÁÉÍÓÚÑáéíóúñ]/g) || []).length >= 3) nombre = n.slice(0, 60);
+    const L=String(txt||'').split('\n').map(x=>x.trim()).filter(Boolean), out=[];
+    let nombre='';
+    const limpio=x=>String(x||'').replace(/^[\s:;|,.-]+|[\s:;|,.-]+$/g,'').trim();
+    const etiqueta=x=>/informaci[oó]n de (los|contacto)|^contactos?$|^referencias?$|^referencia\s*\d*$|^.{0,2}[oó]vil$|^\W*m[oó]vil$|^\s*tel[eé]fono\s*:?$|^\d{1,2}:\d{2}|mensaje|ver todos|^.{0,4}celular$|^\W*(casa|trabajo)$/i.test(x);
+    const nombreValido=x=>{x=limpio(x).replace(/^(?:referencia\s*\d*|tel[eé]fono|celular|m[oó]vil|whatsapp)\s*:?\s*/i,'');return !etiqueta(x)&&(x.match(/[A-Za-zÁÉÍÓÚÑáéíóúñ]/g)||[]).length>=3&&!/\d{2,}/.test(x)?x.slice(0,60):'';};
+    for(const x of L){
+      // El número debe ser independiente; nunca tomar un fragmento de cédula, ni inventar dígitos.
+      const patron=/(?<![\d-])(?:\+?\s*505[\s-]*)?([25786]\d{3})[\s-]?(\d{4})(?![\d-])/g;
+      const ms=[...x.matchAll(patron)];
+      if(ms.length){
+        for(let i=0;i<ms.length;i++){
+          const m=ms[i],izq=x.slice(i?ms[i-1].index+ms[i-1][0].length:0,m.index),der=x.slice(m.index+m[0].length,ms[i+1]?.index??x.length);
+          if(/\b(?:c[eé]dula|identidad|chasis|motor|placa)\b/i.test(x))continue;
+          const nom=nombreValido(izq)||(!i?nombre:'')||(ms.length===1?nombreValido(der):'');
+          out.push({nombre:nom,telefono:m[1]+m[2]});
+        }
+        nombre='';continue;
+      }
+      if(etiqueta(x))continue;const n=nombreValido(x);if(n)nombre=n;
     }
-    const v = new Set();
-    return out.filter((c) => !v.has(c.telefono) && v.add(c.telefono));
+    const porTel=new Map();for(const c of out){const previo=porTel.get(c.telefono);if(!previo||(!previo.nombre&&c.nombre))porTel.set(c.telefono,c);}
+    return [...porTel.values()];
+  },
+  async leerReferencias(file,aviso=()=>{}){
+    const cv=await this.abrir(file);let base=cv;if(this.oscura(cv)){base=this.lienzo(cv.width,cv.height);const x=base.getContext('2d');x.filter='invert(1) grayscale(1)';x.drawImage(cv,0,0);}
+    const g=this.girar(base,0,Math.max(1,Math.min(2,2400/Math.max(base.width,base.height))));
+    const result=new Map();for(const psm of [11,6,3]){aviso('Leyendo contactos…');for(const c of this.contactos(await this.leer(g,psm))){const prev=result.get(c.telefono);if(!prev||(!prev.nombre&&c.nombre))result.set(c.telefono,c);}}
+    return [...result.values()];
+  },
+  circulacionTexto(t){
+    const q=Circulacion.texto(t), d=q.datos;
+    return (q.encabezado&&q.puntos>=3&&(d.placa||d.marca||d.chasis))||(d.placa&&(d.marca||d.chasis)&&q.puntos>=7)?q:null;
+  },
+  async esRetrato(file){
+    // FaceDetector local solo distingue una foto con un rostro, no reconoce ni identifica personas.
+    // Si el dispositivo no lo admite, la imagen queda sin clasificar para que el usuario elija.
+    if(typeof FaceDetector!=='function')return false;
+    try{const cv=await this.abrir(file),d=new FaceDetector({maxDetectedFaces:2,fastMode:true}),fs=await d.detect(cv);if(fs.length!==1)return false;const b=fs[0].boundingBox;return b.width>=cv.width*.18&&b.height>=cv.height*.18;}catch{return false;}
+  },
+  async leerVehiculoRapido(file,aviso=()=>{}){
+    const cv=await this.abrir(file), escala=Math.max(1,Math.min(2,2200/Math.max(cv.width,cv.height)));
+    let q=null;
+    for(const g of [0,90,270,180]){aviso('Buscando circulación…');const t=await this.leer(this.girar(cv,g,escala),11);q=this.circulacionTexto(t);if(q)break;}
+    if(!q)return null;
+    const r=await Circulacion.leer(file,aviso);return {clase:'circulacion',datos:r.datos,dudas:r.dudas};
   },
 
   // ---------- Imagen ----------
@@ -218,12 +248,19 @@ const Lector = {
     const esc = Math.min(2, 2400 / Math.max(base.width, base.height));
     aviso('Leyendo el texto…');
     const t0 = await this.leer(this.girar(base, 0, Math.max(1, esc)), 11);
+    const veh=this.circulacionTexto(t0);
+    if(veh){const r=await Circulacion.leer(file,aviso);return {clase:'circulacion',datos:r.datos,dudas:r.dudas};}
     let tel = this.contactos(t0);
     if (tel.length >= 2 && tel.some((c) => !c.nombre)) { // un nombre no salió: se lee otra vez de otra forma
       const otra = this.contactos(await this.leer(this.girar(base, 0, Math.max(1, esc)), 3));
       tel = tel.map((c) => (c.nombre ? c : otra.find((o) => o.telefono === c.telefono) || c));
     }
-    if (/informaci[oó]n de los contactos/i.test(t0) || tel.length >= 2) return { clase: 'contactos', contactos: tel };
+    if ((/informaci[oó]n de (los )?contactos|referencias?\b|contacto compartido/i.test(t0) && tel.length>=1) || tel.length >= 2) { 
+      // Otra pasada recupera números que la primera no alcanzó a leer.
+      const extra=this.contactos(await this.leer(this.girar(base,0,Math.max(1,esc)),6));
+      const porTel=new Map();for(const c of [...tel,...extra]){const prev=porTel.get(c.telefono);if(!prev||(!prev.nombre&&c.nombre))porTel.set(c.telefono,c);}
+      return {clase:'contactos',contactos:[...porTel.values()]};
+    }
 
     const rec = this.recorte(cv);
     let foto = cv;
@@ -233,7 +270,9 @@ const Lector = {
     let g0 = 0, r0 = null;
     for (const g of [0, -90, 90, 180]) {
       aviso('Buscando la cédula…');
-      const r = this.datos(await this.leer(this.parejo(this.girar(foto, g, e2)), 11));
+      const textoG=await this.leer(this.parejo(this.girar(foto, g, e2)),11);
+      if(this.circulacionTexto(textoG)){const v=await Circulacion.leer(file,aviso);return {clase:'circulacion',datos:v.datos,dudas:v.dudas};}
+      const r=this.datos(textoG);
       if (!r0 || r.puntos > r0.puntos) { r0 = r; g0 = g; }
       if (r.puntos >= 7) break;
     }
@@ -259,3 +298,4 @@ const Lector = {
   },
   async cerrar() { const w = this.worker; this.worker = null; if (w) try { (await w).terminate(); } catch (e) { /* nada */ } },
 };
+
