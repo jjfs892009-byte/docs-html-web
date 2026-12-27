@@ -43,3 +43,14 @@ dialog.visor{width:100vw;max-width:none;height:100dvh;max-height:none;border-rad
 .vac{text-align:center;padding:34px 16px;color:var(--mut)}
 @media (prefers-reduced-motion:no-preference){.gira{animation:g 1s linear infinite}@keyframes g{to{transform:rotate(360deg)}}}
 .fila.tres{grid-template-columns:repeat(3,1fr)}.fila.tres .btn{padding:8px 4px}
+
+/* Estado administrativo del negocio y actualización del registro. */
+.tabs.estado{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:8px}
+.tabs .no-alquilar-tab{background:#b3261e;color:#fff;border-color:#b3261e;font-weight:700}
+.tabs .no-alquilar-tab b{color:#fff}.tabs .no-alquilar-tab.on{outline:2px solid #b3261e;outline-offset:2px;background:#961d16}
+.btn.no-renta{background:#b3261e;border-color:#b3261e;color:white;font-weight:750}
+.btn.no-renta-quitar{background:var(--srojo);color:var(--rojo);border-color:var(--rojo)}
+.syncbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px}
+.syncbar .sync-btn{width:auto;min-height:40px;padding:5px 11px;font-size:14px;border-radius:12px}
+.sync-btn .i{width:18px;height:18px}.sync-btn.cargando .i{animation:g 1s linear infinite}
+@media(max-width:350px){.tabs.estado{grid-template-columns:repeat(2,minmax(0,1fr))}}
