@@ -4,6 +4,7 @@ const CFG = window.HD_CONFIG, B = 'mt-fotos';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = {
+  sync: 'M20 7v5h-5M20 12a8 8 0 1 0-2.2 5.5M4 17v-5h5', bloqueo: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM6 6l12 12',
   atras: 'M15 5l-7 7 7 7', mas: 'M12 5v14M5 12h14', lupa: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5', tel: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z',
   gente: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20a6.500 6.500 0 0 1 13 0M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500a6.500 6.500 0 0 1 3.500 5.500', escudo: 'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z',
   chat: 'M4 20l1.5-4.5A8 8 0 1 1 8.500 18.500z', mapa: 'M12 21s7-6.500 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12zM12 11.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z', cam: 'M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z', edit: 'M4 20h4L19 9l-4-4L4 16z', salir: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9', doc: 'M6 3h8l4 4v14H6zM9 12h6M9 16h6', reloj: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2', ok: 'M5 12l5 5 9-10',
@@ -35,12 +36,12 @@ const Auth = {
     }
     return this.s.a;
   },
-  salir() { this.s = null; LS.del('mt_sesion'); D.listo = false; D.negocio = ''; D.dueno = false; D.oficial = false; D.lista = []; D.obs = []; D.cli = []; D.alq = []; D.inc = []; D.caras = {}; firmas.clear(); },
+  salir() { this.s = null; LS.del('mt_sesion'); D.listo = false; D.negocio = ''; D.dueno = false; D.oficial = false; D.lista = []; D.obs = []; D.cli = []; D.alq = []; D.inc = []; D.caras = {}; D.cedulas = {}; D.ultimaCarga = 0; firmas.clear(); perfilesFirmados.clear(); },
 };
 async function api(ruta, o = {}, otra = true) {
   const h = { apikey: CFG.key, Authorization: 'Bearer ' + await Auth.token(), 'Content-Type': 'application/json' };
   if (o.dev) h.Prefer = 'return=representation';
-  let r; try { r = await fetch(CFG.url + ruta, { method: o.m || 'GET', headers: h, body: o.b === undefined ? undefined : JSON.stringify(o.b) }); } catch (e) { throw new Error('Sin conexión a Internet.'); }
+  let r; try { r = await fetch(CFG.url + ruta, { method: o.m || 'GET', headers: h, cache: 'no-store', body: o.b === undefined ? undefined : JSON.stringify(o.b) }); } catch (e) { throw new Error('Sin conexión a Internet.'); }
   if (r.status === 401 && otra) { await Auth.token(true); return api(ruta, o, false); }
   const t = await r.text(); let d = null; try { d = t ? JSON.parse(t) : null; } catch (e) { d = null; }
   if (!r.ok) throw new Error(d?.code === '23505' ? 'Ya hay un cliente con esa cédula. Buscalo en la lista.' : /row-level/i.test(d?.message || '') ? 'Esta cuenta no tiene permiso para el alquiler.' : d?.code === 'P0001' ? d.message : `No se pudo guardar (${r.status}). ${d?.message || ''}`);
@@ -54,17 +55,28 @@ const tb = {
 };
 
 // ---------- Datos ----------
-const D = { listo: false, negocio: '', dueno: false, oficial: false, lista: [], obs: [], cli: [], alq: [], inc: [], caras: {} };
-async function cargar() {
+const D = { listo: false, negocio: '', dueno: false, oficial: false, lista: [], obs: [], cli: [], alq: [], inc: [], caras: {}, cedulas: {}, ultimaCarga: 0 };
+async function cargar(aplicar = () => true) {
+  const uid = Auth.uid;
+  const valido = () => Auth.uid === uid && !!uid && aplicar();
   const ac = await api('/rest/v1/rpc/mt_acceso', { m: 'POST', b: {} });
+  if (!valido()) return false;
   if (!ac) { Auth.salir(); throw new Error('Esta cuenta no tiene permiso. Si Javier te dio un código, usalo para entrar.'); }
-  D.oficial = ac.rol === 'policia';
-  if (D.oficial) { D.lista = await api('/rest/v1/rpc/mt_oficial_lista', { m: 'POST', b: {} }); D.listo = true; return; }
-  D.negocio = ac.negocio; D.dueno = ac.dueno;
-  const [c, a, i, f, o] = await Promise.all([tb.leer('mt_clientes', 'order=creado.desc,id'), tb.leer('mt_alquileres', 'order=salida.desc,id'), tb.leer('mt_incidentes', 'order=creado.desc,id'), tb.leer('mt_fotos', 'tipo=eq.rostro&order=creado,id&select=id,cliente_id,ruta'), tb.leer('mt_observaciones', 'order=creado.desc,id')]);
-  Object.assign(D, { cli: c, alq: a, inc: i, obs: o, caras: Object.fromEntries(f.map((x) => [x.cliente_id, x.ruta])), listo: true });
+  if (ac.rol === 'policia') {
+    const l = await api('/rest/v1/rpc/mt_oficial_lista', { m: 'POST', b: {} });
+    if (!valido()) return false;
+    Object.assign(D, { oficial: true, lista: l, listo: true, ultimaCarga: Date.now() });
+    return true;
+  }
+  const [c, a, i, f, o] = await Promise.all([tb.leer('mt_clientes', 'order=creado.desc,id'), tb.leer('mt_alquileres', 'order=salida.desc,id'), tb.leer('mt_incidentes', 'order=creado.desc,id'), tb.leer('mt_fotos', 'tipo=in.(rostro,cedula_frente)&order=creado,id&select=id,cliente_id,ruta,tipo'), tb.leer('mt_observaciones', 'order=creado.desc,id')]);
+  if (!valido()) return false;
+  Object.assign(D, { oficial: false, negocio: ac.negocio, dueno: ac.dueno, cli: c, alq: a, inc: i, obs: o,
+    caras: Object.fromEntries(f.filter(x => x.tipo === 'rostro').map(x => [x.cliente_id, x.ruta])),
+    cedulas: Object.fromEntries(f.filter(x => x.tipo === 'cedula_frente' && dbFotoId(x.ruta)).map(x => [x.cliente_id, x.ruta])),
+    listo: true, ultimaCarga: Date.now() });
+  return true;
 }
-const firmas = new Map();
+const firmas = new Map(), perfilesFirmados = new Map();
 const dbFotoId = (ruta) => /^db-foto\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jpg$/i.exec(ruta || '')?.[1] || '';
 async function firmar(rutas, soloMini = false) {
   const falta = [...new Set(rutas)].filter(Boolean).filter((p) => { const f = firmas.get(p); return !(f?.x > Date.now() && (soloMini || !f.mini)); });
@@ -92,6 +104,21 @@ async function firmar(rutas, soloMini = false) {
   }
 }
 const urlDe = (p) => firmas.get(p)?.u || '';
+const perfilDe = (p) => perfilesFirmados.get(p)?.u || '';
+async function cargarPerfiles(rutas) {
+  const falta = [...new Set(rutas)].filter(p => dbFotoId(p) && !(perfilesFirmados.get(p)?.x > Date.now()));
+  const uid = Auth.uid;
+  for (let i = 0; i < falta.length; i += 24) {
+    const lote = falta.slice(i, i + 24), porId = new Map(lote.map(p => [dbFotoId(p), p]));
+    const r = await api('/rest/v1/mt_fotos_importadas?select=foto_id,perfil&foto_id=in.(' + [...porId.keys()].join(',') + ')');
+    if (uid !== Auth.uid) return;
+    for (const p of lote) perfilesFirmados.set(p, { u: '', x: Date.now() + 60000 });
+    for (const f of r || []) {
+      const p = porId.get(f.foto_id);
+      if (p && typeof f.perfil === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(f.perfil)) perfilesFirmados.set(p, { u: 'data:image/jpeg;base64,' + f.perfil, x: Date.now() + 3e6 });
+    }
+  }
+}
 const esVideo = (p) => /\.(mp4|webm|mov|3gp)$/i.test(p);
 
 async function achicar(f) {
@@ -115,7 +142,7 @@ async function subir(file, tipo, cliente, alquiler, prog) {
   try { return await tb.crear('mt_fotos', { cliente_id: cliente, alquiler_id: alquiler || null, tipo, ruta }); }
   catch (e) { borrarArchivos([ruta]).catch(() => {}); throw e; }
 }
-const borrarArchivos = (r) => { const objetos = r.filter((p) => !dbFotoId(p)); for (const p of r) firmas.delete(p); return objetos.length ? api(`/storage/v1/object/${B}`, { m: 'DELETE', b: { prefixes: objetos } }) : null; };
+const borrarArchivos = (r) => { const objetos = r.filter((p) => !dbFotoId(p)); for (const p of r) { firmas.delete(p); perfilesFirmados.delete(p); } return objetos.length ? api(`/storage/v1/object/${B}`, { m: 'DELETE', b: { prefixes: objetos } }) : null; };
 
 // ---------- Ayudas ----------
 const cli = (id) => D.cli.find((c) => c.id === id), alq = (id) => D.alq.find((a) => a.id === id);
@@ -140,7 +167,7 @@ function punto(t) {
   const m = t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || t.match(/[?&](?:q|query|destination|ll)=(?:loc:)?(-?\d+\.\d+),\s*\+?(-?\d+\.\d+)/) || t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || t.match(/^\s*(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)\s*$/);
   return m && Math.abs(m[1]) <= 90 && Math.abs(m[2]) <= 180 ? { lat: +m[1], lng: +m[2] } : null;
 }
-const cara = (c, g = '') => { const u = urlDe(D.caras[c.id]); return u ? `<img class="av ${g}" src="${esc(u)}" alt="">` : `<span class="av ${g}" aria-hidden="true">${esc(c.nombre.split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase())}</span>`; };
+const cara = (c, g = '') => { const personal = urlDe(D.caras[c.id]), cedula = !D.caras[c.id] && perfilDe(D.cedulas[c.id]), u = personal || cedula; return u ? `<img class="av ${g}" src="${esc(u)}" alt="${cedula ? 'Rostro recortado de la cédula' : 'Foto personal'}" ${cedula ? 'title="Foto de cédula"' : ''}>` : `<span class="av ${g}" aria-hidden="true">${esc(c.nombre.split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase())}</span>`; };
 const dlg = (html, cls = '') => { const d = document.createElement('dialog'); d.className = cls; d.innerHTML = html; document.body.append(d); d.addEventListener('close', () => d.remove()); d.addEventListener('click', (e) => { if (e.target.closest('[data-x]')) d.close(); }); d.showModal(); return d; };
 const preguntar = (t, p, si = 'Sí', no = 'Cancelar') => new Promise((ok) => { let r = false; const d = dlg(`<h2>${esc(t)}</h2><p>${esc(p)}</p><div class="fila"><button class="btn" data-x>${esc(no)}</button><button class="btn p" id="si">${esc(si)}</button></div>`); $('#si', d).onclick = () => { r = true; d.close(); }; d.addEventListener('close', () => ok(r)); });
 async function ocupado(btn, txt, fn) { const h = btn.innerHTML; btn.disabled = true; btn.innerHTML = ic('reloj', 'gira') + `<span>${esc(txt)}</span>`; try { return await fn((t) => { const s = $('span', btn); if (s) s.textContent = t; }); } catch (e) { toast(e.message); return null; } finally { btn.disabled = false; btn.innerHTML = h; } }
@@ -150,7 +177,24 @@ const elegir = (op = {}) => new Promise((ok) => { const i = document.createEleme
 const ir = (h) => { location.hash = h; };
 let vuelta = 0;
 const pinta = (titulo, html, atras = true, extra = '') => { $('#app').innerHTML = `<header>${atras ? `<button data-atras aria-label="Atrás">${ic('atras')}</button>` : ''}<h1>${esc(titulo)}</h1>${extra}</header><main>${html}</main>`; $('[data-atras]')?.addEventListener('click', () => { const p = location.hash.split('/'); if (sucio && !confirm('Hay datos sin guardar. ¿Salir sin guardar?')) return; sucio = false; if (p[1] === 'a') return ir('/c/' + (alq(p[2])?.cliente_id || '')); if (p[3]) return ir('/c/' + p[2]); ir('/'); }); };
-let sucio = false, desdeWa = '';
+let sucio = false, desdeWa = '', sincronizando = false;
+const puedeSincronizar = () => D.listo && !D.oficial && !!Auth.s && !sucio && !$('dialog[open]') && (/^#?\/?$/.test(location.hash) || /^#\/c\/[^/]+$/.test(location.hash));
+async function sincronizar(manual = false) {
+  if (sincronizando || !puedeSincronizar()) return;
+  if (!manual && (document.visibilityState !== 'visible' || Date.now() - D.ultimaCarga < 30000 || document.activeElement?.id === 'q')) return;
+  sincronizando = true;
+  const uid = Auth.uid, hash = location.hash, v = vuelta, y = scrollY, btn = $('#act');
+  if (btn) { btn.disabled = true; btn.classList.add('cargando'); }
+  try {
+    if (!await cargar(() => puedeSincronizar() && Auth.uid === uid && hash === location.hash && v === vuelta)) return;
+    if (hash === location.hash && v === vuelta) { if (/^#?\/?$/.test(hash)) pInicio(v); else await ver(); scrollTo(0, y); }
+    if (manual) toast('Actualizado: ' + D.cli.length + ' clientes');
+  } catch (e) { if (manual) toast('No se pudo actualizar: ' + e.message); }
+  finally { sincronizando = false; if (btn?.isConnected) { btn.disabled = false; btn.classList.remove('cargando'); } }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sincronizar(); });
+window.addEventListener('focus', () => sincronizar());
+window.addEventListener('online', () => sincronizar(true));
 window.addEventListener('beforeunload', (e) => { if (sucio) e.preventDefault(); });
 async function ver() {
   const v = ++vuelta; sucio = false; scrollTo(0, 0);
@@ -191,21 +235,23 @@ let filtro = 'calle', busca = '', tipoFiltro = 'todos', tipoNuevo = 'moto';
 function pInicio(v) {
   const act = D.alq.filter((a) => !a.devuelto).sort((a, b) => new Date(a.regreso) - new Date(b.regreso)), at = act.filter(tarde);
   pinta('Alquiler El Leones', `<div class="busca">${ic('lupa')}<input type="search" id="q" placeholder="Nombre, cédula, teléfono, placa…" aria-label="Buscar" value="${esc(busca)}"></div>
-    <div class="tabs" id="estado-tabs"><button data-f="calle"><b>${act.length}</b>En la calle</button><button data-f="tarde" class="${at.length ? 'mal' : ''}"><b>${at.length}</b>Atrasadas</button><button data-f="cli"><b>${D.cli.length}</b>Clientes</button></div><div class="tabs" id="veh-tabs" aria-label="Tipo de vehículo">${[["todos","Todos"],["moto","Motos"],["auto","Autos"]].map(([k, l]) => `<button type="button" data-tipo="${k}"><b></b>${l}</button>`).join("")}</div><div id="li"></div><button class="btn p mas" id="nu">${ic('mas')}Cliente</button>`, false, `${D.dueno ? `<button id="eq" aria-label="Quién puede entrar">${ic('gente')}</button>` : ''}<button id="sal" aria-label="Cerrar sesión">${ic('salir')}</button>`);
+    <div class="tabs estado" id="estado-tabs"><button data-f="calle"><b>${act.length}</b>En la calle</button><button data-f="tarde" class="${at.length ? 'mal' : ''}"><b>${at.length}</b>Atrasadas</button><button data-f="cli"><b>${D.cli.length}</b>Clientes</button><button class="no-alquilar-tab" data-f="bloqueados"><b>${D.cli.filter(c => riesgoDe(c).riesgo === 'no_alquilar').length}</b>No alquilar</button></div><div class="syncbar"><span class="mut ch">Actualizado ${new Date(D.ultimaCarga).toLocaleTimeString('es-NI', {hour:'numeric',minute:'2-digit'})}</span><button type="button" id="act" class="btn sync-btn">${ic('sync')}Actualizar</button></div><div class="tabs" id="veh-tabs" aria-label="Tipo de vehículo">${[["todos","Todos"],["moto","Motos"],["auto","Autos"]].map(([k, l]) => `<button type="button" data-tipo="${k}"><b></b>${l}</button>`).join("")}</div><div id="li"></div><button class="btn p mas" id="nu">${ic('mas')}Cliente</button>`, false, `${D.dueno ? `<button id="eq" aria-label="Quién puede entrar">${ic('gente')}</button>` : ''}<button id="sal" aria-label="Cerrar sesión">${ic('salir')}</button>`);
   if ($('#eq')) $('#eq').onclick = equipo;
+  $('#act').onclick = () => sincronizar(true);
   const fila = (c, a, n) => { const f = a && falta(a), malos = D.inc.filter((i) => i.cliente_id === c.id && !i.resuelto).length; return `<button class="it" data-ir="${n || '/c/' + c.id}">${cara(c)}<span><b>${esc(c.nombre)}</b><small>${esc(a ? [nombreTipo(a), a.vehiculo, a.placa].filter(Boolean).join(' · ') : [c.cedula, telV(c.telefono)].filter(Boolean).join(' · ') || 'Sin datos')}</small>${malos ? '<span class="et rojo">Con incidentes</span> ' : ''}${etR(c)}</span>${f ? `<span class="et ${f[1]}">${f[0]}</span>` : ''}</button>`; };
   const lista = () => {
     $$('#estado-tabs button').forEach((b) => { const on = !busca && b.dataset.f === filtro; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     const q = llano(busca).trim(), qn = q.replace(/[\s-]/g, '');
     const base = filtro === 'tarde' ? at : act;
     const porTipo = (k) => k === 'todos' ? base : base.filter((a) => a.tipo === k);
-    $('#veh-tabs').hidden = Boolean(q) || filtro === 'cli';
+    $('#veh-tabs').hidden = Boolean(q) || ['cli','bloqueados'].includes(filtro);
     $$('#veh-tabs button').forEach((b) => { const on = b.dataset.tipo === tipoFiltro; $('b', b).textContent = porTipo(b.dataset.tipo).length; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     let h;
     if (q) {
-      const r = D.cli.filter((c) => { const as = D.alq.filter((a) => a.cliente_id === c.id); const t = llano([c.nombre, c.cedula, c.telefono, c.direccion, c.municipio, c.notas, ...(c.referencias || []).flatMap((x) => [x.nombre, x.telefono]), ...as.flatMap((a) => [nombreTipo(a), a.vehiculo, a.placa])].join(' | ')); return q.split(/\s+/).every((w) => t.includes(w)) || t.replace(/[\s-]/g, '').includes(qn); });
+      const r = D.cli.filter((c) => { if (filtro === 'bloqueados' && riesgoDe(c).riesgo !== 'no_alquilar') return false; const as = D.alq.filter((a) => a.cliente_id === c.id); const t = llano([c.nombre, c.cedula, c.telefono, c.direccion, c.municipio, c.notas, ...(c.referencias || []).flatMap((x) => [x.nombre, x.telefono]), ...as.flatMap((a) => [nombreTipo(a), a.vehiculo, a.placa])].join(' | ')); return q.split(/\s+/).every((w) => t.includes(w)) || t.replace(/[\s-]/g, '').includes(qn); });
       h = r.map((c) => fila(c, D.alq.find((a) => a.cliente_id === c.id && !a.devuelto))).join('') || `<p class="vac">Nadie registrado con «${esc(busca)}».</p>`;
-    } else if (filtro === 'cli') h = `<div class="fila"><button class="btn" data-ir="/contratos">${ic('doc')}Repartir contratos</button><button class="btn" data-ir="/importar">${ic('doc')}Importar documento</button></div>` + (D.cli.map((c) => fila(c)).join('') || '<p class="vac">Todavía no hay clientes.</p>');
+    } else if (filtro === 'bloqueados') h = D.cli.filter(c => riesgoDe(c).riesgo === 'no_alquilar').map(c => fila(c)).join('') || '<p class="vac">No hay clientes marcados como No alquilar.</p>';
+    else if (filtro === 'cli') h = `<div class="fila"><button class="btn" data-ir="/contratos">${ic('doc')}Repartir contratos</button><button class="btn" data-ir="/importar">${ic('doc')}Importar documento</button></div>` + (D.cli.map((c) => fila(c)).join('') || '<p class="vac">Todavía no hay clientes.</p>');
     else h = porTipo(tipoFiltro).map((a) => fila(cli(a.cliente_id), a, '/a/' + a.id)).join('') || `<p class="vac">${filtro === 'tarde' ? 'No hay alquileres atrasados en esta categoría.' : tipoFiltro === 'moto' ? 'No hay motos alquiladas ahora.' : tipoFiltro === 'auto' ? 'No hay autos alquilados ahora.' : 'No hay vehículos alquilados ahora.'}</p>`;
     $('#li').innerHTML = h;
   };
@@ -216,7 +262,7 @@ function pInicio(v) {
   $('#li').onclick = (e) => { const b = e.target.closest('[data-ir]'); if (b) ir(b.dataset.ir); };
   $('#nu').onclick = () => ir('/nuevo');
   $('#sal').onclick = async () => { if (await preguntar('¿Cerrar sesión?', 'Para volver a entrar vas a necesitar tu contraseña.', 'Cerrar sesión')) { Auth.salir(); ver(); } };
-  firmar(Object.values(D.caras), true).then(() => { if (v === vuelta) lista(); }).catch(() => {});
+  Promise.allSettled([firmar(Object.values(D.caras), true), cargarPerfiles(Object.entries(D.cedulas).filter(([id]) => !D.caras[id]).map(([, p]) => p))]).then(() => { if (v === vuelta && $('#li')) lista(); });
 }
 
 // ---------- Accesos (solo el dueño) ----------
@@ -272,6 +318,14 @@ function riesgo(c) {
   const d = dlg(`<h2>Nivel de riesgo</h2><label class="c">Después de consultar<select id="ri">${Object.entries(RIE).map(([k, x]) => `<option value="${k}">${x[0]}</option>`).join('')}</select></label><label class="c">Nota corta<input id="rn" maxlength="200" placeholder="Consultado el lunes, no entregar" value="${esc(c.riesgo_nota)}"><small class="mut">Sin escribir delitos: alcanza con saber si se le alquila o no.</small></label><div class="fila"><button class="btn" data-x>Cancelar</button><button class="btn p" id="ok">Guardar</button></div>`);
   $('#ri', d).value = c.riesgo;
   $('#ok', d).onclick = (e) => ocupado(e.currentTarget, 'Guardando…', async () => { const v = $('#ri', d).value; poner(D.cli, await tb.cambiar('mt_clientes', c.id, { riesgo: v, riesgo_nota: $('#rn', d).value.trim(), riesgo_fecha: v === 'sin_consultar' ? null : new Date().toISOString() })); d.close(); ver(); });
+}
+async function marcarNoAlquilar(c, btn) {
+  const quitar = c.riesgo === 'no_alquilar';
+  if (!await preguntar(quitar ? '¿Quitar marca de No alquilar?' : '¿Marcar como No alquilar?', quitar ? 'Se quitará solamente la marca interna del negocio.' : 'Quedará marcado en rojo en su registro y en la lista de No alquilar. No se enviará ningún mensaje.', quitar ? 'Quitar marca' : 'No alquilar')) return;
+  await ocupado(btn, 'Guardando…', async () => {
+    poner(D.cli, await tb.cambiar('mt_clientes', c.id, { riesgo: quitar ? 'sin_consultar' : 'no_alquilar', riesgo_nota: quitar ? '' : 'Decisión administrativa del negocio.', riesgo_fecha: quitar ? null : new Date().toISOString() }));
+    await ver(); toast(quitar ? 'Marca retirada' : 'Marcado como No alquilar');
+  });
 }
 async function consultar(c) {
   if (!c.autoriza_datos) return toast('Primero confirmá abajo que ya aceptó');
@@ -394,7 +448,7 @@ const galeria = (fs) => (fs.length ? `<div class="fotos">${fs.map((f) => `<butto
 function visor(f) {
   const u = urlDe(f.ruta), v = esVideo(f.ruta), d = dlg(`<div class="med">${v ? `<video src="${esc(u)}" controls autoplay playsinline></video>` : `<img src="${esc(u)}" alt="${esc(TIPOS[f.tipo])}">`}</div><div class="fila"><button class="btn" data-x>Cerrar</button><button class="btn" id="sh">Compartir</button>${D.dueno ? '<button class="btn" id="bo">Borrar</button>' : ''}</div>`, 'visor');
   $('#sh', d).onclick = (e) => ocupado(e.currentTarget, '…', async () => { const b = await (await fetch(u)).blob(); await compartir(new File([b], `${f.tipo}.${f.ruta.split('.').pop()}`, { type: b.type })); });
-  if ($('#bo', d)) $('#bo', d).onclick = async () => { if (!await preguntar('¿Borrar?', 'No se puede recuperar.', 'Borrar')) return; try { await borrarArchivos([f.ruta]); await tb.borrar('mt_fotos', f.id); if (D.caras[f.cliente_id] === f.ruta) delete D.caras[f.cliente_id]; d.close(); ver(); } catch (e) { toast(e.message); } };
+  if ($('#bo', d)) $('#bo', d).onclick = async () => { if (!await preguntar('¿Borrar?', 'No se puede recuperar.', 'Borrar')) return; try { await borrarArchivos([f.ruta]); await tb.borrar('mt_fotos', f.id); if (D.caras[f.cliente_id] === f.ruta) delete D.caras[f.cliente_id]; if (D.cedulas[f.cliente_id] === f.ruta) delete D.cedulas[f.cliente_id]; d.close(); ver(); } catch (e) { toast(e.message); } };
 }
 // Dentro del APK se comparte con el menú de Android (el visor web no trae navigator.share)
 const NAT = window.AlquilerApp;
@@ -414,12 +468,20 @@ const engancharFotos = (r, fs) => r.addEventListener('click', (e) => { const b =
 
 // ---------- Ficha ----------
 async function pFicha(c, v) {
-  let fs = [], fe = ''; try { fs = await tb.leer('mt_fotos', `cliente_id=eq.${c.id}&order=creado,id`); await firmar(fs.map((f) => f.ruta)); } catch (e) { fe = e.message; }
+  let fs = [], fe = ''; try {
+    fs = await tb.leer('mt_fotos', `cliente_id=eq.${c.id}&order=creado,id`);
+    if (v !== vuelta) return;
+    const personal = fs.filter(f => f.tipo === 'rostro').at(-1), frente = fs.filter(f => f.tipo === 'cedula_frente' && dbFotoId(f.ruta)).at(-1);
+    if (personal) D.caras[c.id] = personal.ruta; else delete D.caras[c.id];
+    if (frente) D.cedulas[c.id] = frente.ruta; else delete D.cedulas[c.id];
+    await Promise.all([firmar(fs.map(f => f.ruta)), personal || !frente ? Promise.resolve() : cargarPerfiles([frente.ruta]).catch(() => {})]);
+  } catch (e) { fe = e.message; }
   if (v !== vuelta) return;
   const rg = riesgoDe(c), ob = D.obs.filter((o) => o.cliente_id === c.id), as = D.alq.filter((a) => a.cliente_id === c.id), is = D.inc.filter((i) => i.cliente_id === c.id), t = tel(c.telefono), per = fs.filter((f) => !f.alquiler_id);
-  pinta(c.nombre, `<div class="card" style="display:flex;gap:14px;align-items:center">${cara(c, 'g')}<div style="min-width:0"><b style="font-size:19px">${esc(c.nombre)}</b><div>${esc(c.cedula || 'Sin cédula')}</div><div class="mut">${esc(telV(c.telefono) || 'Sin teléfono')}</div></div></div>
+  pinta(c.nombre, `<div class="card" style="display:flex;gap:14px;align-items:center">${cara(c, 'g')}<div style="min-width:0"><b style="font-size:19px">${esc(c.nombre)}</b><div>${esc(c.cedula || 'Sin cédula')}</div><div class="mut">${esc(telV(c.telefono) || 'Sin teléfono')}</div>${!D.caras[c.id] && perfilDe(D.cedulas[c.id]) ? '<div class="mut ch">Foto de cédula</div>' : ''}</div></div>
   ${rg.riesgo === 'no_alquilar' ? `<div class="aviso rojo"><b>No alquilar.</b> ${esc(rg.nota)}</div>` : rg.riesgo === 'precaucion' ? `<div class="aviso"><b>Precaución.</b> ${esc(rg.nota)}</div>` : ''}${is.some((i) => !i.resuelto) ? '<div class="aviso rojo"><b>Tiene incidentes sin resolver.</b> Revisalos antes de volver a alquilarle.</div>' : ''}${fe ? `<div class="aviso">No se cargaron las fotos: ${esc(fe)}</div>` : ''}
   ${t ? `<div class="fila"><a class="btn" href="tel:+${t}">${ic('tel')}Llamar</a><a class="btn" href="https://wa.me/${t}" target="_blank" rel="noopener">${ic('chat')}WhatsApp</a></div>` : ''}
+  <button type="button" id="no-alquilar" class="btn ${c.riesgo === 'no_alquilar' ? 'no-renta-quitar' : 'no-renta'}" style="margin-bottom:12px">${ic('bloqueo')}${c.riesgo === 'no_alquilar' ? 'Quitar marca de No alquilar' : 'No alquilar'}</button>
   <div class="fila" style="margin-bottom:12px"><button class="btn p" id="al" data-tipo="moto">${ic('mas')}Alquilar moto</button><button class="btn p" id="al-auto" data-tipo="auto">${ic('mas')}Alquilar auto</button></div>
   <div class="card"><h2>Riesgo</h2><p><span class="et ${RIE[rg.riesgo][1]}">${RIE[rg.riesgo][0]}</span> <span class="mut ch">${rg.creado ? F(rg.creado) : c.consulta_fecha ? 'Consulta enviada ' + F(c.consulta_fecha) : ''}</span></p><div class="fila" style="margin:0"><button class="btn" id="cp">${ic('escudo')}Consultar</button><button class="btn" id="rg">Anotar respuesta</button></div>${c.autoriza_datos ? '' : '<p class="mut ch" style="margin:10px 0 8px">Los oficiales todavía no lo ven.</p><button class="btn" id="ac">Ya aceptó: mostrarlo a la policía</button>'}${ob.map((o) => `<div class="ref"><div><b>${esc(o.oficial)}</b> <span class="et ${RIE[o.riesgo][1]}">${RIE[o.riesgo][0]}</span><br>${esc(o.nota)}<br><span class="mut ch">${F(o.creado)}</span></div>${D.dueno ? `<button class="btn r" style="width:auto" data-ob="${o.id}">Quitar</button>` : ''}</div>`).join('')}</div>
   <div class="card"><h2>Casa</h2><p>${esc([c.direccion, c.municipio].filter(Boolean).join(', ') || 'Sin dirección')}</p>${c.direccion || c.lat != null ? `<a class="btn" href="${esc(mapa(c))}" target="_blank" rel="noopener">${ic('mapa')}${c.lat != null ? 'Cómo llegar' : 'Buscar en Google Maps'}</a>` : ''}${c.lat == null ? '<p class="mut ch" style="margin:8px 0 0">Para que te lleve hasta la puerta, tocá Editar y guardá el punto exacto.</p>' : ''}</div>
@@ -434,11 +496,12 @@ async function pFicha(c, v) {
   m.addEventListener('click', async (e) => { const b = e.target.closest('[data-ir]'); if (b) return ir(b.dataset.ir); const q = e.target.closest('[data-ob]'); if (q) { if (await preguntar('¿Quitar esta observación?', 'No se puede recuperar.', 'Quitar')) await ocupado(q, '…', async () => { await tb.borrar('mt_observaciones', q.dataset.ob); D.obs = D.obs.filter((o) => o.id !== q.dataset.ob); ver(); }); return; } const r = e.target.closest('[data-re]'); if (r) { const i = D.inc.find((x) => x.id === r.dataset.re); await ocupado(r, 'Guardando…', async () => { poner(D.inc, await tb.cambiar('mt_incidentes', i.id, { resuelto: !i.resuelto })); ver(); }); } });
   $('#ed').onclick = () => ir(`/c/${c.id}/editar`); if ($('#ac')) $('#ac').onclick = async (e) => { const b = e.currentTarget; if (await preguntar('¿Mostrarlo a la policía?', `Los oficiales van a ver el nombre, la cédula y el vehículo alquilado de ${c.nombre}. Confirmá que él o ella lo sabe y lo acepta.`, 'Sí, aceptó')) await ocupado(b, 'Guardando…', async () => { poner(D.cli, await tb.cambiar('mt_clientes', c.id, { autoriza_datos: true })); ver(); }); };
   $('#cp').onclick = () => consultar(c); $('#rg').onclick = () => riesgo(c);
-  const nuevoAlquiler = async (e) => { const tipo = e.currentTarget.dataset.tipo; if (rg.riesgo === 'no_alquilar' && !await preguntar('Marcado como «No alquilar»', rg.nota || 'Hay una alerta con esta persona.', 'Alquilar igual')) return; tipoNuevo = tipo; ir(`/c/${c.id}/alquilar`); };
+  $('#no-alquilar').onclick = e => marcarNoAlquilar(c, e.currentTarget);
+  const nuevoAlquiler = async (e) => { const tipo = e.currentTarget.dataset.tipo; if (c.riesgo === 'no_alquilar') return toast('Quitá la marca interna de No alquilar para registrar un nuevo alquiler.'); if (rg.riesgo === 'no_alquilar' && !await preguntar('Marcado como «No alquilar»', rg.nota || 'Hay una alerta con esta persona.', 'Alquilar igual')) return; tipoNuevo = tipo; ir(`/c/${c.id}/alquilar`); };
   $('#al').onclick = nuevoAlquiler; $('#al-auto').onclick = nuevoAlquiler;
   $('#fo').onclick = () => agregar(c.id, null, ['rostro', 'cedula_frente', 'cedula_reverso', 'contrato', 'otra']);
   $('#in').onclick = () => incidente(c, as); $('#po').onclick = () => expediente(c, as, fs, is);
-  if ($('#bo')) $('#bo').onclick = async (e) => { const b = e.currentTarget; if (!await preguntar('¿Borrar a ' + c.nombre + '?', 'Se borran sus datos, alquileres, incidentes, fotos y videos. No se puede recuperar.', 'Borrar todo')) return; await ocupado(b, 'Borrando…', async () => { const f = await tb.leer('mt_fotos', `cliente_id=eq.${c.id}&order=id`); await borrarArchivos(f.map((x) => x.ruta)); await tb.borrar('mt_clientes', c.id); D.cli = D.cli.filter((x) => x.id !== c.id); D.alq = D.alq.filter((x) => x.cliente_id !== c.id); D.inc = D.inc.filter((x) => x.cliente_id !== c.id); delete D.caras[c.id]; ir('/'); }); };
+  if ($('#bo')) $('#bo').onclick = async (e) => { const b = e.currentTarget; if (!await preguntar('¿Borrar a ' + c.nombre + '?', 'Se borran sus datos, alquileres, incidentes, fotos y videos. No se puede recuperar.', 'Borrar todo')) return; await ocupado(b, 'Borrando…', async () => { const f = await tb.leer('mt_fotos', `cliente_id=eq.${c.id}&order=id`); await borrarArchivos(f.map((x) => x.ruta)); await tb.borrar('mt_clientes', c.id); D.cli = D.cli.filter((x) => x.id !== c.id); D.alq = D.alq.filter((x) => x.cliente_id !== c.id); D.inc = D.inc.filter((x) => x.cliente_id !== c.id); delete D.caras[c.id]; delete D.cedulas[c.id]; ir('/'); }); };
 }
 function agregar(cid, aid, tipos) {
   const d = dlg(`<h2>¿Qué vas a agregar?</h2>${tipos.map((t) => `<button class="btn" style="margin-bottom:8px" data-t="${t}">${TIPOS[t]}</button>`).join('')}<button class="btn" data-x>Cancelar</button>`);
@@ -452,6 +515,7 @@ function incidente(c, as) {
 
 // ---------- Alquiler ----------
 function pAlquilar(c, a0) {
+  if (!a0 && c.riesgo === 'no_alquilar') { toast('El cliente está marcado como No alquilar.'); return ir('/c/' + c.id); }
   const pend = [], a = a0 || { tipo: tipoNuevo, vehiculo: '', placa: '', salida: new Date(), regreso: Date.now() + 864e5, precio: '', pagado: '', casco: tipoNuevo === 'moto', cascos_nota: '', kilometraje: '', combustible: '', notas: '' };
   let creado = a0;
   const veh = [...new Map(D.alq.filter((x) => x.placa).map((x) => [x.placa, x])).values()];
@@ -541,5 +605,5 @@ async function hacerPdf(c, a, motivo, conRefs, fs) {
   const n = p.getNumberOfPages(); for (let i = 1; i <= n; i++) { p.setPage(i); p.setFontSize(9); p.text(`Página ${i} de ${n}`, M, 272); }
   return new File([p.output('blob')], `Expediente ${c.nombre.replace(/[^\wáéíóúñÁÉÍÓÚÑ ]/g, '')}.pdf`, { type: 'application/pdf' });
 }
-setInterval(() => { if (document.visibilityState === 'visible' && D.listo && !D.oficial && /^#?\/?$/.test(location.hash) && !busca && document.activeElement?.id !== 'q' && !$('dialog[open]')) { const y = scrollY; pInicio(vuelta); scrollTo(0, y); } }, 60000);
+setInterval(() => sincronizar(), 45000);
 ver();
