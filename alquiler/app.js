@@ -5,6 +5,7 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = {
   atras: 'M15 5l-7 7 7 7', mas: 'M12 5v14M5 12h14', lupa: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5', tel: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z',
+  gente: 'M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20a6.500 6.500 0 0 1 13 0M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500a6.500 6.500 0 0 1 3.500 5.500', escudo: 'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z',
   chat: 'M4 20l1.5-4.5A8 8 0 1 1 8.500 18.500z', mapa: 'M12 21s7-6.500 7-12a7 7 0 0 0-14 0c0 5.500 7 12 7 12zM12 11.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z', cam: 'M4 8h3l2-3h6l2 3h3v11H4zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z', edit: 'M4 20h4L19 9l-4-4L4 16z', salir: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9', doc: 'M6 3h8l4 4v14H6zM9 12h6M9 16h6', reloj: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2', ok: 'M5 12l5 5 9-10',
 };
 const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
@@ -21,9 +22,10 @@ const Auth = {
   async pedir(q, body) {
     let r; try { r = await fetch(`${CFG.url}/auth/v1/${q}`, { method: 'POST', headers: { apikey: CFG.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); } catch (e) { throw new Error('Sin conexión a Internet.'); }
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) { const m = d.msg || d.error_description || d.message || ''; const e = new Error(/invalid login/i.test(m) ? 'Correo o contraseña incorrectos.' : /rate|many/i.test(m) ? 'Demasiados intentos. Esperá un momento.' : `No se pudo entrar (${r.status}).`); e.status = r.status; throw e; }
+    if (!r.ok) { const m = d.msg || d.error_description || d.message || ''; const e = new Error(/invalid login/i.test(m) ? 'Correo o contraseña incorrectos.' : /already|registered/i.test(m) ? 'Ese correo ya tiene cuenta. Destildá «Es mi primera vez».' : /password/i.test(m) ? 'La contraseña es muy corta o muy fácil.' : /rate|many/i.test(m) ? 'Demasiados intentos. Esperá un momento.' : `No se pudo entrar (${r.status}).`); e.status = r.status; throw e; }
     return d;
   },
+  async crear(email, password) { const d = await this.pedir('signup', { email, password }); if (d.access_token) this.guardar(d); else await this.entrar(email, password); },
   async entrar(email, password) { this.guardar(await this.pedir('token?grant_type=password', { email, password })); },
   async token(forzar) {
     if (!this.s) throw new Error('Entrá con tu cuenta.');
@@ -33,7 +35,7 @@ const Auth = {
     }
     return this.s.a;
   },
-  salir() { this.s = null; LS.del('mt_sesion'); D.listo = false; D.cli = []; D.alq = []; D.inc = []; D.caras = {}; firmas.clear(); },
+  salir() { this.s = null; LS.del('mt_sesion'); D.listo = false; D.negocio = ''; D.dueno = false; D.cli = []; D.alq = []; D.inc = []; D.caras = {}; firmas.clear(); },
 };
 async function api(ruta, o = {}, otra = true) {
   const h = { apikey: CFG.key, Authorization: 'Bearer ' + await Auth.token(), 'Content-Type': 'application/json' };
@@ -41,7 +43,7 @@ async function api(ruta, o = {}, otra = true) {
   let r; try { r = await fetch(CFG.url + ruta, { method: o.m || 'GET', headers: h, body: o.b === undefined ? undefined : JSON.stringify(o.b) }); } catch (e) { throw new Error('Sin conexión a Internet.'); }
   if (r.status === 401 && otra) { await Auth.token(true); return api(ruta, o, false); }
   const t = await r.text(); let d = null; try { d = t ? JSON.parse(t) : null; } catch (e) { d = null; }
-  if (!r.ok) throw new Error(d?.code === '23505' ? 'Ya hay un cliente con esa cédula. Buscalo en la lista.' : /row-level/i.test(d?.message || '') ? 'Esta cuenta no tiene permiso para el alquiler.' : `No se pudo guardar (${r.status}). ${d?.message || ''}`);
+  if (!r.ok) throw new Error(d?.code === '23505' ? 'Ya hay un cliente con esa cédula. Buscalo en la lista.' : /row-level/i.test(d?.message || '') ? 'Esta cuenta no tiene permiso para el alquiler.' : d?.code === 'P0001' ? d.message : `No se pudo guardar (${r.status}). ${d?.message || ''}`);
   return d;
 }
 const tb = {
@@ -52,10 +54,11 @@ const tb = {
 };
 
 // ---------- Datos ----------
-const D = { listo: false, cli: [], alq: [], inc: [], caras: {} };
+const D = { listo: false, negocio: '', dueno: false, cli: [], alq: [], inc: [], caras: {} };
 async function cargar() {
-  const ok = await api('/rest/v1/rpc/mt_autorizado', { m: 'POST', b: {} });
-  if (ok !== true) { Auth.salir(); throw new Error('Esta cuenta no es la dueña del alquiler. Entrá con tu cuenta de Streaming Nicaragua.'); }
+  const ac = await api('/rest/v1/rpc/mt_acceso', { m: 'POST', b: {} });
+  if (!ac) { Auth.salir(); throw new Error('Esta cuenta no tiene permiso. Si sos trabajador, usá el código que te dio Javier.'); }
+  D.negocio = ac.negocio; D.dueno = ac.dueno;
   const [c, a, i, f] = await Promise.all([tb.leer('mt_clientes', 'order=creado.desc,id'), tb.leer('mt_alquileres', 'order=salida.desc,id'), tb.leer('mt_incidentes', 'order=creado.desc,id'), tb.leer('mt_fotos', 'tipo=eq.rostro&order=creado,id&select=id,cliente_id,ruta')]);
   Object.assign(D, { cli: c, alq: a, inc: i, caras: Object.fromEntries(f.map((x) => [x.cliente_id, x.ruta])), listo: true });
 }
@@ -80,7 +83,7 @@ async function subir(file, tipo, cliente, alquiler, prog) {
   const b = await achicar(file), v = b.type.startsWith('video/');
   if (v && b.size > 50 * 1048576) throw new Error('El video pasa de 50 MB. Grabalo más corto (unos 30 segundos).');
   const ext = v ? ({ 'video/webm': 'webm', 'video/quicktime': 'mov', 'video/3gpp': '3gp' }[b.type] || 'mp4') : 'jpg';
-  const ruta = `${Auth.uid}/${cliente}/${crypto.randomUUID()}.${ext}`, t = await Auth.token();
+  const ruta = `${D.negocio}/${cliente}/${crypto.randomUUID()}.${ext}`, t = await Auth.token();
   await new Promise((ok, no) => {
     const x = new XMLHttpRequest(); x.open('POST', `${CFG.url}/storage/v1/object/${B}/${ruta}`);
     x.setRequestHeader('apikey', CFG.key); x.setRequestHeader('Authorization', 'Bearer ' + t); x.setRequestHeader('Content-Type', v ? b.type.split(';')[0] : 'image/jpeg');
@@ -154,16 +157,18 @@ window.addEventListener('hashchange', () => { // el botón Atrás del celular no
 });
 
 function pEntrar(err = '') {
-  pinta('Alquiler El Leones', `<form class="ent card"><img src="icono.svg" alt=""><h2>Solo para vos</h2><p class="mut" style="text-align:center">Entrá con el mismo correo y contraseña de tu app Streaming Nicaragua.</p><label class="c">Correo<input type="email" id="m" autocomplete="username" required value="${esc(LS.get('mt_correo') || '')}"></label><label class="c">Contraseña<input type="password" id="p" autocomplete="current-password" required></label><p class="err" role="alert">${esc(err)}</p><button class="btn p">Entrar</button></form>`, false);
-  $('form').onsubmit = async (e) => { e.preventDefault(); const b = $('form .btn'); b.disabled = true; b.textContent = 'Entrando…'; try { const m = $('#m').value.trim().toLowerCase(); await Auth.entrar(m, $('#p').value); LS.set('mt_correo', m); ver(); } catch (x) { $('.err').textContent = x.message; b.disabled = false; b.textContent = 'Entrar'; } };
+  pinta('Alquiler El Leones', `<form class="ent card"><img src="icono.svg" alt=""><h2>Entrar</h2><p class="mut" style="text-align:center">Entrá con el mismo correo y contraseña de tu app Streaming Nicaragua.</p><label class="c">Correo<input type="email" id="m" autocomplete="username" required value="${esc(LS.get('mt_correo') || '')}"></label><label class="c">Contraseña<input type="password" id="p" autocomplete="current-password" required></label><div id="tr" hidden><label class="c">Código de Javier<input id="k" autocomplete="off" autocapitalize="characters" maxlength="20"></label><label class="chk"><input type="checkbox" id="nv"><span>Es mi primera vez<small>Se crea tu cuenta con este correo y la contraseña que escribás.</small></span></label></div><p class="err" role="alert">${esc(err)}</p><button class="btn p">Entrar</button><button type="button" class="btn" id="sk" style="margin-top:8px">Soy trabajador, tengo un código</button></form>`, false);
+  $('#sk').onclick = () => { $('#tr').hidden = false; $('#sk').hidden = true; $('.ent .mut').textContent = 'Usá tu propio correo, no el de Javier.'; $('#k').focus(); };
+  $('form').onsubmit = async (e) => { e.preventDefault(); const b = $('form .btn'); b.disabled = true; b.textContent = 'Entrando…'; try { const m = $('#m').value.trim().toLowerCase(); const k = $('#k').value.trim(); if (!$('#tr').hidden && !k) throw new Error('Escribí el código.'); await ($('#nv').checked && k ? Auth.crear(m, $('#p').value) : Auth.entrar(m, $('#p').value)); LS.set('mt_correo', m); if (k) { let ok = false; try { ok = await api('/rest/v1/rpc/mt_equipo_entrar', { m: 'POST', b: { p_codigo: k } }); } finally { if (!ok) Auth.salir(); } if (!ok) { $('#nv').checked = false; throw new Error('Ese código no sirve o ya venció. Pedile otro a Javier.'); } } ver(); } catch (x) { $('.err').textContent = x.message; b.disabled = false; b.textContent = 'Entrar'; } };
 }
 
 let filtro = 'calle', busca = '';
 function pInicio(v) {
   const act = D.alq.filter((a) => !a.devuelto).sort((a, b) => new Date(a.regreso) - new Date(b.regreso)), at = act.filter(tarde);
   pinta('Alquiler El Leones', `<div class="busca">${ic('lupa')}<input type="search" id="q" placeholder="Nombre, cédula, teléfono, placa…" aria-label="Buscar" value="${esc(busca)}"></div>
-    <div class="tabs"><button data-f="calle"><b>${act.length}</b>En la calle</button><button data-f="tarde" class="${at.length ? 'mal' : ''}"><b>${at.length}</b>Atrasadas</button><button data-f="cli"><b>${D.cli.length}</b>Clientes</button></div><div id="li"></div><button class="btn p mas" id="nu">${ic('mas')}Cliente</button>`, false, `<button id="sal" aria-label="Cerrar sesión">${ic('salir')}</button>`);
-  const fila = (c, a, n) => { const f = a && falta(a), malos = D.inc.filter((i) => i.cliente_id === c.id && !i.resuelto).length; return `<button class="it" data-ir="${n || '/c/' + c.id}">${cara(c)}<span><b>${esc(c.nombre)}</b><small>${esc(a ? [a.vehiculo, a.placa].filter(Boolean).join(' · ') : [c.cedula, telV(c.telefono)].filter(Boolean).join(' · ') || 'Sin datos')}</small>${malos ? '<span class="et rojo">Con incidentes</span>' : ''}</span>${f ? `<span class="et ${f[1]}">${f[0]}</span>` : ''}</button>`; };
+    <div class="tabs"><button data-f="calle"><b>${act.length}</b>En la calle</button><button data-f="tarde" class="${at.length ? 'mal' : ''}"><b>${at.length}</b>Atrasadas</button><button data-f="cli"><b>${D.cli.length}</b>Clientes</button></div><div id="li"></div><button class="btn p mas" id="nu">${ic('mas')}Cliente</button>`, false, `${D.dueno ? `<button id="eq" aria-label="Trabajadores">${ic('gente')}</button>` : ''}<button id="sal" aria-label="Cerrar sesión">${ic('salir')}</button>`);
+  if ($('#eq')) $('#eq').onclick = equipo;
+  const fila = (c, a, n) => { const f = a && falta(a), malos = D.inc.filter((i) => i.cliente_id === c.id && !i.resuelto).length; return `<button class="it" data-ir="${n || '/c/' + c.id}">${cara(c)}<span><b>${esc(c.nombre)}</b><small>${esc(a ? [a.vehiculo, a.placa].filter(Boolean).join(' · ') : [c.cedula, telV(c.telefono)].filter(Boolean).join(' · ') || 'Sin datos')}</small>${malos ? '<span class="et rojo">Con incidentes</span> ' : ''}${etR(c)}</span>${f ? `<span class="et ${f[1]}">${f[0]}</span>` : ''}</button>`; };
   const lista = () => {
     $$('.tabs button').forEach((b) => { const on = !busca && b.dataset.f === filtro; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     const q = llano(busca).trim(), qn = q.replace(/[\s-]/g, '');
@@ -182,6 +187,47 @@ function pInicio(v) {
   $('#nu').onclick = () => ir('/nuevo');
   $('#sal').onclick = async () => { if (await preguntar('¿Cerrar sesión?', 'Para volver a entrar vas a necesitar tu contraseña.', 'Cerrar sesión')) { Auth.salir(); ver(); } };
   firmar(Object.values(D.caras)).then(() => { if (v === vuelta) lista(); }).catch(() => {});
+}
+
+// ---------- Trabajadores (solo el dueño) ----------
+function equipo() {
+  const d = dlg('<h2>Trabajadores</h2><p class="mut">Hasta 2. Pueden registrar y editar clientes, alquileres e incidentes. No pueden borrar ni agregar a otras personas.</p><div id="el">Cargando…</div><button class="btn" data-x>Cerrar</button>');
+  const rpc = (f, b) => api('/rest/v1/rpc/' + f, { m: 'POST', b });
+  const dib = async () => {
+    let l; try { l = await rpc('mt_equipo_lista', {}); } catch (e) { $('#el', d).textContent = e.message; return; }
+    $('#el', d).innerHTML = l.map((x) => `<div class="ref"><div><b>${esc(x.nombre)}</b><br><span class="mut ch">${x.activo ? esc(x.correo) : new Date(x.vence) > Date.now() ? 'Código sin usar, vence ' + F(x.vence) : 'Código vencido'}</span></div><button class="btn r" style="width:auto" data-q="${x.id}">Quitar</button></div>`).join('') + (l.length < 2 ? '<label class="c" style="margin-top:12px">Nombre del trabajador<input id="en" maxlength="60" autocomplete="off"></label><button class="btn p" id="ei" style="margin-bottom:8px">Crear código</button>' : '');
+    $$('[data-q]', d).forEach((b) => { b.onclick = async () => { if (await preguntar('¿Quitar a este trabajador?', 'Deja de ver los datos de inmediato.', 'Quitar')) await ocupado(b, '…', async () => { await rpc('mt_equipo_quitar', { p_id: b.dataset.q }); await dib(); }); }; });
+    if ($('#ei', d)) $('#ei', d).onclick = (e) => ocupado(e.currentTarget, 'Creando…', async () => {
+      const n = $('#en', d).value.trim(); if (!n) throw new Error('Escribí el nombre');
+      const k = (await rpc('mt_equipo_invitar', { p_nombre: n })).replace(/(.{4})(?=.)/g, '$1-');
+      await dib();
+      const t = `Entrá a ${location.origin + location.pathname}, tocá «Soy trabajador, tengo un código» y usá este código: ${k}. Vence en 2 días y sirve una sola vez.`;
+      const q = dlg(`<h2>Código para ${esc(n)}</h2><p style="font-size:24px;font-weight:700;text-align:center;letter-spacing:1px">${k}</p><p class="mut">Mandáselo solo a esa persona. No se vuelve a mostrar, vence en 2 días y sirve una vez.</p><div class="fila"><button class="btn" data-x>Cerrar</button><button class="btn p" id="cm">Compartir</button></div>`);
+      $('#cm', q).onclick = () => mandarTexto(t);
+    });
+  };
+  dib();
+}
+async function mandarTexto(t) {
+  if (NAT) { NAT.compartirTexto(t); return true; }
+  if (navigator.share) { try { await navigator.share({ text: t }); return true; } catch (e) { if (e.name === 'AbortError') return false; } }
+  try { await navigator.clipboard.writeText(t); toast('Copiado: pegalo en WhatsApp'); return true; } catch (e) { toast('No se pudo copiar'); return false; }
+}
+
+// ---------- Consulta a la policía: un cliente a la vez y con su autorización ----------
+const RIE = { sin_consultar: ['Sin consultar', ''], sin_alerta: ['Sin alerta', 'ver'], precaucion: ['Precaución', 'nar'], no_alquilar: ['No alquilar', 'rojo'] };
+const etR = (c) => (['precaucion', 'no_alquilar'].includes(c.riesgo) ? `<span class="et ${RIE[c.riesgo][1]}">${RIE[c.riesgo][0]}</span>` : '');
+function riesgo(c) {
+  const d = dlg(`<h2>Nivel de riesgo</h2><label class="c">Después de consultar<select id="ri">${Object.entries(RIE).map(([k, x]) => `<option value="${k}">${x[0]}</option>`).join('')}</select></label><label class="c">Nota corta<input id="rn" maxlength="200" placeholder="Consultado el lunes, no entregar" value="${esc(c.riesgo_nota)}"><small class="mut">Sin escribir delitos: alcanza con saber si se le alquila o no.</small></label><div class="fila"><button class="btn" data-x>Cancelar</button><button class="btn p" id="ok">Guardar</button></div>`);
+  $('#ri', d).value = c.riesgo;
+  $('#ok', d).onclick = (e) => ocupado(e.currentTarget, 'Guardando…', async () => { const v = $('#ri', d).value; poner(D.cli, await tb.cambiar('mt_clientes', c.id, { riesgo: v, riesgo_nota: $('#rn', d).value.trim(), riesgo_fecha: v === 'sin_consultar' ? null : new Date().toISOString() })); d.close(); ver(); });
+}
+async function consultar(c) {
+  if (!c.autoriza_datos) return toast('Primero tiene que autorizarlo: marcalo en Editar');
+  if (!c.cedula) return toast('Falta la cédula. Agregala en Editar');
+  if (!await preguntar('Consultar a la policía', `Se comparte solo el nombre y la cédula de ${c.nombre}. Vos elegís a qué oficial mandarlo.`, 'Elegir oficial')) return;
+  if (!await mandarTexto(`Buenas, le saluda Taller El Leones. Este cliente quiere alquilar un vehículo y autorizó por escrito que se verifiquen sus datos.\n\nNombre: ${c.nombre}\nCédula: ${c.cedula}\n\n¿Me recomienda precaución con esta persona? Con un sí o un no me basta.`)) return;
+  try { poner(D.cli, await tb.cambiar('mt_clientes', c.id, { consulta_fecha: new Date().toISOString() })); ver(); } catch (e) { toast(e.message); }
 }
 
 // ---------- Fotos que esperan a guardarse ----------
@@ -209,7 +255,7 @@ function pCliente(c0) {
   <form><div class="card"><h2>Datos</h2><label class="c">Nombre completo<input id="n" required maxlength="120" autocomplete="off" value="${esc(c.nombre)}"></label><label class="c">Cédula<input id="ce" maxlength="30" autocapitalize="characters" autocomplete="off" placeholder="000-000000-0000A" value="${esc(c.cedula)}"><small id="cx"></small></label><label class="c">Teléfono<input id="t" type="tel" maxlength="40" autocomplete="off" value="${esc(c.telefono)}"></label></div>
   <div class="card"><h2>Dirección</h2><label class="c">Dirección<textarea id="d" rows="2" maxlength="400">${esc(c.direccion)}</textarea></label><label class="c">Municipio<input id="mu" maxlength="80" value="${esc(c.municipio)}"></label><p class="ch" id="px"></p><div class="fila"><button type="button" class="btn" id="aq">${ic('mapa')}Estoy en la casa</button><button type="button" class="btn" id="pe">Pegar ubicación</button></div></div>
   <div class="card"><h2>4 referencias</h2>${refs.map((r, i) => `<div class="dos"><label class="c">Nombre ${i + 1}<input data-rn="${i}" maxlength="60" autocomplete="off" value="${esc(r.nombre)}"></label><label class="c">Teléfono<input data-rt="${i}" type="tel" maxlength="40" autocomplete="off" value="${esc(r.telefono)}"></label></div>`).join('')}</div>
-  <div class="card"><label class="c">Notas<textarea id="no" rows="2" maxlength="2000">${esc(c.notas)}</textarea></label><label class="chk"><input type="checkbox" id="au" ${c.autoriza_datos ? 'checked' : ''}><span>Autorizó guardar sus datos<small>Firmó que acepta que guardés sus datos y fotos, y que los entregués a la policía si hay un problema con el vehículo.</small></span></label></div>
+  <div class="card"><label class="c">Notas<textarea id="no" rows="2" maxlength="2000">${esc(c.notas)}</textarea></label><label class="chk"><input type="checkbox" id="au" ${c.autoriza_datos ? 'checked' : ''}><span>Autorizó guardar sus datos<small>Firmó que acepta que guardés sus datos y fotos, que los verifiqués con la policía antes de alquilarle y que se los entregués si hay un problema.</small></span></label></div>
   <div class="fijo"><button class="btn p" id="gu">Guardar cliente</button></div></form>`);
   const V = (s) => $(s), dib = bandeja($('#ban'), ['rostro', 'cedula_frente', 'cedula_reverso', 'contrato', 'otra'], pend);
   const revC = () => { const x = $('#ce').value.trim(), e = $('#cx'); const ok = Lector.cedulaOk(x); e.textContent = !x ? '' : ok ? '✓ Número válido' : 'La letra no coincide con los números: revisala'; e.className = x && !ok ? 'err' : 'mut'; const rep = ok && D.cli.find((y) => y.cedula === Lector.cedulaFmt(x) && y.id !== creado?.id); if (rep) { e.textContent = `Ya está registrada: ${rep.nombre}`; e.className = 'err'; } };
@@ -260,11 +306,21 @@ function pCliente(c0) {
 // ---------- Ver fotos y videos ----------
 const galeria = (fs) => (fs.length ? `<div class="fotos">${fs.map((f) => `<button class="fo" data-foto="${f.id}" aria-label="Ver ${esc(TIPOS[f.tipo])}">${esVideo(f.ruta) ? `<video src="${esc(urlDe(f.ruta))}#t=0.1" muted playsinline preload="metadata"></video><i class="play">▶</i>` : `<img src="${esc(urlDe(f.ruta))}" alt="" loading="lazy">`}<span>${esc(TIPOS[f.tipo])}</span></button>`).join('')}</div>` : '');
 function visor(f) {
-  const u = urlDe(f.ruta), v = esVideo(f.ruta), d = dlg(`<div class="med">${v ? `<video src="${esc(u)}" controls autoplay playsinline></video>` : `<img src="${esc(u)}" alt="${esc(TIPOS[f.tipo])}">`}</div><div class="fila"><button class="btn" data-x>Cerrar</button><button class="btn" id="sh">Compartir</button><button class="btn" id="bo">Borrar</button></div>`, 'visor');
+  const u = urlDe(f.ruta), v = esVideo(f.ruta), d = dlg(`<div class="med">${v ? `<video src="${esc(u)}" controls autoplay playsinline></video>` : `<img src="${esc(u)}" alt="${esc(TIPOS[f.tipo])}">`}</div><div class="fila"><button class="btn" data-x>Cerrar</button><button class="btn" id="sh">Compartir</button>${D.dueno ? '<button class="btn" id="bo">Borrar</button>' : ''}</div>`, 'visor');
   $('#sh', d).onclick = (e) => ocupado(e.currentTarget, '…', async () => { const b = await (await fetch(u)).blob(); await compartir(new File([b], `${f.tipo}.${f.ruta.split('.').pop()}`, { type: b.type })); });
-  $('#bo', d).onclick = async () => { if (!await preguntar('¿Borrar?', 'No se puede recuperar.', 'Borrar')) return; try { await borrarArchivos([f.ruta]); await tb.borrar('mt_fotos', f.id); if (D.caras[f.cliente_id] === f.ruta) delete D.caras[f.cliente_id]; d.close(); ver(); } catch (e) { toast(e.message); } };
+  if ($('#bo', d)) $('#bo', d).onclick = async () => { if (!await preguntar('¿Borrar?', 'No se puede recuperar.', 'Borrar')) return; try { await borrarArchivos([f.ruta]); await tb.borrar('mt_fotos', f.id); if (D.caras[f.cliente_id] === f.ruta) delete D.caras[f.cliente_id]; d.close(); ver(); } catch (e) { toast(e.message); } };
 }
+// Dentro del APK se comparte con el menú de Android (el visor web no trae navigator.share)
+const NAT = window.AlquilerApp;
 async function compartir(file) {
+  if (NAT) {
+    NAT.archivoInicio(file.name, file.type);
+    for (let i = 0; i < file.size; i += 768 * 1024) {
+      const b64 = await new Promise((ok, no) => { const l = new FileReader(); l.onload = () => ok(l.result.split(',')[1]); l.onerror = () => no(new Error('No se pudo leer el archivo.')); l.readAsDataURL(file.slice(i, i + 768 * 1024)); });
+      if (!NAT.archivoParte(b64)) throw new Error('No hay espacio en el celular.');
+    }
+    NAT.archivoListo(); return;
+  }
   if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('Guardado en Descargas');
 }
@@ -276,9 +332,10 @@ async function pFicha(c, v) {
   if (v !== vuelta) return;
   const as = D.alq.filter((a) => a.cliente_id === c.id), is = D.inc.filter((i) => i.cliente_id === c.id), t = tel(c.telefono), per = fs.filter((f) => !f.alquiler_id);
   pinta(c.nombre, `<div class="card" style="display:flex;gap:14px;align-items:center">${cara(c, 'g')}<div style="min-width:0"><b style="font-size:19px">${esc(c.nombre)}</b><div>${esc(c.cedula || 'Sin cédula')}</div><div class="mut">${esc(telV(c.telefono) || 'Sin teléfono')}</div></div></div>
-  ${is.some((i) => !i.resuelto) ? '<div class="aviso rojo"><b>Tiene incidentes sin resolver.</b> Revisalos antes de volver a alquilarle.</div>' : ''}${fe ? `<div class="aviso">No se cargaron las fotos: ${esc(fe)}</div>` : ''}
+  ${c.riesgo === 'no_alquilar' ? `<div class="aviso rojo"><b>No alquilar.</b> ${esc(c.riesgo_nota)}</div>` : c.riesgo === 'precaucion' ? `<div class="aviso"><b>Precaución.</b> ${esc(c.riesgo_nota)}</div>` : ''}${is.some((i) => !i.resuelto) ? '<div class="aviso rojo"><b>Tiene incidentes sin resolver.</b> Revisalos antes de volver a alquilarle.</div>' : ''}${fe ? `<div class="aviso">No se cargaron las fotos: ${esc(fe)}</div>` : ''}
   ${t ? `<div class="fila"><a class="btn" href="tel:+${t}">${ic('tel')}Llamar</a><a class="btn" href="https://wa.me/${t}" target="_blank" rel="noopener">${ic('chat')}WhatsApp</a></div>` : ''}
   <button class="btn p" id="al" style="margin-bottom:12px">${ic('mas')}Nuevo alquiler</button>
+  <div class="card"><h2>Riesgo</h2><p><span class="et ${RIE[c.riesgo][1]}">${RIE[c.riesgo][0]}</span> <span class="mut ch">${c.riesgo_fecha ? F(c.riesgo_fecha) : c.consulta_fecha ? 'Consulta enviada ' + F(c.consulta_fecha) : ''}</span></p><div class="fila" style="margin:0"><button class="btn" id="cp">${ic('escudo')}Consultar</button><button class="btn" id="rg">Anotar respuesta</button></div>${c.autoriza_datos ? '' : '<p class="mut ch" style="margin:8px 0 0">Para consultar, el cliente tiene que haber firmado la autorización.</p>'}</div>
   <div class="card"><h2>Casa</h2><p>${esc([c.direccion, c.municipio].filter(Boolean).join(', ') || 'Sin dirección')}</p>${c.direccion || c.lat != null ? `<a class="btn" href="${esc(mapa(c))}" target="_blank" rel="noopener">${ic('mapa')}${c.lat != null ? 'Cómo llegar' : 'Buscar en Google Maps'}</a>` : ''}${c.lat == null ? '<p class="mut ch" style="margin:8px 0 0">Para que te lleve hasta la puerta, tocá Editar y guardá el punto exacto.</p>' : ''}</div>
   <div class="card"><h2>Referencias</h2>${(c.referencias || []).map((r) => `<div class="ref"><div><b>${esc(r.nombre || 'Sin nombre')}</b><br><span class="mut">${esc(telV(r.telefono))}</span></div>${tel(r.telefono) ? `<a href="tel:+${tel(r.telefono)}" aria-label="Llamar">${ic('tel')}</a><a href="https://wa.me/${tel(r.telefono)}" target="_blank" rel="noopener" aria-label="WhatsApp">${ic('chat')}</a>` : ''}</div>`).join('') || '<p class="mut">Sin referencias.</p>'}</div>
   <h2>Fotos y documentos</h2>${galeria(per)}<button class="sub" id="fo">${ic('cam')}Agregar foto o video</button>
@@ -286,13 +343,14 @@ async function pFicha(c, v) {
   <h2>Incidentes con tus vehículos</h2>${is.map((i) => `<div class="card"><b>${INC[i.tipo]}</b> <span class="et ${i.resuelto ? 'ver' : 'rojo'}">${i.resuelto ? 'Resuelto' : 'Pendiente'}</span><p style="margin-top:6px">${esc(i.detalle)}</p><p class="mut ch">${F(i.creado)}${i.denuncia ? ` · Denuncia ${esc(i.denuncia)}` : ''}</p><button class="btn" data-re="${i.id}">${i.resuelto ? 'Marcar pendiente' : 'Marcar resuelto'}</button></div>`).join('') || '<p class="mut">Ninguno.</p>'}<button class="btn" id="in">Anotar incidente</button>
   ${c.notas ? `<h2>Notas</h2><div class="card">${esc(c.notas)}</div>` : ''}
   <h2>Policía</h2><button class="btn" id="po">${ic('doc')}Preparar expediente en PDF</button>${c.autoriza_datos ? '' : '<p class="mut ch" style="margin-top:8px">Este cliente todavía no tiene marcada la autorización de datos.</p>'}
-  <button class="btn r" id="bo" style="margin-top:28px">Borrar cliente</button>`, true, `<button id="ed" aria-label="Editar">${ic('edit')}</button>`);
+  ${D.dueno ? '<button class="btn r" id="bo" style="margin-top:28px">Borrar cliente</button>' : ''}`, true, `<button id="ed" aria-label="Editar">${ic('edit')}</button>`);
   const m = $('main'); engancharFotos(m, per);
   m.addEventListener('click', async (e) => { const b = e.target.closest('[data-ir]'); if (b) return ir(b.dataset.ir); const r = e.target.closest('[data-re]'); if (r) { const i = D.inc.find((x) => x.id === r.dataset.re); await ocupado(r, 'Guardando…', async () => { poner(D.inc, await tb.cambiar('mt_incidentes', i.id, { resuelto: !i.resuelto })); ver(); }); } });
-  $('#ed').onclick = () => ir(`/c/${c.id}/editar`); $('#al').onclick = () => ir(`/c/${c.id}/alquilar`);
+  $('#ed').onclick = () => ir(`/c/${c.id}/editar`); $('#cp').onclick = () => consultar(c); $('#rg').onclick = () => riesgo(c);
+  $('#al').onclick = async () => { if (c.riesgo === 'no_alquilar' && !await preguntar('Marcado como «No alquilar»', c.riesgo_nota || 'Hay una alerta con esta persona.', 'Alquilar igual')) return; ir(`/c/${c.id}/alquilar`); };
   $('#fo').onclick = () => agregar(c.id, null, ['rostro', 'cedula_frente', 'cedula_reverso', 'contrato', 'otra']);
   $('#in').onclick = () => incidente(c, as); $('#po').onclick = () => expediente(c, as, fs, is);
-  $('#bo').onclick = async (e) => { const b = e.currentTarget; if (!await preguntar('¿Borrar a ' + c.nombre + '?', 'Se borran sus datos, alquileres, incidentes, fotos y videos. No se puede recuperar.', 'Borrar todo')) return; await ocupado(b, 'Borrando…', async () => { const f = await tb.leer('mt_fotos', `cliente_id=eq.${c.id}&order=id`); await borrarArchivos(f.map((x) => x.ruta)); await tb.borrar('mt_clientes', c.id); D.cli = D.cli.filter((x) => x.id !== c.id); D.alq = D.alq.filter((x) => x.cliente_id !== c.id); D.inc = D.inc.filter((x) => x.cliente_id !== c.id); delete D.caras[c.id]; ir('/'); }); };
+  if ($('#bo')) $('#bo').onclick = async (e) => { const b = e.currentTarget; if (!await preguntar('¿Borrar a ' + c.nombre + '?', 'Se borran sus datos, alquileres, incidentes, fotos y videos. No se puede recuperar.', 'Borrar todo')) return; await ocupado(b, 'Borrando…', async () => { const f = await tb.leer('mt_fotos', `cliente_id=eq.${c.id}&order=id`); await borrarArchivos(f.map((x) => x.ruta)); await tb.borrar('mt_clientes', c.id); D.cli = D.cli.filter((x) => x.id !== c.id); D.alq = D.alq.filter((x) => x.cliente_id !== c.id); D.inc = D.inc.filter((x) => x.cliente_id !== c.id); delete D.caras[c.id]; ir('/'); }); };
 }
 function agregar(cid, aid, tipos) {
   const d = dlg(`<h2>¿Qué vas a agregar?</h2>${tipos.map((t) => `<button class="btn" style="margin-bottom:8px" data-t="${t}">${TIPOS[t]}</button>`).join('')}<button class="btn" data-x>Cancelar</button>`);
@@ -352,7 +410,7 @@ function expediente(c, as, fs, is) {
   const d = dlg(`<h2>Expediente para la policía</h2><p class="mut">Lleva solo a este cliente y este alquiler.</p><label class="c">Alquiler<select id="aa">${as.map((a) => `<option value="${a.id}">${esc(a.vehiculo)} ${esc(a.placa)} · ${F(a.salida)}</option>`).join('')}</select></label><label class="c">Qué pasó<textarea id="mo" rows="3" maxlength="1500">${esc(is.find((i) => !i.resuelto)?.detalle || '')}</textarea></label><label class="chk"><input type="checkbox" id="fc" checked><span>Fotos: rostro, cédula, contrato y vehículo</span></label><label class="chk"><input type="checkbox" id="rf"><span>Teléfonos de las referencias<small>Son de otras personas: marcalo solo si la policía los pide.</small></span></label><p class="err" role="alert"></p><div class="fila"><button class="btn" data-x>Cancelar</button><button class="btn p" id="ok">Crear PDF</button></div>`);
   let pdf = null;
   $('#ok', d).onclick = async (e) => {
-    if (pdf) return compartir(pdf); const b = e.currentTarget;
+    if (pdf) return compartir(pdf).catch((x) => toast(x.message)); const b = e.currentTarget;
     if (!$('#mo', d).value.trim()) { $('.err', d).textContent = 'Escribí qué pasó.'; return; }
     const r = await ocupado(b, 'Creando…', () => hacerPdf(c, alq($('#aa', d).value), $('#mo', d).value.trim(), $('#rf', d).checked, $('#fc', d).checked ? fs : []));
     if (r) { pdf = r; b.textContent = 'Compartir PDF'; $$('input,select,textarea', d).forEach((x) => { x.disabled = true; }); }
