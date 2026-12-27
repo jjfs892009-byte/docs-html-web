@@ -83,3 +83,7 @@ dialog.visor{width:100vw;max-width:none;height:100dvh;max-height:none;border-rad
 #ci-form input{width:100%;min-width:0}
 #foto-circulacion span,#doc-circulacion span{display:flex;align-items:center;justify-content:center;gap:8px}
 @media(max-width:360px){#ci-form .dos{grid-template-columns:1fr}}
+
+
+/* Vistas previas compatibles con el selector de Android. */
+.foto-cargando{display:flex;align-items:center;justify-content:center;height:100%;padding:8px 8px 24px;color:var(--mut);font-size:12px;font-style:normal;text-align:center;line-height:1.3}.fo img[hidden]{display:none!important}.circulacion-preview img[hidden]{display:none!important}
