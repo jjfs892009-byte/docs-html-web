@@ -7,3 +7,4 @@ Página privada para el alquiler de motos: https://jjfs892009-byte.github.io/doc
 - `lector.js` lee las capturas dentro del teléfono con Tesseract (Apache-2.0). `lib/jspdf.umd.min.js` (MIT) arma el expediente.
 - Plática abre `alquiler/#nuevo-tel-NUMERO` para registrar a un cliente desde su chat.
 - Los oficiales (`rol = policia`) no leen ninguna tabla: solo `mt_oficial_lista()` (nombre, cédula y vehículo actual de quienes aceptaron) y `mt_oficial_observar()`.
+- `importar.js` separa un .docx (descargado de Google Docs) en clientes. `lib/jszip.min.js` es MIT. No subir los documentos a este repositorio.
