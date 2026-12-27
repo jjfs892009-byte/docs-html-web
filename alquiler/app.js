@@ -65,11 +65,30 @@ async function cargar() {
   Object.assign(D, { cli: c, alq: a, inc: i, obs: o, caras: Object.fromEntries(f.map((x) => [x.cliente_id, x.ruta])), listo: true });
 }
 const firmas = new Map();
-async function firmar(rutas) {
-  const falta = [...new Set(rutas)].filter((p) => !(firmas.get(p)?.x > Date.now()));
-  for (let i = 0; i < falta.length; i += 200) {
-    const r = await api(`/storage/v1/object/sign/${B}`, { m: 'POST', b: { expiresIn: 3600, paths: falta.slice(i, i + 200) } });
+const dbFotoId = (ruta) => /^db-foto\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jpg$/i.exec(ruta || '')?.[1] || '';
+async function firmar(rutas, soloMini = false) {
+  const falta = [...new Set(rutas)].filter(Boolean).filter((p) => { const f = firmas.get(p); return !(f?.x > Date.now() && (soloMini || !f.mini)); });
+  const almacen = falta.filter((p) => !dbFotoId(p)), importadas = falta.filter((p) => dbFotoId(p));
+  const sesion = Auth.uid;
+  for (let i = 0; i < almacen.length; i += 200) {
+    const r = await api(`/storage/v1/object/sign/${B}`, { m: 'POST', b: { expiresIn: 3600, paths: almacen.slice(i, i + 200) } });
+    if (Auth.uid !== sesion) return;
     for (const s of r || []) if (s.signedURL) firmas.set(s.path, { u: `${CFG.url}/storage/v1${s.signedURL}`, x: Date.now() + 3e6 });
+  }
+  // Photos imported through the business's private database; ordinary Storage photos remain unchanged.
+  const campo = soloMini ? 'mini' : 'jpeg';
+  for (let i = 0; i < importadas.length; i += soloMini ? 32 : 8) {
+    const lote = importadas.slice(i, i + (soloMini ? 32 : 8));
+    const ids = lote.map(dbFotoId).join(',');
+    const r = await api(`/rest/v1/mt_fotos_importadas?select=foto_id,${campo}&foto_id=in.(${ids})`);
+    if (Auth.uid !== sesion) return;
+    const rutasPorId = new Map(lote.map((p) => [dbFotoId(p), p]));
+    for (const f of r || []) {
+      const p = rutasPorId.get(f.foto_id), contenido = f[campo];
+      if (!p || typeof contenido !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(contenido)) continue;
+      if (soloMini && firmas.get(p)?.x > Date.now() && !firmas.get(p).mini) continue;
+      firmas.set(p, { u: 'data:image/jpeg;base64,' + contenido, x: Date.now() + 3e6, mini: soloMini });
+    }
   }
 }
 const urlDe = (p) => firmas.get(p)?.u || '';
@@ -96,7 +115,7 @@ async function subir(file, tipo, cliente, alquiler, prog) {
   try { return await tb.crear('mt_fotos', { cliente_id: cliente, alquiler_id: alquiler || null, tipo, ruta }); }
   catch (e) { borrarArchivos([ruta]).catch(() => {}); throw e; }
 }
-const borrarArchivos = (r) => (r.length ? api(`/storage/v1/object/${B}`, { m: 'DELETE', b: { prefixes: r } }) : null);
+const borrarArchivos = (r) => { const objetos = r.filter((p) => !dbFotoId(p)); for (const p of r) firmas.delete(p); return objetos.length ? api(`/storage/v1/object/${B}`, { m: 'DELETE', b: { prefixes: objetos } }) : null; };
 
 // ---------- Ayudas ----------
 const cli = (id) => D.cli.find((c) => c.id === id), alq = (id) => D.alq.find((a) => a.id === id);
@@ -197,7 +216,7 @@ function pInicio(v) {
   $('#li').onclick = (e) => { const b = e.target.closest('[data-ir]'); if (b) ir(b.dataset.ir); };
   $('#nu').onclick = () => ir('/nuevo');
   $('#sal').onclick = async () => { if (await preguntar('¿Cerrar sesión?', 'Para volver a entrar vas a necesitar tu contraseña.', 'Cerrar sesión')) { Auth.salir(); ver(); } };
-  firmar(Object.values(D.caras)).then(() => { if (v === vuelta) lista(); }).catch(() => {});
+  firmar(Object.values(D.caras), true).then(() => { if (v === vuelta) lista(); }).catch(() => {});
 }
 
 // ---------- Accesos (solo el dueño) ----------
