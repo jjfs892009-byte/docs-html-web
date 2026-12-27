@@ -209,6 +209,7 @@ function equipo() {
   dib();
 }
 async function mandarTexto(t) {
+  if (NAT) { NAT.compartirTexto(t); return true; }
   if (navigator.share) { try { await navigator.share({ text: t }); return true; } catch (e) { if (e.name === 'AbortError') return false; } }
   try { await navigator.clipboard.writeText(t); toast('Copiado: pegalo en WhatsApp'); return true; } catch (e) { toast('No se pudo copiar'); return false; }
 }
@@ -309,7 +310,17 @@ function visor(f) {
   $('#sh', d).onclick = (e) => ocupado(e.currentTarget, '…', async () => { const b = await (await fetch(u)).blob(); await compartir(new File([b], `${f.tipo}.${f.ruta.split('.').pop()}`, { type: b.type })); });
   if ($('#bo', d)) $('#bo', d).onclick = async () => { if (!await preguntar('¿Borrar?', 'No se puede recuperar.', 'Borrar')) return; try { await borrarArchivos([f.ruta]); await tb.borrar('mt_fotos', f.id); if (D.caras[f.cliente_id] === f.ruta) delete D.caras[f.cliente_id]; d.close(); ver(); } catch (e) { toast(e.message); } };
 }
+// Dentro del APK se comparte con el menú de Android (el visor web no trae navigator.share)
+const NAT = window.AlquilerApp;
 async function compartir(file) {
+  if (NAT) {
+    NAT.archivoInicio(file.name, file.type);
+    for (let i = 0; i < file.size; i += 768 * 1024) {
+      const b64 = await new Promise((ok, no) => { const l = new FileReader(); l.onload = () => ok(l.result.split(',')[1]); l.onerror = () => no(new Error('No se pudo leer el archivo.')); l.readAsDataURL(file.slice(i, i + 768 * 1024)); });
+      if (!NAT.archivoParte(b64)) throw new Error('No hay espacio en el celular.');
+    }
+    NAT.archivoListo(); return;
+  }
   if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('Guardado en Descargas');
 }
@@ -399,7 +410,7 @@ function expediente(c, as, fs, is) {
   const d = dlg(`<h2>Expediente para la policía</h2><p class="mut">Lleva solo a este cliente y este alquiler.</p><label class="c">Alquiler<select id="aa">${as.map((a) => `<option value="${a.id}">${esc(a.vehiculo)} ${esc(a.placa)} · ${F(a.salida)}</option>`).join('')}</select></label><label class="c">Qué pasó<textarea id="mo" rows="3" maxlength="1500">${esc(is.find((i) => !i.resuelto)?.detalle || '')}</textarea></label><label class="chk"><input type="checkbox" id="fc" checked><span>Fotos: rostro, cédula, contrato y vehículo</span></label><label class="chk"><input type="checkbox" id="rf"><span>Teléfonos de las referencias<small>Son de otras personas: marcalo solo si la policía los pide.</small></span></label><p class="err" role="alert"></p><div class="fila"><button class="btn" data-x>Cancelar</button><button class="btn p" id="ok">Crear PDF</button></div>`);
   let pdf = null;
   $('#ok', d).onclick = async (e) => {
-    if (pdf) return compartir(pdf); const b = e.currentTarget;
+    if (pdf) return compartir(pdf).catch((x) => toast(x.message)); const b = e.currentTarget;
     if (!$('#mo', d).value.trim()) { $('.err', d).textContent = 'Escribí qué pasó.'; return; }
     const r = await ocupado(b, 'Creando…', () => hacerPdf(c, alq($('#aa', d).value), $('#mo', d).value.trim(), $('#rf', d).checked, $('#fc', d).checked ? fs : []));
     if (r) { pdf = r; b.textContent = 'Compartir PDF'; $$('input,select,textarea', d).forEach((x) => { x.disabled = true; }); }
