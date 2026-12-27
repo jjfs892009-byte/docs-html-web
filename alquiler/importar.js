@@ -27,30 +27,60 @@ const Importar = {
     if (!z.file('word/document.xml')) throw new Error('Ese archivo no es un documento Word (.docx).');
     const P = (t) => new DOMParser().parseFromString(t, 'application/xml'), rel = {};
     for (const r of P(await z.file('word/_rels/document.xml.rels').async('string')).getElementsByTagName('Relationship')) rel[r.getAttribute('Id')] = r.getAttribute('Target');
-    const doc = P(await z.file('word/document.xml').async('string')), grupos = []; let g = { lineas: [], fotos: [] };
-    const corte = () => { if (g.lineas.length || g.fotos.length) grupos.push(g); g = { lineas: [], fotos: [] }; };
+    const doc = P(await z.file('word/document.xml').async('string')), partes = [];
     for (const p of doc.getElementsByTagNameNS('*', 'p')) {
       if (p.namespaceURI.includes('drawingml')) continue;
-      let t = '', raya = false;
+      partes.push(['t', '\n']);
       for (const n of p.getElementsByTagName('*')) {
-        if (n.localName === 't' && !n.namespaceURI.includes('drawingml')) t += n.textContent;
-        else if (n.localName === 'br' || n.localName === 'tab') t += n.localName === 'br' ? '\n' : ' ';
-        else if (n.localName === 'rect' && [...n.attributes].some((a) => a.localName === 'hr' && a.value === 't')) raya = true;
-        else if (n.localName === 'blip' || n.localName === 'imagedata') { const id = [...n.attributes].find((a) => ['embed', 'id'].includes(a.localName) && rel[a.value])?.value; if (id && /\.(jpe?g|png|webp|gif)$/i.test(rel[id])) g.fotos.push('word/' + rel[id].replace(/^\/?(word\/)?/, '')); }
+        if (n.localName === 't' && !n.namespaceURI.includes('drawingml')) partes.push(['t', n.textContent]);
+        else if (n.localName === 'br' || n.localName === 'tab') partes.push(['t', n.localName === 'br' ? '\n' : ' ']);
+        else if (n.localName === 'rect' && [...n.attributes].some((a) => a.localName === 'hr' && a.value === 't')) partes.push(['s']);
+        else if (n.localName === 'blip' || n.localName === 'imagedata') { const id = [...n.attributes].find((a) => ['embed', 'id'].includes(a.localName) && rel[a.value])?.value; if (id && /\.(jpe?g|png|webp|gif)$/i.test(rel[id])) partes.push(['f', 'word/' + rel[id].replace(/^\/?(word\/)?/, '')]); }
       }
-      for (const l of t.split('\n')) { const s = l.trim(); if (/^[\s.…_-]*$/.test(s) && (s.match(/[.…_-]/g) || []).length >= 6 || /^…{3,}/.test(s)) corte(); else if (/…{4,}/.test(s)) { g.lineas.push(s.replace(/…+/g, '')); corte(); } else if (s) g.lineas.push(s); }
-      if (raya) corte();
     }
-    corte();
-    return { zip: z, grupos: grupos.map((x) => ({ ...x, ...this.textos(x.lineas) })).filter((x) => x.fotos.length || x.tel.length) };
+    return { grupos: this.agrupar(partes), clave: file.name, foto: (r) => this.foto(z, r) };
+  },
+  // Partes en orden → un grupo por cliente
+  agrupar(partes) {
+    const grupos = []; let g = [], t = '';
+    const texto = () => { for (const l0 of t.split(/[\n\v]/)) { const l = l0.trim(); if ((/^[\s.…_-]*$/.test(l) && (l.match(/[.…_-]/g) || []).length >= 6) || /^…{3,}/.test(l)) corte(); else if (/…{4,}/.test(l)) { g.push(['l', l.replace(/…+/g, '')]); corte(); } else if (l) g.push(['l', l]); } t = ''; };
+    const corte = () => { if (g.length) grupos.push(g); g = []; };
+    for (const [k, v] of partes) { if (k === 't') t += v; else { texto(); if (k === 's') corte(); else g.push(['f', v]); } }
+    texto(); corte();
+    const tel = (x) => x[0] === 'l' && x[1].match(this.TEL), sale = [];
+    for (const x of grupos) {
+      // Un bloque con muchas fotos trae varios clientes sin raya: se corta donde vuelven a empezar los teléfonos
+      let a = [], nf = 0, nt = 0; const largo = x.filter((y) => y[0] === 'f').length > 6;
+      for (let k = 0; k < x.length; k++) {
+        if (largo && nf >= 2 && nt && tel(x[k]) && x[k - 1][0] === 'f') { sale.push(a); a = []; nf = nt = 0; }
+        a.push(x[k]); if (x[k][0] === 'f') nf++; else if (tel(x[k])) nt++;
+      }
+      sale.push(a);
+    }
+    return sale.map((x) => { const lineas = x.filter((y) => y[0] === 'l').map((y) => y[1]); return { lineas, fotos: x.filter((y) => y[0] === 'f').map((y) => y[1]), ...this.textos(lineas) }; }).filter((x) => x.fotos.length || x.tel.length);
+  },
+  // ---------- Por enlace: el conector que Javier instaló en su propia cuenta de Google ----------
+  async conector(datos) {
+    let t; try { const r = await fetch(LS.get('mt_conector'), { method: 'POST', body: JSON.stringify({ ...datos, token: await Auth.token() }) }); t = await r.text(); } catch (e) { throw new Error('No se pudo hablar con el conector. Revisá el Internet y que el conector esté publicado para «Cualquier usuario».'); }
+    let d; try { d = JSON.parse(t); } catch (e) { throw new Error('El conector no respondió bien. Revisá que esté publicado para «Cualquier usuario».'); }
+    if (d.error) throw new Error(/permission|permiso|not found|no se encontr|access/i.test(d.error) ? 'El conector no puede abrir ese documento. Tiene que ser de la misma cuenta de Google.' : d.error);
+    return d;
+  },
+  async enlace(url) {
+    const id = (String(url).match(/\/document\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{20,})/) || [])[1]; if (!id) throw new Error('Pegá el enlace completo del documento de Google.');
+    const d = await this.conector({ doc: id }), lote = new Map();
+    // Las fotos de un cliente se piden juntas, en grupos de 4
+    const foto = (n, todas) => { if (!lote.has(n)) { const k = todas.indexOf(n), g = todas.slice(k, k + 4), p = this.conector({ doc: id, fotos: g }); g.forEach((m, q) => lote.set(m, p.then((x) => { const f = x.fotos[q]; if (!f) return null; const b = Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0)); return new File([b], `foto${m}`, { type: f.tipo || 'image/jpeg' }); }))); } const p = lote.get(n); lote.delete(n); return p; };
+    return { titulo: d.titulo, grupos: this.agrupar(d.partes), clave: id, foto };
   },
   async foto(z, ruta) { const e = ruta.split('.').pop().toLowerCase(); return new File([await z.file(ruta).async('blob')], ruta.split('/').pop(), { type: e === 'png' ? 'image/png' : e === 'webp' ? 'image/webp' : e === 'gif' ? 'image/gif' : 'image/jpeg' }); },
   // Lee las fotos de un grupo y propone los datos del cliente
-  async leer(z, g, aviso = () => {}) {
+  async leer(doc, g, aviso = () => {}) {
     const r = { nombre: '', cedula: '', direccion: '', municipio: '', telefono: '', refs: [], notas: g.notas.join('. ').slice(0, 1500), pend: [] };
     const lista = g.tel.slice(), pis = []; let caras = 0;
     for (let i = 0; i < g.fotos.length; i++) {
-      const f = await this.foto(z, g.fotos[i]); let a = null;
+      aviso(`Trayendo la foto ${i + 1} de ${g.fotos.length}…`); const f = await doc.foto(g.fotos[i], g.fotos); let a = null;
+      if (!f) { r.notas = `${r.notas} (Google no entregó una foto)`.trim(); continue; }
       try { a = await Lector.analizar(f, (t) => aviso(`Foto ${i + 1} de ${g.fotos.length}: ${t}`)); } catch (e) { a = null; }
       if (a?.clase === 'contactos') { a.contactos.forEach((c) => { const ya = lista.find((x) => x.telefono === c.telefono); if (ya) ya.nombre ||= c.nombre; else lista.push(c); }); r.pend.push({ file: f, tipo: 'otra' }); continue; }
       if (a?.pistas) pis.push(a.pistas);
@@ -69,17 +99,25 @@ const Importar = {
 
 function pImportar() {
   let doc = null, i = 0, clave = '', prox = null, acepta = false, vuelo = 0;
-  pinta('Importar documento', `<div id="z"><p>Trae tus clientes de un documento de Google con sus fotos.</p><ol class="mut" style="padding-left:20px"><li>Abrí el documento en la computadora.</li><li>Tocá Archivo → Descargar → Microsoft Word (.docx).</li><li>Elegí aquí ese archivo.</li></ol><button class="sub leer" id="el"><span style="display:flex;gap:8px">${ic('doc')}Elegir documento Word</span><small>Te lo muestra cliente por cliente para que lo revisés</small></button><p class="err" role="alert" style="margin-top:10px"></p></div>`);
+  pinta('Importar documento', `<div id="z"><div class="card"><h2>Con el enlace</h2><label class="c">Enlace del documento de Google<input id="ur" type="url" autocomplete="off" placeholder="https://docs.google.com/document/d/…"></label><button class="btn p" id="tr">Traer clientes</button><p class="err" role="alert" style="margin-top:8px"></p><button class="btn" id="co" style="margin-top:4px">${LS.get('mt_conector') ? 'Conector listo ✓ · Cambiar' : 'Conectar mi Google (una sola vez)'}</button></div>${NAT ? '' : `<button class="sub" id="el">${ic('doc')}O elegir un archivo Word</button>`}</div>`);
   const z = $('#z'), hechos = () => LS.get(clave) || [];
-  $('#el').onclick = async (e) => {
-    if (NAT) return toast('Abrí la página en Chrome o en la computadora para este paso');
-    const b = e.currentTarget, [f] = await elegir({ acepta: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document' }); if (!f) return;
-    await ocupado(b, 'Abriendo…', async () => { doc = await Importar.abrir(f); clave = `mt_imp_${f.name}_${doc.grupos.length}`; if (!doc.grupos.length) throw new Error('No encontré clientes en ese documento.'); });
-    if (doc?.grupos.length) { i = doc.grupos.findIndex((_, k) => !hechos().includes(k)); if (i < 0) i = doc.grupos.length; mostrar(); }
+  const empezar = () => { clave = `mt_imp_${doc.clave}_${doc.grupos.length}`; if (!doc.grupos.length) { doc = null; throw new Error('No encontré clientes en ese documento.'); } i = doc.grupos.findIndex((_, k) => !hechos().includes(k)); if (i < 0) i = doc.grupos.length; mostrar(); };
+  if ($('#el')) $('#el').onclick = async (e) => { const b = e.currentTarget, [f] = await elegir({ acepta: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document' }); if (f) await ocupado(b, 'Abriendo…', async () => { doc = await Importar.abrir(f); }); if (doc) try { empezar(); } catch (x) { toast(x.message); } };
+  const conectar = () => {
+    const d = dlg(`<h2>Conectar mi Google</h2><p class="mut">Se hace una sola vez, mejor en la computadora, con la cuenta dueña de los documentos.</p><ol style="padding-left:20px;margin:0 0 10px"><li>Tocá <b>Copiar código</b>.</li><li>Abrí <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a>, borrá lo que haya y pegalo. Guardá.</li><li>Arriba elegí <b>autorizar</b>, tocá <b>Ejecutar</b> y aceptá los permisos.</li><li>Tocá <b>Implementar → Nueva implementación → Aplicación web</b>. Ejecutar como: <b>Yo</b>. Acceso: <b>Cualquier usuario</b>.</li><li>Copiá el enlace que termina en <b>/exec</b> y pegalo aquí.</li></ol><button class="btn" id="cc">Copiar código</button><label class="c" style="margin-top:12px">Enlace que termina en /exec<input id="cu" type="url" autocomplete="off" value="${esc(LS.get('mt_conector') || '')}"></label><p class="err" role="alert"></p><div class="fila"><button class="btn" data-x>Cancelar</button><button class="btn p" id="ok">Guardar</button></div>`);
+    $('#cc', d).onclick = async () => { try { const t = await (await fetch('conector-docs.txt')).text(); await navigator.clipboard.writeText(t); toast('Código copiado'); } catch (e) { toast('No se pudo copiar'); } };
+    $('#ok', d).onclick = () => { const u = $('#cu', d).value.trim(); if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u)) { $('.err', d).textContent = 'Ese no es: tiene que empezar con https://script.google.com y terminar en /exec'; return; } LS.set('mt_conector', u); $('#co').textContent = 'Conector listo ✓ · Cambiar'; d.close(); };
+  };
+  $('#co').onclick = conectar;
+  $('#tr').onclick = async (e) => {
+    const er = $('#z .err'); er.textContent = ''; if (!LS.get('mt_conector')) return conectar();
+    const u = $('#ur').value; let ok = false;
+    await ocupado(e.currentTarget, 'Abriendo el documento…', async () => { try { doc = await Importar.enlace(u); ok = true; } catch (x) { er.textContent = x.message; } });
+    if (ok) try { empezar(); } catch (x) { er.textContent = x.message; }
   };
   // Una sola lectura a la vez; la del siguiente se adelanta mientras se revisa el actual
   let cola = Promise.resolve();
-  const pedir = (k) => { const x = { k, aviso: '' }; x.p = cola.then(() => (location.hash === '#/importar' ? Importar.leer(doc.zip, doc.grupos[k], (t) => { x.aviso = t; const s = $('#av'); if (s && +s.dataset.k === k) s.textContent = t; }) : null)); cola = x.p.catch(() => {}); return x; };
+  const pedir = (k) => { const x = { k, aviso: '' }; x.p = cola.then(() => (location.hash === '#/importar' ? Importar.leer(doc, doc.grupos[k], (t) => { x.aviso = t; const s = $('#av'); if (s && +s.dataset.k === k) s.textContent = t; }) : null)); cola = x.p.catch(() => {}); return x; };
   const sig = (k) => { do k++; while (k < doc.grupos.length && hechos().includes(k)); return k; };
   const pasar = (listo) => { if (listo) LS.set(clave, [...new Set([...hechos(), i])]); sucio = false; i = sig(i); scrollTo(0, 0); mostrar(); };
   async function mostrar() {
@@ -88,7 +126,8 @@ function pImportar() {
     const g = doc.grupos[i], act = prox?.k === i ? prox : pedir(i);
     z.innerHTML = `<p class="mut">Cliente ${i + 1} de ${tot}</p><div class="card"><p id="av" data-k="${i}">${esc(act.aviso || 'Leyendo las fotos…')}</p><p class="mut ch" style="white-space:pre-line">${esc(g.lineas.slice(0, 14).join('\n'))}</p></div><button class="btn" id="sa">Saltar por ahora</button>`;
     $('#sa').onclick = () => pasar(false);
-    let r = null; try { r = await act.p; } catch (e) { r = null; }
+    let r = null, mal = ''; try { r = await act.p; } catch (e) { mal = e.message; }
+    if (mal && v === vuelo && $('#av')) { prox = null; $('#av').innerHTML = `<span class="err">${esc(mal)}</span>`; const b = document.createElement('button'); b.className = 'btn p'; b.textContent = 'Probar otra vez'; b.style.marginBottom = '8px'; b.onclick = mostrar; $('#sa').before(b); return; }
     if (v !== vuelo || !r || location.hash !== '#/importar') return;
     const n = sig(i); prox = n < tot ? pedir(n) : null;
     const pend = r.pend, dig = (t) => String(t || '').replace(/\D/g, '').slice(-8);
