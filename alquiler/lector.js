@@ -61,18 +61,18 @@ const Lector = {
       else if (dos.length === 2) { r.nombres.push(this.titulo(dos[0].x)); r.apellidos.push(this.titulo(dos[1].x)); }
     }
     if (rev) {
-      const d = [];
-      for (const x of L) {
+      const d = [], iD = docId || /NICARAG|IDENTIDAD/.test(T) ? L.findIndex((x) => /DOMICIL|RESIDENCIA/.test(x)) : -1;
+      for (const x of L.slice(iD + 1)) {
         if (/</.test(x) || /^[^A-Z]*[0-9A-F]{7,9}[^A-Z]*$/.test(x)) break;
         if (d.length && /MUNICIP|DEPARTAM/.test(x)) break;
         const y = (orig[L.indexOf(x)] || x).replace(/€/g, 'E').split(/\s+/).filter((w) => !/[a-zñáéíóú]/.test(w)).join(' ').toUpperCase().replace(/^[^A-ZÑÁÉÍÓÚ0-9]+/, '').replace(/[^A-ZÑÁÉÍÓÚ0-9.)]+$/, '');
         if (!/[A-ZÑÁÉÍÓÚ]{4,}/.test(y) || y.length < 6) continue;
-        if (/RESIDEN|MUNICIP|DOMICIL|MENSAJE|REENVIAD|AYER|TALLER|FALTO|MANDO/.test(y)) continue;
+        if (/REPUBLICA|NICARAG|IDENTIDAD|SUPREMO|RESIDEN|MUNICIP|DOMICIL|MENSAJE|REENVIAD|AYER|TALLER|FALTO|MANDO/.test(y)) continue;
         if ((y.match(/[^A-ZÑÁÉÍÓÚ0-9 .,½/()#-]/g) || []).length > 2) continue;
         const o = orig[L.indexOf(x)] || ''; if ((o.match(/[a-z]/g) || []).length > 3) continue;
         const mu = this.municipio(y, true);
         if (mu && d.length) { r.mun = mu; break; }
-        d.push(y.replace(/(^|\s)(?:Y|%|V|Z|1\/2|YA|14)\s?C\b/g, '$1½ C').replace(/(\d)%/g, '$1½').replace(/\b[S5][O0]\s?VRS/g, '50 VRS').replace(/\$\.?/g, 'S.').replace(/^([0-9A-Z]\s+)+(?=[A-Z]{2})/, '').replace(/(\s+\d)$/, ''));
+        d.push(y.replace(/(^|\s)(?:Y|%|V|Z|1\/2|YA|14)\s?C\b/g, '$1½ C').replace(/(\d)%/g, '$1½').replace(/\b[S5][O0]\s?VRS/g, '50 VRS').replace(/\$\.?/g, 'S.').replace(/^(?!\d+\s+[CV]\s)([0-9A-Z]\s+)+(?=[A-Z]{2})/, '').replace(/(\s+\d)$/, ''));
       }
       if (d.length) {
         if (d.length) r.dirs.push(d.slice(0, 4).join(' ').replace(/\s+/g, ' '));

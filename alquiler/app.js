@@ -204,11 +204,24 @@ const dlg = (html, cls = '') => { const d = document.createElement('dialog'); d.
 const preguntar = (t, p, si = 'Sí', no = 'Cancelar') => new Promise((ok) => { let r = false; const d = dlg(`<h2>${esc(t)}</h2><p>${esc(p)}</p><div class="fila"><button class="btn" data-x>${esc(no)}</button><button class="btn p" id="si">${esc(si)}</button></div>`); $('#si', d).onclick = () => { r = true; d.close(); }; d.addEventListener('close', () => ok(r)); });
 async function ocupado(btn, txt, fn) { const h = btn.innerHTML; btn.disabled = true; btn.innerHTML = ic('reloj', 'gira') + `<span>${esc(txt)}</span>`; try { return await fn((t) => { const s = $('span', btn); if (s) s.textContent = t; }); } catch (e) { toast(e.message); return null; } finally { btn.disabled = false; btn.innerHTML = h; } }
 const leerBytes=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(new Error('No se pudo copiar el archivo seleccionado.'));r.onabort=()=>no(new Error('Se canceló la lectura del archivo.'));r.readAsArrayBuffer(f);});
+// iPhone y varios Android guardan HEIC con cualquier nombre: se reconoce por dentro
+const esHeic=bytes=>{const t=String.fromCharCode(...new Uint8Array(bytes,0,Math.min(32,bytes.byteLength)));return t.slice(4,8)==='ftyp'&&/^(hei|hev|mif1|msf1)/.test(t.slice(8,12));};
+function heicAJpeg(bytes){
+  return new Promise((ok,no)=>{
+    const w=new Worker('heic-worker.js?v=1'),fin=(f,x)=>{clearTimeout(t);w.terminate();f(x);},t=setTimeout(()=>fin(no,new Error('La foto HEIC tardó demasiado.')),60000);
+    w.onerror=()=>fin(no,new Error('No se pudo convertir la foto HEIC.'));
+    w.onmessage=e=>{const r=e.data;if(r.error)return fin(no,new Error('No se pudo convertir la foto HEIC.'));
+      const c=Lector.lienzo(r.w,r.h);c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.d),r.w,r.h),0,0);
+      c.toBlob(b=>b?fin(ok,b):fin(no,new Error('No se pudo convertir la foto HEIC.')),'image/jpeg',.92);};
+    w.postMessage({bytes,max:2600});
+  });
+}
 function tipoBytes(bytes,tipo,nombre=''){
   const a=new Uint8Array(bytes,0,Math.min(16,bytes.byteLength));
   if(a[0]===255&&a[1]===216&&a[2]===255)return 'image/jpeg';
   if(a[0]===137&&a[1]===80&&a[2]===78&&a[3]===71)return 'image/png';
   if(a[0]===82&&a[1]===73&&a[2]===70&&a[3]===70&&a[8]===87&&a[9]===69&&a[10]===66&&a[11]===80)return 'image/webp';
+  if(esHeic(bytes))return 'image/heic';
   return tipo||(/\.jpe?g$/i.test(nombre)?'image/jpeg':/\.png$/i.test(nombre)?'image/png':/\.webp$/i.test(nombre)?'image/webp':/\.heic$/i.test(nombre)?'image/heic':/\.mp4$/i.test(nombre)?'video/mp4':'application/octet-stream');
 }
 async function copiarSeleccion(f){
@@ -216,15 +229,20 @@ async function copiarSeleccion(f){
   let bytes;
   try{bytes=await leerBytes(f);}catch(e){if(typeof f.arrayBuffer!=='function')throw e;bytes=await f.arrayBuffer();}
   if(!bytes?.byteLength)throw new Error('El archivo está vacío.');
+  if(esHeic(bytes)){
+    const nombre=(f.name||'foto').replace(/\.[^.]*$/,'')+'.jpg',op={type:'image/jpeg',lastModified:f.lastModified||Date.now()};
+    try{const img=new File([bytes],nombre,{type:'image/heic'});return new File([await new Promise(async(ok,no)=>{try{(await Lector.abrir(img)).toBlob(b=>b?ok(b):no(new Error('vacía')),'image/jpeg',.92);}catch(e){no(e);}})],nombre,op);}
+    catch{return new File([await heicAJpeg(bytes)],nombre,op);}
+  }
   return new File([bytes],f.name||'foto.jpg',{type:tipoBytes(bytes,f.type,f.name),lastModified:f.lastModified||Date.now()});
 }
 const elegir = (op = {}) => new Promise((ok) => {
   const i=document.createElement('input');i.type='file';i.accept=op.acepta||'image/*';i.multiple=!!op.varias;if(op.camara)i.capture='environment';i.hidden=true;document.body.append(i);
   let enCurso=false;
   i.onchange=async()=>{
-    if(enCurso)return;enCurso=true;const l=[...i.files],archivos=[];let fallas=0;
-    for(const f of l){try{archivos.push(await copiarSeleccion(f));}catch{fallas++;}}
-    i.remove();if(fallas)toast(fallas+' archivo(s) no se pudieron abrir. Elegilos nuevamente desde Galería o Archivos.');ok(archivos);
+    if(enCurso)return;enCurso=true;const l=[...i.files],archivos=[];let fallas=0,motivo='';
+    for(const f of l){try{archivos.push(await copiarSeleccion(f));}catch(e){fallas++;motivo=e.message;}}
+    i.remove();if(fallas)toast(fallas+' foto(s) no se pudieron abrir: '+motivo+' Probá con una captura de pantalla de esa foto.');ok(archivos);
   };
   i.oncancel=()=>{if(!enCurso){i.remove();ok([]);}};i.click();
 });
@@ -648,10 +666,10 @@ function pCliente(c0) {
     if(leyendoCedula)return;const btn=ev.currentTarget,fs=await elegir({varias:true});if(!fs.length)return;
     leyendoCedula=true;sucio=true;$('#gu').disabled=true;
     await ocupado(btn, 'Leyendo…', async (di) => {
-      const hay=[];choque.length=0;let mal=0,sinClasificar=0;
+      const hay=[];choque.length=0;let mal=0,sinClasificar=0,motivoMal='';
       for (let k = 0; k < fs.length; k++) {
         let r = null;
-        try { r = await Lector.analizar(fs[k], (t) => di(`Captura ${k + 1} de ${fs.length}: ${t}`)); } catch (e) { mal++; }
+        try { r = await Lector.analizar(fs[k], (t) => di(`Captura ${k + 1} de ${fs.length}: ${t}`)); } catch (e) { mal++; motivoMal = e.message; }
         if (!$('#ce')) return;
         if (r?.clase === 'contactos') {
           const nn=guardarRefs(r.contactos);hay.push(`${nn} referencias nuevas`); continue;
@@ -670,7 +688,7 @@ function pCliente(c0) {
       }
       await Lector.cerrar(); revC(); dib();
       if (!$('#rec-pend').hidden && !D.caras[creado?.id] && !pend.some(p=>['rostro','rostro_cedula','rostro_cedula_elegido'].includes(p.tipo)) && pend.some(p=>p.tipo==='cedula_frente')) await recortarPend();
-      $('#res').innerHTML='<div class="aviso '+(choque.length||mal||sinClasificar?'':'ver')+'">'+(hay.length?'<b>Encontré: '+esc([...new Set(hay)].join(', '))+'.</b> Revisá los datos antes de guardar.':'Las fotos están seleccionadas; no pude identificar datos automáticamente.')+(sinClasificar?'<br>'+sinClasificar+' foto(s) sin clasificar. Tocá cada imagen y seleccioná cédula frente, reverso, rostro, moto o casco.':'')+(!V('#n').value.trim()||!V('#ce').value.trim()?'<br>Falta nombre o cédula: usá el botón correspondiente para intentar leerla.':'')+choque.map(x=>'<br>'+esc(x)).join('')+(mal?'<br>'+mal+' lectura(s) fallaron.':'')+'</div>';
+      $('#res').innerHTML='<div class="aviso '+(choque.length||mal||sinClasificar?'':'ver')+'">'+(hay.length?'<b>Encontré: '+esc([...new Set(hay)].join(', '))+'.</b> Revisá los datos antes de guardar.':'Las fotos están seleccionadas; no pude identificar datos automáticamente.')+(sinClasificar?'<br>'+sinClasificar+' foto(s) sin clasificar. Tocá cada imagen y seleccioná cédula frente, reverso, rostro, moto o casco.':'')+(!V('#n').value.trim()||!V('#ce').value.trim()?'<br>Falta nombre o cédula: usá el botón correspondiente para intentar leerla.':'')+choque.map(x=>'<br>'+esc(x)).join('')+(mal?'<br>'+mal+' lectura(s) fallaron: '+esc(motivoMal):'')+'</div>';
     });
     await Lector.cerrar();leyendoCedula=false;if($('#gu'))$('#gu').disabled=false;
   };
