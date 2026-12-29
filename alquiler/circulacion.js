@@ -20,16 +20,27 @@ const Circulacion = (() => {
   const patron = new RegExp('(?:^|[ \\t:;])(' + etiquetas.map(([,p]) => '(?:'+p+')').join('|') + ')(?=[:. \\t/=-]|$)', 'g');
   const clave = s => etiquetas.find(([,p]) => new RegExp('^(?:'+p+')$').test(s))?.[0];
   const esEtiqueta = s => etiquetas.some(([,p]) => new RegExp('^(?:'+p+')(?:[ \\t:.-]|$)').test(s));
+  const MARCAS='YAMAHA,HONDA,SUZUKI,BAJAJ,GENESIS,SERPENTO,HERO,KTM,KAWASAKI,TVS,YUMBO,FREEDOM,AKT,LONCIN,HAOJUE,RAYBAR,DAYUN,LIFAN,KEEWAY,BENELLI,VENTO,ITALIKA,APACHE,PULSAR,DUCATI,VESPA,PIAGGIO,TOYOTA,NISSAN,HYUNDAI,KIA,MITSUBISHI,ISUZU,FORD,CHEVROLET,MAZDA,SUBARU,VOLKSWAGEN,JEEP,DAIHATSU,GEELY,CHERY,GREAT WALL'.split(',');
+  const COLORES='AZUL,ROJO,NEGRO,BLANCO,GRIS,VERDE,AMARILLO,PLATEADO,PLATA,NARANJA,ANARANJADO,CAFE,BEIGE,DORADO,CELESTE,VINO,MORADO,ROSADO,METALICO,MATE,OSCURO,CLARO,PERLA,CON,Y'.split(',');
+  const dist=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(q[j-1]+1,p[j]+1,p[j-1]+(a[i-1]!==b[j-1]));p=q;}return p[b.length];};
+  // Palabra conocida aunque el sello tape la primera letra
+  const conocida=(w,lista)=>{if(lista.includes(w))return w;if(w.length<4)return '';const a=lista.filter(x=>x.length>=4&&dist(w,x)<=1);return a.length===1?a[0]:'';};
+  function color(s){
+    const w=s.replace(/[^A-Z ]/g,' ').split(/\s+/).filter(Boolean),out=[];
+    for(const x of w){let c=conocida(x,COLORES);if(!c&&x.length>=2&&x.length<=5&&!out.length){const a=COLORES.filter(y=>y.endsWith(x)&&y.length-x.length<=2);if(a.length===1)c=a[0];}if(c&&!out.includes(c))out.push(c);}
+    const r=out.join(' ').replace(/^(?:CON|Y)\b\s*|\s*\b(?:CON|Y)$/g,'');return /^(?:METALICO|MATE|OSCURO|CLARO|PERLA)?$/.test(r)?'':r;
+  }
   function validar(k, s) {
     s=String(s||'').replace(/^[\s:;.=#-]+|[\s:;.=#-]+$/g,'').replace(/\s+/g,' ').trim();
     if(!s || s.length>90 || /REPUBLICA|NICARAGUA|POLICIA|PROPIETARIO|CEDULA|DOMICILIO|CONTRATO/.test(s))return '';
-    if(k==='placa'){const m=s.match(/^([A-Z]{1,3})[ -]?(\d{3,7})$/); return m ? m[1]+' '+m[2] : '';}
+    if(k==='placa'){s=s.replace(/^J\s?[1L!](?=\s)/,'JI');const m=s.match(/^([A-Z]{1,3})[ -]?(\d{3,7})$/); return m ? m[1].replace(/^JL$/,'JI')+' '+m[2] : '';}
     if(k==='anio'){const m=s.match(/^(19\d{2}|20\d{2})$/);return m && +m[1]<=new Date().getFullYear()+2 ? m[1]:'';}
-    if(k==='chasis'||k==='motor'||k==='numero'){const v=s.replace(/\s/g,'');return /^[A-Z0-9-]{4,35}$/.test(v)&&/\d/.test(v)?v:'';}
+    if(k==='chasis'||k==='motor'||k==='numero'){const v=s.replace(/\s/g,'');return /^[A-Z0-9-]{4,35}$/.test(v)&&/\d/.test(v)&&(k!=='chasis'||v.length>=8)&&(k!=='motor'||v.length>=5)?v:'';}
     if(k==='cilindraje'){const m=s.match(/^(\d{2,5})(?:\s*(?:CC|CM3|CM³))?$/);return m ? m[1]+' cc':'';}
     if(k==='marca')return /^[A-Z][A-Z0-9 .-]{1,34}$/.test(s)?s:'';
     if(k==='modelo')return /^[A-Z0-9][A-Z0-9 .\-/]{0,49}$/.test(s)?s:'';
-    if(k==='color'||k==='clase')return /^[A-Z][A-Z0-9 ./-]{1,49}$/.test(s)?s:'';
+    if(k==='color')return color(s)||(/^[A-Z]{4,}(?: [A-Z]{3,})*$/.test(s)&&!/METAL/.test(s)?s:'');
+    if(k==='clase')return /^[A-Z][A-Z0-9 ./-]{1,49}$/.test(s)?s:'';
     return '';
   }
   function texto(txt) {
@@ -44,6 +55,17 @@ const Circulacion = (() => {
         if(v&&!r[k])r[k]=v;
       }
     }
+    // Tarjeta actual: «MOTOCICLETA,YAMAHA,YD110-D» viene en un renglón sin rótulos
+    for(const l of lineas){
+      const m=l.match(/(MOTOCICLETA|MOTONETA|AUTOMOVIL|CAMIONETA|CAMION|MICROBUS|CUADRICICLO|TRICICLO)[\s,.;:]*(.+)$/);
+      if(m){
+        const p=m[2].split(/[,;]+|\.(?=\s)/).map(x=>x.trim()).filter(Boolean);let ma='',mo='';
+        if(p.length>=2){ma=conocida(p[0],MARCAS)||validar('marca',p[0]);mo=validar('modelo',p.slice(1).join(' '));}
+        else{const w=p[0]?.split(' ')||[];ma=conocida(w[0]||'',MARCAS);if(ma)mo=validar('modelo',w.slice(1).join(' '));}
+        if(!r.clase)r.clase=m[1];if(ma&&!r.marca)r.marca=ma;if(mo&&/\d|^[A-Z]{3,}/.test(mo)&&!r.modelo)r.modelo=mo;
+      }
+      if(!r.color&&/METALIC|^\W*.?C?OLO/.test(l)){const c=color(l.replace(/EMISI.*$/,'').replace(/^.*?COLO[RP]?/,''));if(c)r.color=c;}
+    }
     const encabezado=/CIRCULACION|REGISTRO VEHICULAR|REGISTRO DE VEHICULOS/.test(limpiar(txt));
     // Solo una placa sola en su renglón, en un documento con otros datos vehiculares.
     if(!r.placa&&encabezado&&(r.marca||r.modelo||r.chasis)){
@@ -55,9 +77,11 @@ const Circulacion = (() => {
   function combinar(rs) {
     // Omitir lecturas dudosas/conflictivas: nunca adivinar letras ni números.
     const validas=rs.filter(r=>r.puntos>=3||(r.encabezado&&r.puntos>=1)).sort((a,b)=>b.puntos-a.puntos);
+    // Un chasis correcto trae 17 signos; si alguna lectura lo cumple, las demás no compiten
+    const esVin=v=>/^[A-HJ-NPR-Z0-9]{17}$/.test(v),hayVin=validas.some(r=>esVin(r.datos.chasis||''));
     const datos={},dudas=[];
     for(const k of ['placa','marca','modelo',...Object.keys(campos)]){
-      const cuenta=new Map();for(const r of validas)if(r.datos[k])cuenta.set(r.datos[k],(cuenta.get(r.datos[k])||0)+1);
+      const cuenta=new Map();for(const r of validas)if(r.datos[k]&&!(k==='chasis'&&hayVin&&!esVin(r.datos[k])))cuenta.set(r.datos[k],(cuenta.get(r.datos[k])||0)+1);
       const a=[...cuenta].sort((x,y)=>y[1]-x[1]);
       if(a.length===1||a.length>1&&a[0][1]>a[1][1])datos[k]=a[0][0];
       else if(a.length>1)dudas.push(k);
@@ -69,6 +93,18 @@ const Circulacion = (() => {
     let mejor=null,angulo=0;
     const rs=[];
     try{
+      // Primero la tarjeta verde sola, recortada y derecha
+      const tj=Lector.tarjeta(cv,'verde');
+      if(tj){
+        const az=Lector.parejo(Lector.canal(tj,2)),vs=[];
+        for(const g of [0,180]){
+          for(const [b,psm] of [[az,11],[az,6],[tj,11],[tj,6],[Lector.parejo(tj),11]]){
+            aviso('Leyendo circulación…');vs.push(texto(await Lector.leer(g?Lector.girar(b,g):b,psm)));
+            if(vs.length===1&&!vs[0].puntos)break;
+          }
+          const c=combinar(vs);if(c.datos.placa&&(c.datos.marca||c.datos.chasis))return c;vs.length=0;
+        }
+      }
       // Probar las cuatro orientaciones hasta encontrar campos suficientes; mantener la foto original guardada.
       for(const g of [0,90,270,180]){
         aviso('Leyendo circulación…');

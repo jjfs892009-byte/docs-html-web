@@ -45,7 +45,7 @@ const Lector = {
     // Frente: renglones en mayúsculas; el primero son los nombres y el segundo los apellidos
     const solo = L.map((x) => x.replace(/^[^A-ZÑÁÉÍÓÚ]+|[^A-ZÑÁÉÍÓÚ]+$/g, '').replace(/^([A-ZÑ]\s+)+|(\s+[A-ZÑ])+$/g, ''));
     const orig = String(txt || '').split('\n').map((x) => x.trim()).filter(Boolean);
-    const caps = solo.map((x, i) => ({ x, i })).filter(({ x, i }) => /^[A-ZÑÁÉÍÓÚÜ]{3,}( [A-ZÑÁÉÍÓÚÜ]{2,})*$/.test(x) && x.length >= 4 && !this.municipio(x) && (orig[i].match(/[a-z]/g) || []).length < 2 && !/REP[UÚ]|PUBLICA|NICAR|NOMBRE|APELLI|FECHA|LUGAR|SEXO|FIRMA|C[EÉ]DULA|IDENTI|RESIDEN|DOMICI|CONSEJO|SUPREM|ELECTORAL|EMISI|EXPIR|DIRECTOR|GENERAL/.test(x));
+    const caps = solo.map((x, i) => ({ x, i })).filter(({ x, i }) => /^[A-ZÑÁÉÍÓÚÜ]{3,}( [A-ZÑÁÉÍÓÚÜ]{2,})*$/.test(x) && x.length >= 4 && !this.municipio(x) && (orig[i].match(/[a-z]/g) || []).length < 2 && !/REP[UÚ]|PUBLICA|NICAR|NOMBRE|APEL[LI1]{1,3}DO|FECHA|LUGAR|SEXO|FIRMA|C[EÉ]DULA|IDENTI|RESIDEN|DOMICI|CONSEJO|SUPREM|ELECTORAL|EMISI|EXPIR|DIRECTOR|GENERAL/.test(x));
     const fechas = [...T.matchAll(/(\d{2})\s?-\s?(\d{2})\s?-\s*(\d{4})/g)].map((m) => `${m[1]}-${m[2]}-${m[3]}`);
     const docId = /C[EÉ]DULA\s+(?:DE\s+)?IDENTIDAD|CONSEJO\s+SUPREMO\s+ELECTORAL|REPUBLICA\s+DE\s+NICARAGUA|IDNIC/.test(T);
     const frente = docId || /PUBLICA|NICARAG/.test(T) || fechas.length > 0;
@@ -56,23 +56,23 @@ const Lector = {
       // El diseño viejo trae rótulos: manda lo que está debajo de «Nombres» y «Apellidos»
       const bajo = (re) => { const i = L.findIndex((x) => re.test(x)); return i < 0 ? '' : (caps.find((c) => c.i > i && c.i <= i + 2 && c.x.length >= 5) || {}).x || ''; };
       const enLinea = re => { const m=L.map(x=>x.match(re)).find(Boolean);return m&&/^[A-ZÑÁÉÍÓÚÜ]+(?: [A-ZÑÁÉÍÓÚÜ]+)*$/.test(m[1].trim())?m[1].trim():''; };
-      const bn = enLinea(/^NOMBRES?\s*[:.-]\s*(.+)$/)||bajo(/NOMBRES?/), ba = enLinea(/^APELLIDOS?\s*[:.-]\s*(.+)$/)||bajo(/PELLIDO/);
+      const bn = enLinea(/^NOMBRES?\s*[:.-]\s*(.+)$/)||bajo(/NOMBRES?/), ba = enLinea(/^APELLIDOS?\s*[:.-]\s*(.+)$/)||bajo(/^\W*A?PEL[LIÍ1]{1,3}DO|PELLIDO/);
       if (bn && ba && bn !== ba) { r.nombres.push(this.titulo(bn), this.titulo(bn)); r.apellidos.push(this.titulo(ba), this.titulo(ba)); }
       else if (dos.length === 2) { r.nombres.push(this.titulo(dos[0].x)); r.apellidos.push(this.titulo(dos[1].x)); }
     }
     if (rev) {
-      const d = [], iD = docId || /NICARAG|IDENTIDAD/.test(T) ? L.findIndex((x) => /DOMICIL|RESIDENCIA/.test(x)) : -1;
+      const d = [], iD = docId || /NICARAG|IDENTIDAD/.test(T) ? L.findIndex((x) => /DOMICIL/.test(x)) : -1;
       for (const x of L.slice(iD + 1)) {
         if (/</.test(x) || /^[^A-Z]*[0-9A-F]{7,9}[^A-Z]*$/.test(x)) break;
         if (d.length && /MUNICIP|DEPARTAM/.test(x)) break;
         const y = (orig[L.indexOf(x)] || x).replace(/€/g, 'E').split(/\s+/).filter((w) => !/[a-zñáéíóú]/.test(w)).join(' ').toUpperCase().replace(/^[^A-ZÑÁÉÍÓÚ0-9]+/, '').replace(/[^A-ZÑÁÉÍÓÚ0-9.)]+$/, '');
         if (!/[A-ZÑÁÉÍÓÚ]{4,}/.test(y) || y.length < 6) continue;
-        if (/REPUBLICA|NICARAG|IDENTIDAD|SUPREMO|RESIDEN|MUNICIP|DOMICIL|MENSAJE|REENVIAD|AYER|TALLER|FALTO|MANDO/.test(y)) continue;
+        if (/REPUBLICA|NICARAG|IDENTIDAD|SUPREMO|RESIDEN|MUNICIP|DOMICIL|MENSAJE|REENVIAD|AYER|TALLER (?:EL |DE CEL)?LEON|FALTO|MANDO/.test(y)) continue;
         if ((y.match(/[^A-ZÑÁÉÍÓÚ0-9 .,½/()#-]/g) || []).length > 2) continue;
         const o = orig[L.indexOf(x)] || ''; if ((o.match(/[a-z]/g) || []).length > 3) continue;
         const mu = this.municipio(y, true);
         if (mu && d.length) { r.mun = mu; break; }
-        d.push(y.replace(/(^|\s)(?:Y|%|V|Z|1\/2|YA|14)\s?C\b/g, '$1½ C').replace(/(\d)%/g, '$1½').replace(/\b[S5][O0]\s?VRS/g, '50 VRS').replace(/\$\.?/g, 'S.').replace(/^(?!\d+\s+[CV]\s)([0-9A-Z]\s+)+(?=[A-Z]{2})/, '').replace(/(\s+\d)$/, ''));
+        d.push(y.replace(/(^|\s)(?:Y|%|V|Z|1\/2|YA|14)\s?C\b/g, '$1½ C').replace(/(\d)%/g, '$1½').replace(/\b[S5][O0]\s?VRS/g, '50 VRS').replace(/\$\.?/g, 'S.').replace(/(VRS\.?\s+(?:AL\s+)?)5\.?$/, '$1S.').replace(/^(?!\d+\s+[CV]\s)([0-9A-Z]\s+)+(?=[A-Z]{2})/, '').replace(/(\s+\d)$/, ''));
       }
       if (d.length) {
         if (d.length) r.dirs.push(d.slice(0, 4).join(' ').replace(/\s+/g, ' '));
@@ -133,9 +133,16 @@ const Lector = {
     if(typeof FaceDetector!=='function')return false;
     try{const cv=await this.abrir(file),d=new FaceDetector({maxDetectedFaces:2,fastMode:true}),fs=await d.detect(cv);if(fs.length!==1)return false;const b=fs[0].boundingBox;return b.width>=cv.width*.18&&b.height>=cv.height*.18;}catch{return false;}
   },
+  // La circulación verde encima de un contrato u otro papel: manda la tarjeta, no lo que hay detrás
+  async circulacionVerde(cv,file,aviso=()=>{}){
+    const t=this.tarjeta(cv,'verde');if(!t)return null;
+    aviso('Buscando circulación…');
+    for(const g of [0,180]){const q=Circulacion.texto(await this.leer(this.girar(this.parejo(this.canal(t,2)),g),11));if(q.puntos>=5||q.encabezado&&q.puntos>=3){const v=await Circulacion.leer(file,aviso);return {clase:'circulacion',datos:v.datos,dudas:v.dudas};}}
+    return null;
+  },
   async leerVehiculoRapido(file,aviso=()=>{}){
     const cv=await this.abrir(file), escala=Math.max(1,Math.min(2,2200/Math.max(cv.width,cv.height)));
-    let q=null;
+    let q=null;const v0=await this.circulacionVerde(cv,file,aviso);if(v0)return v0;
     for(const g of [0,90,270,180]){aviso('Buscando circulación…');const t=await this.leer(this.girar(cv,g,escala),11);q=this.circulacionTexto(t);if(q)break;}
     if(!q)return null;
     const r=await Circulacion.leer(file,aviso);return {clase:'circulacion',datos:r.datos,dudas:r.dudas};
@@ -193,6 +200,45 @@ const Lector = {
     x.fillStyle = '#ccc'; x.fillRect(0, 0, o.width, o.height);
     x.imageSmoothingQuality = 'high';
     x.translate(o.width / 2, o.height / 2); x.rotate(r); x.scale(esc, esc); x.drawImage(cv, -cv.width / 2, -cv.height / 2);
+    return o;
+  },
+  // Un solo color de la foto: en el azul casi desaparece el sello que tapa letras en la circulación
+  canal(cv, n) {
+    const o = this.lienzo(cv.width, cv.height), x = o.getContext('2d', { willReadFrequently: true }); x.drawImage(cv, 0, 0);
+    const im = x.getImageData(0, 0, o.width, o.height), d = im.data; for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = d[i + n]; x.putImageData(im, 0, 0); return o;
+  },
+  // Busca la tarjeta (cédula celeste o circulación verde) dentro de la foto y la devuelve derecha y grande
+  tarjeta(cv, color) {
+    const E = Math.min(1, 420 / Math.max(cv.width, cv.height)), p = this.lienzo(cv.width * E, cv.height * E), W = p.width, H = p.height, px = p.getContext('2d', { willReadFrequently: true });
+    px.drawImage(cv, 0, 0, W, H);
+    const d = px.getImageData(0, 0, W, H).data; let m = new Uint8Array(W * H);
+    for (let k = 0; k < m.length; k++) {
+      const r = d[k * 4], g = d[k * 4 + 1], b = d[k * 4 + 2];
+      m[k] = color === 'verde' ? +(g > r + 22 && g > b + 6 && g > 70) : +(b > r + 22 && g > r + 8 && b + g > 260);
+    }
+    // Une las letras y los adornos con el fondo de la tarjeta, sin crecer hacia afuera
+    const pasar = (o, v, R) => { let s = o; for (const paso of [1, W]) { const q = new Uint8Array(s.length); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let z = !v; for (let t = -R; t <= R; t++) { const i = paso === 1 ? x + t : x, j = paso === 1 ? y : y + t; if (i >= 0 && j >= 0 && i < W && j < H && !!s[j * W + i] === v) { z = v; break; } } q[y * W + x] = +z; } s = q; } return s; };
+    m = pasar(pasar(pasar(pasar(m, true, 4), false, 4), false, 2), true, 2);
+    let mejor = null;
+    for (let k = 0; k < m.length; k++) if (m[k] === 1) {
+      const pila = [k], pts = []; m[k] = 2;
+      while (pila.length) { const q = pila.pop(), x = q % W, y = (q / W) | 0; pts.push(q); if (x > 0 && m[q - 1] === 1) { m[q - 1] = 2; pila.push(q - 1); } if (x < W - 1 && m[q + 1] === 1) { m[q + 1] = 2; pila.push(q + 1); } if (y > 0 && m[q - W] === 1) { m[q - W] = 2; pila.push(q - W); } if (y < H - 1 && m[q + W] === 1) { m[q + W] = 2; pila.push(q + W); } }
+      if (!mejor || pts.length > mejor.length) mejor = pts;
+    }
+    if (!mejor || mejor.length < W * H * 0.03) return null;
+    // El giro con el que la tarjeta cabe en el cuadro más pequeño
+    let caja = null;
+    for (let a = -45; a < 45; a++) {
+      const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (const q of mejor) { const x = q % W, y = (q / W) | 0, u = x * c + y * s, v = y * c - x * s; if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v; if (v > y1) y1 = v; }
+      const w = x1 - x0 + 1, h = y1 - y0 + 1; if (!caja || w * h < caja.w * caja.h) caja = { a, w, h, u: (x0 + x1) / 2, v: (y0 + y1) / 2, c, s };
+    }
+    const largo = Math.max(caja.w, caja.h), corto = Math.min(caja.w, caja.h);
+    if (mejor.length / (caja.w * caja.h) < 0.6 || largo / corto < 1.2 || largo / corto > 2.1) return null;
+    const cx = (caja.u * caja.c - caja.v * caja.s) / E, cy = (caja.u * caja.s + caja.v * caja.c) / E, w = caja.w / E * 1.05, h = caja.h / E * 1.05, k = Math.min(3, 1700 / Math.max(w, h));
+    let o = this.lienzo(w * k, h * k); const x = o.getContext('2d', { willReadFrequently: true });
+    x.imageSmoothingQuality = 'high'; x.translate(o.width / 2, o.height / 2); x.scale(k, k); x.rotate(-caja.a * Math.PI / 180); x.drawImage(cv, -cx, -cy);
+    if (o.height > o.width) o = this.girar(o, 90);
     return o;
   },
   // Quita sombras y brillos: cada punto se compara con la luz que hay a su alrededor
@@ -262,7 +308,7 @@ const Lector = {
     const fullScale=Math.max(1,Math.min(2,2400/Math.max(cv.width,cv.height)));
     const cropScale=Math.max(1,Math.min(3,2400/Math.max(foto.width,foto.height)));
     const rs=[];
-    let mejor=null;
+    let mejor=null, dirTarjeta='';
     const registrar=(t,base,ang,esc)=>{
       const r=this.datos(t); const item={r,t,base,ang,esc};
       if(r.clase||forzada)rs.push(item);
@@ -273,7 +319,23 @@ const Lector = {
     const lectura=async(base,ang,esc,psm,normalizar=false)=>{
       aviso('Leyendo documento…');const g=this.girar(base,ang,esc),t=await this.leer(normalizar?this.parejo(g):g,psm);return registrar(t,base,ang,esc);
     };
-    const primero=await lectura(cv,0,fullScale,11);
+    if(!forzada){const v=await this.circulacionVerde(cv,file,aviso);if(v)return v;}
+    // Cédula tomada de lejos o inclinada: se lee la tarjeta ya recortada y derecha
+    const tj=this.tarjeta(cv,'azul');
+    if(tj){
+      for(const g of [0,180]){await lectura(tj,g,1,11);await lectura(tj,g,1,6);if(mejor?.r.puntos>=7)break;}
+      if(mejor&&mejor.r.puntos<7){rs.length=0;mejor=null;}
+      // Reverso nuevo: la dirección se lee aparte, sin el código QR de al lado
+      if(mejor?.r.clase==='cedula_reverso'){
+        const b=mejor.ang?this.girar(tj,mejor.ang):tj, z=this.lienzo(b.width*.78,b.height*.43);
+        z.getContext('2d',{willReadFrequently:true}).drawImage(b,-b.width*.22,-b.height*.02);
+        const votos=[];
+        for(const [c,psm] of [[z,6],[z,11],[this.parejo(z),6]]){const t=await this.leer(c,psm),q=this.datos((/DOMICIL/i.test(t)?'':'DOMICILIO\n')+t);if(q.dirs[0]&&q.mun)votos.push(q.dirs[0]);}
+        dirTarjeta=this.mejor(votos);
+      }
+    }
+    const primero=mejor?null:await lectura(cv,0,fullScale,11);
+    if(primero){
     if(!forzada && primero.r.clase==='contrato')return {clase:'contrato',foto:file};
     if(!forzada && this.circulacionTexto(primero.t)&&!primero.r.cedulas.length){const v=await Circulacion.leer(file,aviso);return {clase:'circulacion',datos:v.datos,dudas:v.dudas};}
     // Priorizar una cédula real frente a números aislados. Se mantiene la lectura a color del original.
@@ -311,6 +373,7 @@ const Lector = {
         if(mejor?.r.puntos>=7)break;
       }
     }
+    }
     if(!mejor)return {clase:'',foto:file};
     const clase=forzada||mejor.r.clase;
     // Read further using the strongest view. A card selected manually can still remain unreadable.
@@ -327,7 +390,7 @@ const Lector = {
     todos('dirs').forEach(d=>new Set(d.split(/[^A-ZÑÁÉÍÓÚ]+/).filter(w=>w.length>3)).forEach(w=>cuenta.set(w,(cuenta.get(w)||0)+1)));
     const valor=d=>d.split(/[^A-ZÑÁÉÍÓÚ]+/).filter(w=>w.length>3).reduce((s,w)=>s+(cuenta.get(w)>1?2:-1),0)+(/½|BO|BARRIO|BO./.test(d)?1:0);
     const pistas={cedulas:todos('cedulas'),casi:todos('casi'),mrzA:todos('mrzA'),fechas:[...todos('mrzB'),...todos('nacs')]};
-    const dir=todos('dirs').sort((a,b)=>valor(b)-valor(a)||a.length-b.length)[0]||'';
+    const dir=dirTarjeta||todos('dirs').sort((a,b)=>valor(b)-valor(a)||a.length-b.length)[0]||'';
     const candidatas=[...new Set(todos('candidatas'))], candidato=candidatas.length===1&&todos('candidatas').filter(x=>x===candidatas[0]).length>=2?candidatas[0]:'';
     // Keep the selected image; processing/cropping is just for OCR.
     return {clase,foto:file,cedula:this.unir([pistas]),candidato,pistas,nombre:[nom,ape].filter(Boolean).join(' '),direccion:dir,municipio:this.mejor(todos('mun'))};

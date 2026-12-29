@@ -529,10 +529,10 @@ async function subirPend(pend, cid, aid, di) {
 
 // ---------- Retrato del documento, sin modificar el original ----------
 async function recortarRetrato(fuente) {
-  let original = await Lector.abrir(fuente);
+  let original = await Lector.abrir(fuente); const tarj = Lector.tarjeta(original, 'azul'); if (tarj) original = tarj;
   return new Promise((resolver) => {
-    let resultado = null, cx = .28, cy = .54, zoom = .44, color = 115, luz = 105, contraste = 105;
-    const d = dlg(`<h2>Ajustar foto con la cédula</h2><p class="mut ch">Tocá o arrastrá el cuadro hasta el rostro. Ajustá tamaño, color y luz. Si el original está en blanco y negro, no se inventan colores.</p><div class="recorte-doc"><canvas id="rec-doc" aria-label="Tocá el rostro de la cédula"></canvas></div><label class="c">Tamaño del cuadro<input type="range" id="rec-tam" min="5" max="95" value="44" aria-label="Tamaño del recorte"></label><div class="dos"><label class="c">Color<input type="range" id="rec-color" min="0" max="200" value="115"></label><label class="c">Luz<input type="range" id="rec-luz" min="70" max="145" value="105"></label></div><label class="c">Contraste<input type="range" id="rec-contraste" min="80" max="140" value="105"></label><div class="recorte-prev"><canvas id="rec-prev" width="160" height="160" aria-label="Vista previa del retrato"></canvas><button type="button" class="btn" id="rec-girar">Girar foto 90°</button></div><div class="fila"><button class="btn" data-x>Omitir</button><button class="btn circulando" id="rec-ok">Guardar foto de perfil</button></div>`);
+    let resultado = null, cx = tarj ? .19 : .28, cy = tarj ? .45 : .54, zoom = tarj ? .5 : .44, color = 115, luz = 105, contraste = 105;
+    const d = dlg(`<h2>Ajustar foto con la cédula</h2><p class="mut ch">Tocá o arrastrá el cuadro hasta el rostro. Ajustá tamaño, color y luz. Si el original está en blanco y negro, no se inventan colores.</p><div class="recorte-doc"><canvas id="rec-doc" aria-label="Tocá el rostro de la cédula"></canvas></div><label class="c">Tamaño del cuadro<input type="range" id="rec-tam" min="5" max="95" value="${tarj ? 50 : 44}" aria-label="Tamaño del recorte"></label><div class="dos"><label class="c">Color<input type="range" id="rec-color" min="0" max="200" value="115"></label><label class="c">Luz<input type="range" id="rec-luz" min="70" max="145" value="105"></label></div><label class="c">Contraste<input type="range" id="rec-contraste" min="80" max="140" value="105"></label><div class="recorte-prev"><canvas id="rec-prev" width="160" height="160" aria-label="Vista previa del retrato"></canvas><button type="button" class="btn" id="rec-girar">Girar foto 90°</button></div><div class="fila"><button class="btn" data-x>Omitir</button><button class="btn circulando" id="rec-ok">Guardar foto de perfil</button></div>`);
     const cv = $('#rec-doc', d), prev = $('#rec-prev', d);
     function area() {
       const lado = Math.min(original.width, original.height) * zoom;
@@ -624,10 +624,13 @@ function pCliente(c0) {
   $('#aq').onclick = async (e) => { const b = e.currentTarget; if (!await preguntar('¿Estás en el lugar correcto?', 'Guardá tu ubicación solo si estás físicamente en el domicilio que vas a registrar y el cliente ha confirmado el lugar.', 'Sí, guardar punto')) return; return ocupado(b, 'Buscando…', () => new Promise((ok, no) => navigator.geolocation.getCurrentPosition((p) => { pt = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) }; sucio = true; revP(); toast(`Punto listo (precisión de ${Math.round(p.coords.accuracy)} m). Tocá Guardar cliente.`); ok(); }, () => no(new Error('No se pudo leer tu ubicación. Activá el GPS y dale permiso.')), { enableHighAccuracy: true, timeout: 20000 }))); };
   $('#pe').onclick = () => { const d = dlg(`<h2>Pegar ubicación confirmada</h2><p class="mut">Pegá las coordenadas o el enlace largo del punto que el cliente haya confirmado. La búsqueda de una dirección por sí sola no confirma ese punto.</p><label class="c">Ubicación<input id="pu" placeholder="Latitud, longitud"></label><label class="chk"><input type="checkbox" id="confirmar-punto"><span>Confirmé que corresponde al domicilio.</span></label><p class="err" role="alert"></p><div class="fila"><button class="btn" data-x>Cancelar</button><button class="btn p" id="ok">Guardar</button></div>`); $('#ok', d).onclick = () => { const p = punto($('#pu', d).value); if (!p) { $('.err', d).textContent = 'Ese texto no trae las coordenadas. Copiá los números.'; return; } if (!$('#confirmar-punto', d).checked) { $('.err', d).textContent = 'Confirmá el lugar antes de guardar.'; return; } pt = p; sucio = true; revP(); d.close(); }; };
   // Llena solo lo que está vacío; si algo no coincide con lo escrito, avisa
-  const choque = [], pistasCedula=[];
+  const choque = [], pistasCedula=[]; let nombreReverso='';
   const llenar = (s, v, n) => { const i = V(s); if (!v) return; if (!i.value.trim()) i.value = v; else if (llano(i.value).replace(/[^a-z0-9]/g, '') !== llano(v).replace(/[^a-z0-9]/g, '')) choque.push(`${n}: la captura dice «${v}»`); };
   function aplicarCedula(r){
-    llenar('#n',r.nombre,'Nombre');llenar('#ce',r.cedula,'Cédula');
+    // En el reverso el dedo suele tapar parte del apellido: el nombre del frente manda
+    if(r.clase==='cedula_reverso'){if(!V('#n').value.trim()&&r.nombre){V('#n').value=nombreReverso=r.nombre;}}
+    else{if(r.nombre&&nombreReverso&&V('#n').value===nombreReverso)V('#n').value='';llenar('#n',r.nombre,'Nombre');}
+    llenar('#ce',r.cedula,'Cédula');
     if(r.clase==='cedula_reverso'){llenar('#dc',r.direccion,'Domicilio de cédula');llenar('#mc',r.municipio,'Municipio de cédula');}
     if(r.pistas)pistasCedula.push(r.pistas);
     if(!V('#ce').value.trim())llenar('#ce',Lector.unir(pistasCedula),'Cédula');
@@ -647,11 +650,12 @@ function pCliente(c0) {
     }catch(e){if(res.isConnected)res.textContent='La imagen está seleccionada, pero la lectura falló: '+e.message;}
     finally{await Lector.cerrar();leyendoCedula=false;if(gu.isConnected)gu.disabled=false;}
   }
+  const avisoCirc=d=>'<div class="aviso ver"><b>Datos de la moto: '+esc([d.placa,d.marca,d.modelo].filter(Boolean).join(' '))+'</b><br>'+esc(resumenCirculacion(d))+'<br>Se ponen solos en el alquiler al guardar el cliente. Revisalos con la foto.</div>';
   async function releerCirculacionPend(p){
     if(leyendoCedula)return;leyendoCedula=true;const gu=$('#gu'),res=$('#res');gu.disabled=true;
     try{const r=await Circulacion.leer(p.file,t=>res.textContent=t),d=r.datos,anterior=normalPlaca(datosMoto.placa),nueva=normalPlaca(d.placa);
       if(anterior&&nueva&&anterior!==nueva){p.tipo='otra';res.textContent='La placa es distinta. Revisá que la circulación corresponda a esta moto.';}
-      else{datosMoto={...datosMoto,...d};dudasMoto.push(...r.dudas);res.textContent=Object.keys(d).length?'Datos de circulación encontrados. Revisalos al registrar la moto.':'Foto de circulación lista. Podés completar los datos manualmente.';}
+      else{datosMoto={...datosMoto,...d};dudasMoto.push(...r.dudas);res.innerHTML=Object.keys(d).length?avisoCirc(datosMoto):'Foto de circulación lista. Podés completar los datos manualmente.';}
       dib();
     }catch(e){res.textContent='La circulación está seleccionada; no pude leerla. Podés completar los datos después.';}
     finally{await Lector.cerrar();leyendoCedula=false;if(gu.isConnected)gu.disabled=false;}
@@ -687,8 +691,11 @@ function pCliente(c0) {
         else if(t==='rostro')hay.push('foto personal');
       }
       await Lector.cerrar(); revC(); dib();
+      // Una sola foto sin letras junto a la cédula suele ser la del cliente: se pregunta en vez de dejarla como «Otra»
+      const sueltas=pend.filter(p=>p.tipo==='otra'&&fs.includes(p.file));
+      if(sueltas.length===1&&pend.some(p=>/^cedula/.test(p.tipo))&&!D.caras[creado?.id]&&!pend.some(p=>p.tipo==='rostro')&&await preguntar('¿Es la foto del cliente?','Hay una foto sin texto junto a la cédula. ¿La pongo como foto personal?','Sí, es el cliente','No')){sueltas[0].tipo='rostro';sinClasificar--;hay.push('foto personal');dib();}
       if (!$('#rec-pend').hidden && !D.caras[creado?.id] && !pend.some(p=>['rostro','rostro_cedula','rostro_cedula_elegido'].includes(p.tipo)) && pend.some(p=>p.tipo==='cedula_frente')) await recortarPend();
-      $('#res').innerHTML='<div class="aviso '+(choque.length||mal||sinClasificar?'':'ver')+'">'+(hay.length?'<b>Encontré: '+esc([...new Set(hay)].join(', '))+'.</b> Revisá los datos antes de guardar.':'Las fotos están seleccionadas; no pude identificar datos automáticamente.')+(sinClasificar?'<br>'+sinClasificar+' foto(s) sin clasificar. Tocá cada imagen y seleccioná cédula frente, reverso, rostro, moto o casco.':'')+(!V('#n').value.trim()||!V('#ce').value.trim()?'<br>Falta nombre o cédula: usá el botón correspondiente para intentar leerla.':'')+choque.map(x=>'<br>'+esc(x)).join('')+(mal?'<br>'+mal+' lectura(s) fallaron: '+esc(motivoMal):'')+'</div>';
+      $('#res').innerHTML='<div class="aviso '+(choque.length||mal||sinClasificar?'':'ver')+'">'+(hay.length?'<b>Encontré: '+esc([...new Set(hay)].join(', '))+'.</b> Revisá los datos antes de guardar.':'Las fotos están seleccionadas; no pude identificar datos automáticamente.')+(sinClasificar?'<br>'+sinClasificar+' foto(s) sin clasificar. Tocá cada imagen y seleccioná cédula frente, reverso, rostro, moto o casco.':'')+(!V('#n').value.trim()||!V('#ce').value.trim()?'<br>Falta nombre o cédula: usá el botón correspondiente para intentar leerla.':'')+choque.map(x=>'<br>'+esc(x)).join('')+(Object.keys(datosMoto).length?'<br>Moto: '+esc([datosMoto.placa,datosMoto.marca,datosMoto.modelo,resumenCirculacion(datosMoto)].filter(Boolean).join(' · ')):'')+(mal?'<br>'+mal+' lectura(s) fallaron: '+esc(motivoMal):'')+'</div>';
     });
     await Lector.cerrar();leyendoCedula=false;if($('#gu'))$('#gu').disabled=false;
   };
@@ -926,10 +933,23 @@ function pAlquilar(c, a0) {
   <div class="card"><label class="c">Notas<textarea id="no" rows="2" maxlength="2000">${esc(a.notas)}</textarea></label></div><div class="fijo"><button class="btn p" id="gu">Guardar alquiler</button></div></form>`);
   $('#ti').value = a.tipo;
   const tiposFoto = ['vehiculo_antes', 'circulacion', 'contrato', 'otra'];
-  const dib = bandeja($('#ban'),tiposFoto,pend,p=>{sucio=true;estadoDoc();if(p?.tipo==='circulacion'){
+  const dib = bandeja($('#ban'),tiposFoto,pend,p=>{sucio=true;estadoDoc();if(p?.tipo==='circulacion')llenarCirc(p.file).catch(e=>toast(e.message));});
+  const revisarCirc=(file,usar,accion)=>{
       const actual={placa:$('#pl').value,vehiculo:$('#ve').value,circulacion:datosCirculacion};
-      dialogoCirculacion(p.file,actual,async r=>{$('#pl').value=r.placa;$('#ve').value=r.vehiculo;datosCirculacion=r.datos;placaCirculacion=r.placa;sucio=true;estadoDoc();},'Usar datos de esta foto').catch(e=>toast(e.message));
-    }});
+      dialogoCirculacion(file,actual,async r=>{$('#pl').value=r.placa;$('#ve').value=r.vehiculo;datosCirculacion=r.datos;placaCirculacion=r.placa;sucio=true;usar();estadoDoc();},accion);
+  };
+  // Lee la foto y pone todo en su lugar; solo pregunta si la placa no coincide o no se pudo leer
+  async function llenarCirc(file,usar=()=>{},accion='Usar datos de esta foto'){
+    const st=$('#res-circulacion'),gu=$('#gu');gu.disabled=true;let r;
+    try{r=await Circulacion.leer(file,t=>{if(st.isConnected)st.innerHTML='<div class="aviso" role="status">'+esc(t)+'</div>';});}finally{if(gu.isConnected)gu.disabled=false;}
+    if(!st.isConnected)return;
+    const d=r.datos,prev=normalPlaca($('#pl').value);
+    if(!d.placa||(prev&&prev!==normalPlaca(d.placa))){estadoDoc();return revisarCirc(file,usar,accion);}
+    $('#pl').value=d.placa;const ve=[d.marca,d.modelo].filter(Boolean).join(' ');if(ve)$('#ve').value=ve;
+    if(d.clase)$('#ti').value=/^(MOTO|CUADRI)/.test(d.clase)?'moto':'auto';
+    datosCirculacion={...datosCirculacion,...Object.fromEntries(Object.entries(d).filter(([k])=>k in Circulacion.campos))};placaCirculacion=d.placa;sucio=true;usar();cs();estadoDoc();
+    toast(r.dudas.length?'Datos puestos. Revisá: '+r.dudas.map(k=>Circulacion.campos[k]||k).join(', '):'Datos de la circulación puestos. Revisalos con la foto.');
+  }
   const cs = () => {
     const moto = $('#ti').value === 'moto';
     $('#casco-card').hidden = !moto; $('#cn').hidden = !moto;
@@ -956,11 +976,9 @@ function pAlquilar(c, a0) {
     await Lector.cerrar();sucio=true;dib();estadoDoc();toast(docs?docs+' circulación(es) leída(s). Revisá los datos y tipos de fotos.':'Fotos listas. Tocá cada foto para indicar si es casco, circulación u otra.');});}finally{$('#gu').disabled=false;}};
   $('#foto-circulacion').onclick=async e=>{
     const btn=e.currentTarget,[file]=await elegir();if(!file)return;
-    const actual={placa:$('#pl').value,vehiculo:$('#ve').value,circulacion:datosCirculacion};
-    await ocupado(btn,'Preparando…',()=>dialogoCirculacion(file,actual,async r=>{
-      $('#pl').value=r.placa;$('#ve').value=r.vehiculo;datosCirculacion=r.datos;placaCirculacion=r.placa;
+    await ocupado(btn,'Leyendo…',()=>llenarCirc(file,()=>{
       for(let i=pend.length-1;i>=0;i--)if(pend[i].tipo==='circulacion')pend.splice(i,1);
-      pend.push({file,tipo:'circulacion'});sucio=true;dib();estadoDoc();
+      pend.push({file,tipo:'circulacion'});dib();
     },'Usar datos y foto'));
   };
   $('#pl').onchange = (e) => { const x = veh.find((y) => y.tipo === $('#ti').value && y.placa === e.target.value); if (x && !$('#ve').value) $('#ve').value = x.vehiculo; };
