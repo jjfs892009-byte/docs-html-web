@@ -236,7 +236,7 @@ async function copiarSeleccion(f){
   }
   return new File([bytes],f.name||'foto.jpg',{type:tipoBytes(bytes,f.type,f.name),lastModified:f.lastModified||Date.now()});
 }
-const elegir = (op = {}) => new Promise((ok) => {
+const elegirUna = (op = {}) => new Promise((ok) => {
   const i=document.createElement('input');i.type='file';i.accept=op.acepta||'image/*';i.multiple=!!op.varias;if(op.camara)i.capture='environment';i.hidden=true;document.body.append(i);
   let enCurso=false;
   i.onchange=async()=>{
@@ -246,6 +246,26 @@ const elegir = (op = {}) => new Promise((ok) => {
   };
   i.oncancel=()=>{if(!enCurso){i.remove();ok([]);}};i.click();
 });
+// La cámara de Android entrega una sola foto cada vez: se deja seguir tomando hasta tocar «Listo»
+async function elegir(op = {}) {
+  const fs = await elegirUna(op); if (!op.varias || fs.length !== 1) return fs;
+  return new Promise((ok) => {
+    const d = dlg(`<h2 id="va-t"></h2><div class="fotos" id="va-f"></div><p class="mut ch">Podés seguir tomando fotos antes de terminar.</p><button class="btn p" id="va-otra">Tomar o agregar otra</button><button class="btn" id="va-ok" style="margin-top:8px">Listo</button>`);
+    let puestas = 0, urls = [];
+    const pintar = () => {
+      $('#va-t', d).textContent = fs.length + (fs.length === 1 ? ' foto lista' : ' fotos listas'); $('#va-ok', d).textContent = fs.length === 1 ? 'Listo, solo esta' : `Listo, usar las ${fs.length}`;
+      for (; puestas < fs.length; puestas++) {
+        const f = fs[puestas], c = document.createElement('div'); c.className = 'fo'; $('#va-f', d).append(c);
+        if (f.type.startsWith('video/')) { const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'metadata'; urls.push(v.src = URL.createObjectURL(f)); c.append(v); }
+        else Lector.miniatura(f).then((u) => { const im = document.createElement('img'); im.alt = 'Foto'; im.src = u; c.append(im); }).catch(() => { c.textContent = 'Foto'; });
+      }
+    };
+    $('#va-otra', d).onclick = async (e) => { const b = e.currentTarget; b.disabled = $('#va-ok', d).disabled = true; try { fs.push(...await elegirUna(op)); } finally { b.disabled = $('#va-ok', d).disabled = false; } pintar(); };
+    $('#va-ok', d).onclick = () => d.close();
+    d.addEventListener('close', () => { urls.forEach((u) => URL.revokeObjectURL(u)); ok(fs); });
+    pintar();
+  });
+}
 
 // ---------- Pantallas ----------
 const esInicio = h => /^#?\/?$/.test(h || '');
