@@ -323,6 +323,7 @@ async function ver() {
   }
   if (a === 'contratos') return pContratos();
   if (a === 'importar') return pImportar();
+  if (a === 'difusion') return pDifusion();
   if (a === 'c' && cli(id)) return x === 'editar' ? pCliente(cli(id)) : x === 'alquilar' ? pAlquilar(cli(id), null) : pFicha(cli(id), v);
   if (a === 'a' && alq(id)) return x === 'editar' ? pAlquilar(cli(alq(id).cliente_id), alq(id)) : pAlquiler(alq(id), v);
   pInicio(v, true);
@@ -356,7 +357,8 @@ const numeroEtiqueta = c => numeroCliente(c) != null ? 'N.º ' + numeroCliente(c
 function pInicio(v, volver = false) {
   const act = D.alq.filter((a) => !a.devuelto).sort((a, b) => new Date(a.regreso) - new Date(b.regreso)), at = act.filter(tarde);
   pinta('Alquiler El Leones', `<div class="busca">${ic('lupa')}<input type="search" id="q" placeholder="N.º, nombre, cédula, teléfono, placa…" aria-label="Buscar" value="${esc(busca)}"></div>
-    <div class="tabs estado" id="estado-tabs"><button data-f="calle"><b>${act.length}</b>En la calle</button><button data-f="tarde" class="${at.length ? 'mal' : ''}"><b>${at.length}</b>Atrasadas</button><button data-f="cli"><b>${D.cli.length}</b>Clientes</button><button class="no-alquilar-tab" data-f="bloqueados"><b>${D.cli.filter(c => riesgoDe(c).riesgo === 'no_alquilar').length}</b>No alquilar</button></div><div class="syncbar"><span class="mut ch">Actualizado ${new Date(D.ultimaCarga).toLocaleTimeString('es-NI', {hour:'numeric',minute:'2-digit'})}</span><button type="button" id="act" class="btn sync-btn">${ic('sync')}Actualizar</button></div>${D.dueno ? '' : '<p class="mut ch" style="margin:0 0 8px">Trabajador · podés registrar y editar clientes, documentos y alquileres.</p>'}${descargaApp()}${D.dueno ? `<button class="btn" id="sol-pol" style="margin-bottom:10px">${ic('doc')}Solicitudes policiales</button>` : ''}<div class="tabs" id="veh-tabs" aria-label="Tipo de vehículo">${[["todos","Todos"],["moto","Motos"],["auto","Autos"]].map(([k, l]) => `<button type="button" data-tipo="${k}"><b></b>${l}</button>`).join("")}</div><div id="li"></div><button class="btn p mas" id="nu">${ic('mas')}Cliente</button>`, false, `${D.dueno ? `<button id="eq" aria-label="Quién puede entrar">${ic('gente')}</button>` : ''}<button id="sal" aria-label="Cerrar sesión">${ic('salir')}</button>`);
+    <div class="tabs estado" id="estado-tabs"><button data-f="calle"><b>${act.length}</b>En la calle</button><button data-f="tarde" class="${at.length ? 'mal' : ''}"><b>${at.length}</b>Atrasadas</button><button data-f="cli"><b>${D.cli.length}</b>Clientes</button><button class="no-alquilar-tab" data-f="bloqueados"><b>${D.cli.filter(c => riesgoDe(c).riesgo === 'no_alquilar').length}</b>No alquilar</button></div><div class="syncbar"><span class="mut ch">Actualizado ${new Date(D.ultimaCarga).toLocaleTimeString('es-NI', {hour:'numeric',minute:'2-digit'})}</span><button type="button" id="act" class="btn sync-btn">${ic('sync')}Actualizar</button></div>${D.dueno ? '' : '<p class="mut ch" style="margin:0 0 8px">Trabajador · podés registrar y editar clientes, documentos y alquileres.</p>'}${descargaApp()}${D.dueno ? `<button class="btn" id="sol-pol" style="margin-bottom:10px">${ic('doc')}Solicitudes policiales</button>` : ''}<div class="tabs" id="veh-tabs" aria-label="Tipo de vehículo">${[["todos","Todos"],["moto","Motos"],["auto","Autos"]].map(([k, l]) => `<button type="button" data-tipo="${k}"><b></b>${l}</button>`).join("")}</div><div id="li"></div><button class="btn p mas" id="nu">${ic('mas')}Cliente</button>`, false, `<button id="prom" aria-label="Escribir a todos">${ic('chat')}</button>${D.dueno ? `<button id="eq" aria-label="Quién puede entrar">${ic('gente')}</button>` : ''}<button id="sal" aria-label="Cerrar sesión">${ic('salir')}</button>`);
+  if ($('#prom')) $('#prom').onclick = () => ir('/difusion');
   if ($('#eq')) $('#eq').onclick = equipo;
   if ($('#sol-pol')) $('#sol-pol').onclick = () => expPanel(true);
   $('#act').onclick = () => sincronizar(true);
@@ -387,6 +389,77 @@ function pInicio(v, volver = false) {
   $('#nu').onclick = () => ir('/nuevo');
   $('#sal').onclick = async () => { if (await preguntar('¿Cerrar sesión?', 'Para volver a entrar vas a necesitar tu contraseña.', 'Cerrar sesión')) { Auth.salir(); ver(); } };
   Promise.allSettled([firmar([...Object.values(D.caras), ...Object.values(D.recortes)], true), cargarPerfiles(Object.entries(D.cedulas).filter(([id]) => !D.caras[id] && !D.recortes[id]).map(([, p]) => p))]).then(() => { if (v === vuelta && $('#li')) { const p = estadoLista(); lista(); reponerLista(p); } });
+}
+
+// ---------- Escribir a todos / promociones ----------
+let promoMsg = '', promoImg = null, promoRefs = true;
+const waNum = (t) => { const d = tel(t); return d.length >= 10 && d.length <= 15 ? d : ''; };
+function destinatarios(incluirRefs) {
+  const map = new Map();
+  for (const c of ordenarClientes(D.cli)) {
+    if (riesgoDe(c).riesgo === 'no_alquilar') continue; // los "No alquilar" no reciben ofertas
+    const t = waNum(c.telefono);
+    if (t && !map.has(t)) map.set(t, c.nombre || 'Cliente');
+    if (incluirRefs) for (const r of (c.referencias || [])) {
+      const rt = waNum(r.telefono);
+      if (rt && !map.has(rt)) map.set(rt, (r.nombre || 'Referencia') + (c.nombre ? ' · ref. de ' + c.nombre : ''));
+    }
+  }
+  return [...map.entries()].map(([telefono, nombre]) => ({ telefono, nombre }));
+}
+async function copiar(t) {
+  if (!t) return;
+  try { await navigator.clipboard.writeText(t); toast('Copiado'); }
+  catch (e) { try { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); toast('Copiado'); } catch (_) { toast('No se pudo copiar'); } }
+}
+const vcardEsc = (s) => String(s || '').replace(/([\\,;])/g, '\\$1').replace(/\n/g, '\\n');
+function vcfDestinatarios(lista) {
+  return lista.map((d, i) => `BEGIN:VCARD\r\nVERSION:3.0\r\nN:;${vcardEsc(d.nombre)};;;\r\nFN:${vcardEsc(d.nombre || 'Cliente ' + (i + 1))}\r\nTEL;TYPE=CELL:+${d.telefono}\r\nEND:VCARD`).join('\r\n');
+}
+function pDifusion() {
+  pinta('Escribir a todos', `
+    <p class="mut">Mandales una promoción u oferta a tus clientes del alquiler. Escribí el mensaje, y si querés agregá una imagen. <b>No se incluye</b> a los marcados «No alquilar», ni sus números de referencia.</p>
+    <div class="card">
+      <label class="c">Mensaje<textarea id="pm" rows="4" maxlength="1000" placeholder="Hola, en El Leones tenemos estas ofertas…">${esc(promoMsg)}</textarea></label>
+      <label class="chk"><input type="checkbox" id="pr" ${promoRefs ? 'checked' : ''}><span>Incluir también los números de referencia</span></label>
+      <div id="pimg"></div>
+      <button type="button" class="btn" id="pfoto">${ic('cam')}Agregar imagen (opcional)</button>
+      <input type="file" id="pfile" accept="image/*" hidden>
+    </div>
+    <div class="syncbar"><span class="mut ch" id="pcount"></span></div>
+    <button class="btn p" id="penviar">${ic('chat')}Enviar por WhatsApp</button>
+    <div class="fila" style="margin-top:8px"><button class="btn" id="pcopia">${ic('doc')}Copiar números</button><button class="btn" id="pvcf">${ic('doc')}Descargar contactos</button></div>
+    <p class="mut ch" style="margin-top:10px">Para mandarlo a todos de una: tocá <b>Copiar números</b> o <b>Descargar contactos</b>, y en WhatsApp creá una <b>lista de difusión</b> con ellos. Abajo también podés escribirle a cada uno por separado.</p>
+    <div id="plist" style="margin-top:8px"></div>
+  `);
+  const pintarImg = () => {
+    const box = $('#pimg');
+    if (promoImg) { const u = URL.createObjectURL(promoImg); box.innerHTML = `<div class="fila" style="align-items:center;margin:8px 0"><img src="${u}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:8px"><button type="button" class="btn" id="pquita">Quitar imagen</button></div>`; $('#pquita').onclick = () => { promoImg = null; pintarImg(); }; }
+    else box.innerHTML = '';
+  };
+  const refrescar = () => {
+    const l = destinatarios(promoRefs);
+    $('#pcount').textContent = l.length + (l.length === 1 ? ' destinatario' : ' destinatarios');
+    $('#plist').innerHTML = l.map((d) => `<button class="it" data-wa="${d.telefono}"><span><b>${esc(d.nombre)}</b><small>${esc(telV(d.telefono))}</small></span>${ic('chat')}</button>`).join('') || '<p class="vac">No hay números guardados todavía.</p>';
+  };
+  pintarImg(); refrescar();
+  $('#pm').oninput = (e) => { promoMsg = e.target.value; };
+  $('#pr').onchange = (e) => { promoRefs = e.target.checked; refrescar(); };
+  $('#pfoto').onclick = () => $('#pfile').click();
+  $('#pfile').onchange = (e) => { const f = e.target.files[0]; if (f) { promoImg = f; pintarImg(); } e.target.value = ''; };
+  $('#pcopia').onclick = () => { const l = destinatarios(promoRefs); if (!l.length) return toast('No hay números'); copiar(l.map((d) => '+' + d.telefono).join(', ')); };
+  $('#pvcf').onclick = () => { const l = destinatarios(promoRefs); if (!l.length) return toast('No hay números'); const blob = new Blob([vcfDestinatarios(l)], { type: 'text/vcard' }); const file = new File([blob], 'Clientes-Alquiler.vcf', { type: 'text/vcard' }); compartir(file); };
+  $('#penviar').onclick = async (ev) => {
+    const l = destinatarios(promoRefs);
+    if (!l.length) return toast('No hay números a quién escribir');
+    if (promoImg) {
+      try { const f = new File([promoImg], 'promo-' + Date.now() + (promoImg.name.match(/\.\w+$/)?.[0] || '.jpg'), { type: promoImg.type || 'image/jpeg' }); if (promoMsg) await copiar(promoMsg); await compartir(f); toast('Elegí WhatsApp y tu lista de difusión. El texto quedó copiado para pegarlo.'); }
+      catch (e) { toast(e.message || 'No se pudo compartir'); }
+    } else {
+      window.open('https://wa.me/?text=' + encodeURIComponent(promoMsg), '_blank', 'noopener');
+    }
+  };
+  $('#plist').onclick = (e) => { const b = e.target.closest('[data-wa]'); if (b) window.open('https://wa.me/' + b.dataset.wa + (promoMsg ? '?text=' + encodeURIComponent(promoMsg) : ''), '_blank', 'noopener'); };
 }
 
 // ---------- Accesos (solo el dueño) ----------
