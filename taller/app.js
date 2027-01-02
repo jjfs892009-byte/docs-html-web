@@ -165,7 +165,7 @@ function vInicio() {
   const pintarLista = () => {
     const q = S.busca.trim().toLowerCase();
     let base = q ? D.cli : (S.filtro === 'taller' ? D.cli.filter(enTaller) : S.filtro === 'todos' ? D.cli : D.cli.filter((c) => c.estado === S.filtro));
-    if (q) base = base.filter((c) => [c.nombre, c.tel1, c.tel2, c.falla, c.equipo].join(' ').toLowerCase().includes(q));
+    if (q) base = base.filter((c) => [c.nombre, c.tel1, c.tel2, c.falla, c.equipo, c.tecnico].join(' ').toLowerCase().includes(q));
     $$('#tabs button').forEach((b) => b.classList.toggle('on', !q && b.dataset.f === S.filtro));
     $('#li').innerHTML = base.map(fila).join('') || `<p class="vac">${q ? 'Nadie con «' + esc(S.busca) + '».' : S.filtro === 'taller' ? 'No hay equipos en el taller.' : 'Nada por aquí todavía.'}</p>`;
   };
@@ -198,7 +198,7 @@ function menu() {
 
 // ---------- Formulario ----------
 function vForm(c0) {
-  const c = c0 ? { ...c0 } : { nombre: '', tel1: '', tel2: '', equipo: '', falla: '', patron: '', precio: '', estado: 'recibido', especial: false, foto_data: null };
+  const c = c0 ? { ...c0 } : { nombre: '', tel1: '', tel2: '', equipo: '', falla: '', tecnico: LS.get('tl_tecnico') || '', patron: '', precio: '', estado: 'recibido', especial: false, foto_data: null };
   let foto = c.foto_data || null;
   pinta(c0 ? 'Editar cliente' : 'Cliente nuevo', `
     <form id="f">
@@ -208,6 +208,7 @@ function vForm(c0) {
         <div class="dos"><label class="c">Número 1<input id="tel1" type="tel" maxlength="30" autocomplete="off" value="${esc(c.tel1)}"></label><label class="c">Número 2 (referencia)<input id="tel2" type="tel" maxlength="30" autocomplete="off" value="${esc(c.tel2)}"></label></div>
         <label class="c">Equipo (marca y modelo)<input id="equipo" maxlength="80" autocomplete="off" placeholder="Ej: Samsung A15" value="${esc(c.equipo)}"></label>
         <label class="c">Falla del celular<textarea id="falla" rows="2" maxlength="400">${esc(c.falla)}</textarea></label>
+        <label class="c">Técnico que recibió<input id="tecnico" maxlength="60" autocomplete="off" placeholder="Quién recibió el equipo" value="${esc(c.tecnico || '')}"></label>
       </div>
       <div class="card">
         <div class="mut ch" style="margin-bottom:6px">Patrón o contraseña del equipo (opcional)</div>
@@ -242,10 +243,11 @@ function vForm(c0) {
     ev.preventDefault();
     const nombre = $('#nombre').value.trim(); if (!nombre) return toast('Escribí el nombre');
     const b = $('#guardar'); b.disabled = true; b.innerHTML = ic('sync', 'gira') + '<span>Guardando…</span>';
-    const reg = { nombre, tel1: $('#tel1').value.trim(), tel2: $('#tel2').value.trim(), equipo: $('#equipo').value.trim(), falla: $('#falla').value.trim(), patron: $('#patron').value.trim(), precio: $('#precio').value.trim(), adelanto: $('#adelanto').value.trim(), observacion: $('#observacion').value.trim(), estado: $('#estado').value, especial: $('#especial').checked, foto_data: foto, actualizado: new Date().toISOString() };
+    const reg = { nombre, tel1: $('#tel1').value.trim(), tel2: $('#tel2').value.trim(), equipo: $('#equipo').value.trim(), falla: $('#falla').value.trim(), tecnico: $('#tecnico').value.trim(), patron: $('#patron').value.trim(), precio: $('#precio').value.trim(), adelanto: $('#adelanto').value.trim(), observacion: $('#observacion').value.trim(), estado: $('#estado').value, especial: $('#especial').checked, foto_data: foto, actualizado: new Date().toISOString() };
     try {
       const g = c0 ? await tb.cambiar('tl_clientes', c0.id, reg) : await tb.crear('tl_clientes', reg);
       const i = D.cli.findIndex((x) => x.id === g.id); if (i >= 0) D.cli[i] = g; else D.cli.unshift(g);
+      if (reg.tecnico) LS.set('tl_tecnico', reg.tecnico);
       toast('Guardado'); ir('cliente/' + g.id);
     } catch (e) { toast(e.message); b.disabled = false; b.innerHTML = ic('ok') + 'Guardar'; }
   };
@@ -261,6 +263,7 @@ function vFicha(c) {
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><b style="font-size:19px;flex:1">${c.especial ? '⭐ ' : ''}${esc(c.nombre)}</b><span class="et ${e[1]}">${e[0]}</span></div>
       ${c.equipo ? `<div class="ln"><span>Equipo</span><span>${esc(c.equipo)}</span></div>` : ''}
       <div class="ln"><span>Falla</span><span>${esc(c.falla || '—')}</span></div>
+      ${c.tecnico ? `<div class="ln"><span>Recibido por</span><span>${esc(c.tecnico)}</span></div>` : ''}
       ${c.precio ? `<div class="ln"><span>Total del trabajo</span><span>C$ ${esc(c.precio)}</span></div>` : ''}
       ${c.adelanto ? `<div class="ln"><span>Adelanto</span><span>C$ ${esc(c.adelanto)}</span></div>` : ''}
       ${(c.precio || c.adelanto) ? `<div class="ln"><span>Debe</span><span style="color:${debeDe(c) > 0 ? 'var(--rojo)' : 'var(--verde)'}">${debeDe(c) > 0 ? montoV(debeDe(c)) : 'Pagado'}</span></div>` : ''}
