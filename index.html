@@ -143,14 +143,10 @@
   </div>
 
 <script>
-  // ============================================
-  //  CONFIGURACIÓN
-  // ============================================
   const WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzWjdfNpfZLe4OQ9qs8lAMuZQdiPNu1Mh95HFbAGBJh2JH-V9WYgzR0SZCt1u92GFUU/exec';
   const TOKEN_SECRETO = 'Pladejavier.1';
   const INTERVALO_MS = 5000;
 
-  // Parámetros de la URL (?c=...&t=Netflix cuenta 01&de=...)
   const params = new URLSearchParams(location.search);
   const tituloParam = params.get('t');
   if (tituloParam) {
@@ -224,22 +220,27 @@
     setStatus(mensaje || 'Aún no llega el correo de Netflix. Se actualizará solo...', 'warn');
   }
 
-  async function consultar() {
+  let jsonpCounter = 0;
+
+  function consultarJSONP() {
     if (consultando) return;
     consultando = true;
 
-    try {
-      const url = `${WEBAPP_URL}?k=${encodeURIComponent(TOKEN_SECRETO)}&c=${encodeURIComponent(params.get('c') || '')}&_=${Date.now()}`;
-      const resp = await fetch(url, {
-        method: 'GET',
-        cache: 'no-store',
-        credentials: 'omit'
-      });
+    const callbackName = 'netflixCallback_' + (++jsonpCounter) + '_' + Date.now();
 
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      const data = await resp.json();
+    window[callbackName] = function(data) {
+      const script = document.getElementById(callbackName + '_script');
+      if (script) script.remove();
+      delete window[callbackName];
 
-      if (!data.ok) throw new Error(data.error || 'No autorizado');
+      consultando = false;
+
+      if (!data || !data.ok) {
+        elDot.classList.add('off');
+        elLiveText.textContent = 'Error';
+        setStatus('Error del servidor: ' + (data ? data.error : 'desconocido'), 'err');
+        return;
+      }
 
       elDot.classList.remove('off');
       elLiveText.textContent = 'En vivo';
@@ -249,17 +250,40 @@
       } else {
         mostrarEspera(data.mensaje || 'Pide el código en la TV y espera unos segundos...');
       }
-    } catch (err) {
-      console.error(err);
+    };
+
+    const url = `${WEBAPP_URL}?k=${encodeURIComponent(TOKEN_SECRETO)}&c=${encodeURIComponent(params.get('c') || '')}&callback=${callbackName}&_=${Date.now()}`;
+
+    const script = document.createElement('script');
+    script.id = callbackName + '_script';
+    script.src = url;
+
+    script.onerror = function() {
+      const el = document.getElementById(callbackName + '_script');
+      if (el) el.remove();
+      delete window[callbackName];
+      consultando = false;
       elDot.classList.add('off');
       elLiveText.textContent = 'Reintentando';
-      setStatus('Reconectando con el servidor... reintentando automáticamente.', 'err');
-    } finally {
-      consultando = false;
-    }
+      setStatus('No se pudo conectar con el servidor. Reintentando...', 'err');
+    };
+
+    document.body.appendChild(script);
+
+    setTimeout(() => {
+      if (window[callbackName]) {
+        const el = document.getElementById(callbackName + '_script');
+        if (el) el.remove();
+        delete window[callbackName];
+        consultando = false;
+        elDot.classList.add('off');
+        elLiveText.textContent = 'Reintentando';
+        setStatus('Tiempo de espera agotado. Reintentando...', 'err');
+      }
+    }, 10000);
   }
 
-  btnActualizar.addEventListener('click', consultar);
+  btnActualizar.addEventListener('click', consultarJSONP);
 
   btnCopiar.addEventListener('click', async () => {
     if (!codigoActual) return;
@@ -271,8 +295,8 @@
     }
   });
 
-  consultar();
-  setInterval(consultar, INTERVALO_MS);
+  consultarJSONP();
+  setInterval(consultarJSONP, INTERVALO_MS);
   setInterval(actualizarTick, 1000);
 </script>
 </body>
