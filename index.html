@@ -1,163 +1,279 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Documento compartido · ¡Feliz Año Nuevo 2027!</title>
-<meta name="description" content="Te compartieron un documento protegido.">
-<meta property="og:title" content="🥂 Te compartieron un documento">
-<meta property="og:description" content="Toca para verlo. Solo los correos aprobados pueden verlo.">
-<meta name="theme-color" content="#070b1c">
-<link rel="icon" href="icono.png">
-<style>
-*{box-sizing:border-box}
-html{color-scheme:dark}
-html,body{margin:0;min-height:100%;color:#f3ead6;font-family:Roboto,"Google Sans",system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
-body{position:relative;overflow-x:hidden;background:
-  radial-gradient(700px 380px at 50% -8%,#d4af3733,transparent 70%),
-  radial-gradient(560px 420px at 0% 30%,#3a2a6b55,transparent 70%),
-  radial-gradient(560px 420px at 100% 70%,#16337066,transparent 70%),
-  linear-gradient(180deg,#070b1c,#0b1129 55%,#070a18)}
-/* estrellas doradas colgando */
-.stars{position:absolute;top:0;left:0;right:0;margin:0;padding:0 6px;list-style:none;display:flex;justify-content:space-between;height:120px;z-index:4;pointer-events:none;overflow:hidden}
-.stars li{position:relative;flex:none;width:2px;height:var(--h);background:linear-gradient(#d4af3700,#d4af37aa);transform-origin:top center;animation:sway 5s ease-in-out infinite;animation-delay:var(--d)}
-.stars li:after{content:"";position:absolute;left:50%;bottom:-11px;width:var(--s);height:var(--s);transform:translateX(-50%);
-  background:radial-gradient(circle at 40% 35%,#fff6d8,#f2d27a 40%,#b8891e);clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);filter:drop-shadow(0 0 6px #f5d68a)}
-@keyframes sway{0%,100%{transform:rotate(3deg)}50%{transform:rotate(-3deg)}}
-#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
-main{position:relative;z-index:2;max-width:460px;margin:0 auto;padding:96px 16px 30px}
-.card{position:relative;border-radius:28px;padding:26px 22px 22px;text-align:center;
-  background:linear-gradient(180deg,#151b38f2,#0d1228f2);border:1.5px solid #d4af37b3;box-shadow:0 18px 50px #000b,0 0 0 6px #d4af3712,inset 0 1px 0 #ffffff1a}
-.card:before{content:"";position:absolute;inset:8px;border-radius:21px;border:1px solid #d4af3729;pointer-events:none}
-.head{position:relative;width:160px;margin:0 auto}
-.emblem{width:160px;height:122px;display:block}
-.spark{animation:tw 2.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}.s2{animation-delay:.7s}.s3{animation-delay:1.4s}
-@keyframes tw{50%{opacity:.35;transform:scale(.7)}}
-.brand{font:700 30px/1.12 Georgia,"Times New Roman",serif;margin:6px 0 2px;letter-spacing:.3px;
-  background:linear-gradient(180deg,#fff3c4,#f2d27a 45%,#c99a2e);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 2px 14px #d4af3733}
-.year{font:600 13px/1 Georgia,serif;letter-spacing:6px;color:#e9c46a;margin:6px 0 4px}
-.sub{font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#b9c2e6;margin:0 0 16px}
-.rule{display:flex;align-items:center;gap:10px;margin:0 26px 18px;color:#d4af37}
-.rule:before,.rule:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#d4af37aa,transparent)}
-.rule i{font-style:normal;font-size:12px}
-h1{font-size:22px;font-weight:500;margin:0 0 6px;line-height:1.3;color:#fff}
-.from{color:#cfd3e6;font-size:15px;margin:0 0 20px}
-.btn{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:56px;border-radius:100px;font-size:17px;font-weight:700;text-decoration:none;color:#1d1505;
-  background:linear-gradient(180deg,#fbe7a6,#e5bf55 55%,#b8891e);border:1px solid #fff1c4;box-shadow:0 10px 26px #d4af3755,inset 0 1px 0 #ffffffaa}
-.btn svg{width:24px;height:24px;fill:currentColor}
-.btn:after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,#ffffff8c,transparent);animation:shine 3.2s ease-in-out infinite}
-@keyframes shine{0%,55%{left:-60%}100%{left:130%}}
-.btn:active{filter:brightness(.94)}
-.steps{text-align:left;margin:24px 0 0;padding:0;list-style:none;counter-reset:s}
-.steps li{counter-increment:s;display:flex;gap:12px;padding:9px 0;font-size:15px;line-height:1.4;color:#cfd3e6}
-.steps li:before{content:counter(s);flex:none;width:28px;height:28px;margin-top:2px;border-radius:50%;color:#1d1505;font-size:14px;font-weight:700;display:grid;place-items:center;
-  background:radial-gradient(circle at 35% 30%,#ffffffb0 0 2px,transparent 4px),var(--o);box-shadow:0 0 0 1.5px #fff1c466,0 3px 8px #0007}
-.steps li:nth-child(1){--o:linear-gradient(160deg,#fbe7a6,#d4af37)}.steps li:nth-child(2){--o:linear-gradient(160deg,#f1f3f8,#aab2c8)}.steps li:nth-child(3){--o:linear-gradient(160deg,#f5d0b0,#c98b5e)}
-.steps b{color:#fff;font-weight:600}
-.code{margin-top:18px;border:1.5px dashed #d4af3799;border-radius:16px;padding:12px;font-size:13px;color:#cfd3e6}
-.code b{font:600 20px "Roboto Mono",monospace;letter-spacing:4px;color:#f2d27a;display:block;margin-top:4px}
-.banner{position:relative;display:flex;align-items:center;gap:12px;margin:18px 0 0;padding:14px 16px;border-radius:22px;color:#fff;overflow:hidden;
-  background:radial-gradient(circle at 15% 25%,#f5d68a33 0 1.5px,transparent 2.5px) 0 0/26px 26px,linear-gradient(120deg,#1a1f45 0%,#2b2160 50%,#141a3a 100%);
-  border:1px solid #d4af37b3;box-shadow:0 12px 32px #0009}
-.banner .e{font-size:32px;line-height:1;flex:none;animation:bob 2.6s ease-in-out infinite alternate}
-.banner .e+div+.e{animation-delay:-1.3s}
-.banner>div{flex:1;text-align:center}
-.banner b{display:block;font:700 18px Georgia,serif;color:#f2d27a}
-.banner span{display:block;font-size:13px;line-height:1.45;color:#e7e9f5;margin-top:3px}
-@keyframes bob{from{transform:translateY(0) rotate(-5deg)}to{transform:translateY(-4px) rotate(5deg)}}
-.note{font-size:13px;color:#aeb4cc;margin:18px 6px 0;line-height:1.5;text-align:center}
-.lock{display:inline-flex;align-items:center;gap:6px}
-.lock svg{width:16px;height:16px;fill:currentColor}
-.toast{text-align:center;font-size:24px;letter-spacing:12px;margin:14px 0 0;opacity:.95}
-@media (prefers-reduced-motion:reduce){.stars li,.spark,.btn:after,.banner .e{animation:none}#fx{display:none}}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Mis códigos de Netflix</title>
+  <style>
+    :root {
+      --bg: #0b0b0f;
+      --card: #15151e;
+      --border: #262633;
+      --red: #e50914;
+      --gold: #d4af37;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --txt: #f5f5f7;
+      --muted: #8e8e9a;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100vh;
+      background: radial-gradient(circle at top, #1b1b28 0%, var(--bg) 55%);
+      color: var(--txt);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .app {
+      max-width: 460px; margin: 0 auto; padding: 24px 18px 40px;
+      min-height: 100vh; display: flex; flex-direction: column;
+    }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 8px;
+      font-weight: 900; letter-spacing: 1.2px; color: var(--red); font-size: 15px;
+    }
+    .brand span { color: var(--txt); font-weight: 700; letter-spacing: 0; font-size: 13.5px; opacity: .9; }
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #1c1c27; border: 1px solid var(--border);
+      padding: 5px 10px; border-radius: 999px; font-size: 11px; color: var(--muted);
+    }
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+      box-shadow: 0 0 8px var(--green); animation: pulse 1.6s infinite;
+    }
+    .dot.off { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 20px; padding: 26px 20px; text-align: center;
+      box-shadow: 0 18px 50px rgba(0,0,0,.45);
+      margin-bottom: 14px;
+    }
+    h1 { font-size: 20px; margin: 0 0 6px; font-weight: 800; }
+    .subtitle { color: var(--muted); font-size: 13px; line-height: 1.45; margin: 0 0 20px; }
+
+    .code-label {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 2px;
+      color: var(--muted); margin-bottom: 12px;
+    }
+    .code-display {
+      font-family: "SF Mono", Menlo, Consolas, monospace;
+      font-size: 60px; font-weight: 800; letter-spacing: 10px;
+      color: var(--gold); line-height: 1; min-height: 66px;
+      display: flex; align-items: center; justify-content: center;
+      padding-left: 10px; transition: transform .2s ease;
+    }
+    .code-display.waiting {
+      font-size: 18px; letter-spacing: 1px; color: var(--muted);
+      font-family: inherit; font-weight: 600; padding-left: 0;
+    }
+    .code-display.flash { transform: scale(1.06); }
+    .meta { margin-top: 12px; font-size: 12.5px; color: var(--muted); min-height: 18px; }
+    .progress-wrap {
+      height: 4px; background: #242432; border-radius: 99px;
+      margin-top: 14px; overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%; width: 0%; background: var(--gold);
+      border-radius: 99px; transition: width 1s linear;
+    }
+
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    button {
+      border: none; border-radius: 12px; padding: 14px 12px;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+      transition: transform .08s ease, opacity .15s ease;
+    }
+    button:active { transform: scale(.98); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-primary { background: var(--red); color: #fff; }
+    .btn-secondary { background: #232330; color: var(--txt); border: 1px solid var(--border); }
+
+    .status-box {
+      background: rgba(255,255,255,.03); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 14px; font-size: 12.5px;
+      color: var(--muted); text-align: center; line-height: 1.4;
+    }
+    .status-box.good { color: #86efac; border-color: rgba(34,197,94,.25); background: rgba(34,197,94,.06); }
+    .status-box.warn { color: #fcd34d; border-color: rgba(245,158,11,.25); background: rgba(245,158,11,.06); }
+    .status-box.err  { color: #fca5a5; border-color: rgba(239,68,68,.25); background: rgba(239,68,68,.06); }
+
+    .footer-note {
+      margin-top: auto; padding-top: 22px; text-align: center;
+      font-size: 11.5px; color: #666675; line-height: 1.5;
+    }
+  </style>
 </head>
 <body>
-<ul class="stars" aria-hidden="true"><li style="--h:34px;--s:14px;--d:-1.97s"></li><li style="--h:28px;--s:12px;--d:-4.11s"></li><li style="--h:40px;--s:16px;--d:-2.91s"></li><li style="--h:66px;--s:12px;--d:-0.43s"></li><li style="--h:72px;--s:12px;--d:-1.20s"></li><li style="--h:72px;--s:12px;--d:-4.13s"></li><li style="--h:40px;--s:14px;--d:-3.15s"></li><li style="--h:28px;--s:20px;--d:-2.93s"></li><li style="--h:28px;--s:14px;--d:-0.23s"></li><li style="--h:54px;--s:16px;--d:-2.10s"></li><li style="--h:40px;--s:20px;--d:-1.54s"></li><li style="--h:54px;--s:12px;--d:-2.91s"></li><li style="--h:66px;--s:16px;--d:-0.49s"></li></ul>
-<canvas id="fx" aria-hidden="true"></canvas>
-<main>
-  <div class="card">
-    <div class="head"><svg class="emblem" viewBox="0 0 160 122" aria-hidden="true">
-  <defs><linearGradient id="gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#f2d27a"/><stop offset="1" stop-color="#b8891e"/></linearGradient>
-  <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8e1" stop-opacity=".95"/><stop offset="1" stop-color="#f2d27a" stop-opacity=".55"/></linearGradient></defs>
-  <g class="spark"><path d="M80 4l3 9 9 3-9 3-3 9-3-9-9-3 9-3z" fill="url(#gd)"/></g>
-  <g class="spark s2"><path d="M44 16l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#f5d68a"/></g>
-  <g class="spark s3"><path d="M118 14l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#f5d68a"/></g>
-  <circle class="spark s2" cx="62" cy="30" r="1.8" fill="#fff3c4"/><circle class="spark" cx="100" cy="28" r="1.6" fill="#fff3c4"/><circle class="spark s3" cx="30" cy="40" r="1.4" fill="#fff3c4"/><circle class="spark s2" cx="132" cy="40" r="1.4" fill="#fff3c4"/>
-  <g transform="rotate(-16 64 70)"><path d="M50 40h24l-3 22a9 9 0 0 1-18 0z" fill="url(#gl)" stroke="#e9c46a" stroke-width="1.6"/><path d="M52.5 49h19" stroke="#fff3c4" stroke-width="1" opacity=".8"/><circle cx="58" cy="55" r="1.3" fill="#fff"/><circle cx="64" cy="51" r="1" fill="#fff"/><path d="M62 71v18M54 90h16" stroke="#e9c46a" stroke-width="2.4" stroke-linecap="round"/></g>
-  <g transform="rotate(16 96 70)"><path d="M86 40h24l-3 22a9 9 0 0 1-18 0z" fill="url(#gl)" stroke="#e9c46a" stroke-width="1.6"/><path d="M88.5 49h19" stroke="#fff3c4" stroke-width="1" opacity=".8"/><circle cx="96" cy="54" r="1.3" fill="#fff"/><circle cx="101" cy="50" r="1" fill="#fff"/><path d="M98 71v18M90 90h16" stroke="#e9c46a" stroke-width="2.4" stroke-linecap="round"/></g>
-  <text x="80" y="118" text-anchor="middle" font-family="Georgia,serif" font-size="26" font-weight="700" letter-spacing="5" fill="url(#gd)">2027</text>
-</svg></div>
-    <p class="brand">¡Feliz Año Nuevo!</p>
-    <p class="sub">Streaming Nicaragua</p>
-    <div class="rule" aria-hidden="true"><i>✦</i></div>
-    <h1 id="title">Te compartieron un documento</h1>
-    <p class="from" id="from">Toca el botón para verlo.</p>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">NETFLIX <span id="tituloCuenta">Códigos</span></div>
+      <div class="live-pill"><span class="dot" id="liveDot"></span><span id="liveText">En vivo</span></div>
+    </div>
 
-    <a class="btn" id="view" href="ver/">
-      <svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
-      Ver el documento
-    </a>
+    <div class="card">
+      <h1>Mis códigos de Netflix</h1>
+      <p class="subtitle">
+        Pide el código o la actualización de hogar en tu TV o celular y espera aquí.
+        Se actualiza solo cada 5 segundos y muestra siempre el código más reciente.
+      </p>
 
-    <ol class="steps">
-      <li><span>Toca <b>Ver el documento</b>.</span></li>
-      <li><span><b>Inicia sesión</b> o <b>crea tu cuenta</b> con tu correo y una contraseña.</span></li>
-      <li id="step3"><span>Escribe la <b>clave de acceso</b> que te enviaron (o pide acceso al propietario) y listo.</span></li>
-    </ol>
+      <div class="code-label">Código de verificación</div>
+      <div class="code-display waiting" id="codigo">Esperando código...</div>
+      <div class="meta" id="meta"></div>
+      <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+    </div>
 
+    <div class="actions">
+      <button class="btn-primary" id="btnCopiar" disabled>Copiar código</button>
+      <button class="btn-secondary" id="btnActualizar">Actualizar ahora</button>
+    </div>
+
+    <div class="status-box" id="statusBox">Conectando con el buzón...</div>
+
+    <div class="footer-note">
+      No compartas este enlace con personas ajenas a la cuenta.<br>
+      Los códigos expiran automáticamente.
+    </div>
   </div>
 
-  <div class="banner" role="note"><div class="e" aria-hidden="true">🥂</div><div><b>¡Próspero 2027!</b><span>Gracias por acompañarnos este año. Que el 2027 te traiga salud, éxitos y muchas pelis y series.</span></div><div class="e" aria-hidden="true">✨</div></div>
-
-  <p class="note"><span class="lock"><svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>Documento protegido</span><br>Solo las personas aprobadas por el propietario pueden verlo.</p>
-  <p class="toast" aria-hidden="true">🎆🥂🕛🥂🎇</p>
-</main>
 <script>
-(function () {
-  var q = new URLSearchParams(location.search);
-  var code = (q.get('c') || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8);
-  var key = (q.get('k') || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8);
-  var kq = key ? '&k=' + key : '';
-  var title = (q.get('t') || '').slice(0, 80);
-  var from = (q.get('de') || '').slice(0, 60);
-  var $ = function (id) { return document.getElementById(id); };
-  if (title) { $('title').textContent = '«' + title + '»'; document.title = title + ' · ¡Feliz Año Nuevo!'; }
-  if (/^jjfs892009$/i.test(from)) from = 'Javier';
-  if (from) $('from').textContent = from + ' te compartió este documento.';
-  else if (code) $('from').textContent = 'Te compartieron este documento.';
-  if (key) $('step3').innerHTML = '<span>¡Listo! Tu <b>clave de acceso</b> ya viene en este enlace: entras de una vez.</span>';
-  // Enlace de prueba (2 h): se pasa la marca p=1 al visor para que entre solo, sin registrarse.
-  // Antes esta página la perdía y el cliente caía en «Inicia sesión o crea tu cuenta».
-  var trial = q.get('p') === '1' && !!key;
-  if (trial) {
-    $('from').textContent = (from ? from + ' te regaló' : 'Te regalaron') + ' una prueba de 2 horas.';
-    document.querySelector('.steps').innerHTML = '<li><span>Toca <b>Ver el documento</b>.</span></li><li><span>Entras <b>directo</b>, sin registrarte ni escribir clave.</span></li><li><span>A las <b>2 horas</b> se cierra solo.</span></li>';
-  }
-  if (code) { $('view').href = 'ver/?c=' + code + kq + (trial ? '&p=1' : ''); }
-  else { $('title').textContent = 'Documentos protegidos'; $('from').textContent = 'Solo los correos aprobados pueden abrirlos.'; $('view').lastChild.textContent = ' Entrar'; document.querySelector('.steps').style.display = 'none'; }
+  // ============================================
+  //  CONFIGURACIÓN
+  // ============================================
+  const WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzWjdfNpfZLe4OQ9qs8lAMuZQdiPNu1Mh95HFbAGBJh2JH-V9WYgzR0SZCt1u92GFUU/exec';
+  const TOKEN_SECRETO = 'Pladejavier.1';
+  const INTERVALO_MS = 5000;
 
-  // confeti dorado y chispas: liviano, se detiene si la pestaña no se ve
-  var c = $('fx');
-  if (!c.getContext || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
-  var x = c.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1), w = 0, h = 0, f = [], sp = [];
-  var cols = ['#f2d27a', '#e5bf55', '#fff3c4', '#d9dde8', '#c99a2e', '#f5d0b0'];
-  function size() { w = c.width = innerWidth * dpr; h = c.height = innerHeight * dpr; }
-  size(); addEventListener('resize', size);
-  var n = innerWidth < 600 ? 34 : 60;
-  for (var i = 0; i < n; i++) f.push({ x: Math.random() * w, y: Math.random() * h, l: (Math.random() * 5 + 4) * dpr, t: (Math.random() * 1.5 + 1.5) * dpr, s: (Math.random() * 0.6 + 0.4) * dpr, d: Math.random() * 6.3, r: Math.random() * 6.3, v: (Math.random() - .5) * 0.08, c: cols[i % cols.length] });
-  for (var j = 0; j < 26; j++) sp.push({ x: Math.random(), y: Math.random() * 0.55, p: Math.random() * 6.3, k: Math.random() * 0.03 + 0.015 });
-  function step() {
-    if (!document.hidden) {
-      x.clearRect(0, 0, w, h);
-      for (var j = 0; j < sp.length; j++) { var q = sp[j]; q.p += q.k; var a = Math.max(0, Math.sin(q.p)); if (a < 0.02) continue; x.globalAlpha = a * 0.9; x.fillStyle = '#fff3c4'; var R = (1 + a * 1.6) * dpr, X = q.x * w, Y = q.y * h; x.beginPath(); x.moveTo(X, Y - R * 2.2); x.lineTo(X + R * .5, Y - R * .5); x.lineTo(X + R * 2.2, Y); x.lineTo(X + R * .5, Y + R * .5); x.lineTo(X, Y + R * 2.2); x.lineTo(X - R * .5, Y + R * .5); x.lineTo(X - R * 2.2, Y); x.lineTo(X - R * .5, Y - R * .5); x.fill(); }
-      for (var i = 0; i < f.length; i++) { var p = f[i]; p.d += 0.02; p.r += p.v; p.y += p.s; p.x += Math.sin(p.d) * 0.5 * dpr; if (p.y > h + 8) { p.y = -8; p.x = Math.random() * w; }
-        x.globalAlpha = 0.85; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.scale(1, Math.abs(Math.cos(p.d * 1.3)) * 0.8 + 0.2); x.fillStyle = p.c; x.fillRect(-p.l / 2, -p.t / 2, p.l, p.t); x.restore(); }
-      x.globalAlpha = 1;
-    }
-    requestAnimationFrame(step);
+  // Parámetros de la URL (?c=...&t=Netflix cuenta 01&de=...)
+  const params = new URLSearchParams(location.search);
+  const tituloParam = params.get('t');
+  if (tituloParam) {
+    document.getElementById('tituloCuenta').textContent = tituloParam;
+    document.title = tituloParam + ' · Códigos';
   }
-  requestAnimationFrame(step);
-})();
+
+  const elCodigo = document.getElementById('codigo');
+  const elMeta = document.getElementById('meta');
+  const elBar = document.getElementById('progressBar');
+  const elStatus = document.getElementById('statusBox');
+  const elDot = document.getElementById('liveDot');
+  const elLiveText = document.getElementById('liveText');
+  const btnCopiar = document.getElementById('btnCopiar');
+  const btnActualizar = document.getElementById('btnActualizar');
+
+  let codigoActual = null;
+  let expiraEnMs = 0;
+  let consultando = false;
+
+  function setStatus(msg, clase = '') {
+    elStatus.className = 'status-box ' + clase;
+    elStatus.textContent = msg;
+  }
+
+  function actualizarTick() {
+    if (!codigoActual || !expiraEnMs) {
+      elBar.style.width = '0%';
+      return;
+    }
+    const restante = Math.max(0, expiraEnMs - Date.now());
+    const total = 20 * 60 * 1000;
+    const pct = Math.min(100, (restante / total) * 100);
+    elBar.style.width = pct + '%';
+
+    if (restante <= 0) {
+      elMeta.textContent = 'Código expirado. Pide uno nuevo en la TV.';
+      elBar.style.width = '0%';
+      return;
+    }
+    const min = Math.floor(restante / 60000);
+    const seg = Math.floor((restante % 60000) / 1000);
+    elMeta.textContent = `Válido por ${min}:${String(seg).padStart(2, '0')}`;
+  }
+
+  function mostrarCodigo(codigo, expiraEnISO) {
+    const esNuevo = codigo !== codigoActual;
+    codigoActual = codigo;
+    expiraEnMs = expiraEnISO ? new Date(expiraEnISO).getTime() : Date.now() + 15 * 60000;
+
+    elCodigo.classList.remove('waiting');
+    elCodigo.textContent = codigo.split('').join(' ');
+    btnCopiar.disabled = false;
+
+    if (esNuevo) {
+      elCodigo.classList.add('flash');
+      setTimeout(() => elCodigo.classList.remove('flash'), 220);
+      setStatus('Código más reciente encontrado en el correo.', 'good');
+    }
+    actualizarTick();
+  }
+
+  function mostrarEspera(mensaje) {
+    codigoActual = null;
+    expiraEnMs = 0;
+    elCodigo.classList.add('waiting');
+    elCodigo.textContent = 'Esperando código...';
+    elMeta.textContent = '';
+    elBar.style.width = '0%';
+    btnCopiar.disabled = true;
+    setStatus(mensaje || 'Aún no llega el correo de Netflix. Se actualizará solo...', 'warn');
+  }
+
+  async function consultar() {
+    if (consultando) return;
+    consultando = true;
+
+    try {
+      const url = `${WEBAPP_URL}?k=${encodeURIComponent(TOKEN_SECRETO)}&c=${encodeURIComponent(params.get('c') || '')}&_=${Date.now()}`;
+      const resp = await fetch(url, {
+        method: 'GET',
+        cache: 'no-store',
+        credentials: 'omit'
+      });
+
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const data = await resp.json();
+
+      if (!data.ok) throw new Error(data.error || 'No autorizado');
+
+      elDot.classList.remove('off');
+      elLiveText.textContent = 'En vivo';
+
+      if (data.codigo) {
+        mostrarCodigo(String(data.codigo), data.expiraEn);
+      } else {
+        mostrarEspera(data.mensaje || 'Pide el código en la TV y espera unos segundos...');
+      }
+    } catch (err) {
+      console.error(err);
+      elDot.classList.add('off');
+      elLiveText.textContent = 'Reintentando';
+      setStatus('Reconectando con el servidor... reintentando automáticamente.', 'err');
+    } finally {
+      consultando = false;
+    }
+  }
+
+  btnActualizar.addEventListener('click', consultar);
+
+  btnCopiar.addEventListener('click', async () => {
+    if (!codigoActual) return;
+    try {
+      await navigator.clipboard.writeText(codigoActual);
+      setStatus('Código copiado al portapapeles.', 'good');
+    } catch {
+      setStatus('Mantén presionado el código para copiarlo manualmente.', 'warn');
+    }
+  });
+
+  consultar();
+  setInterval(consultar, INTERVALO_MS);
+  setInterval(actualizarTick, 1000);
 </script>
 </body>
 </html>
