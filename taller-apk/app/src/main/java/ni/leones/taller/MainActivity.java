@@ -68,6 +68,8 @@ public class MainActivity extends AppCompatActivity {
     s.setAllowFileAccess(false);
     s.setLoadWithOverviewMode(true);
     s.setUseWideViewPort(true);
+    s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+    web.clearCache(true);
 
     web.addJavascriptInterface(new Puente(), "TallerNativo");
 
