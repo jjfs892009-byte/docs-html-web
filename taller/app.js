@@ -11,15 +11,15 @@ const P = {
   mas: 'M12 5v14M5 12h14', lupa: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5', atras: 'M15 5l-7 7 7 7',
   chat: 'M4 20l1.5-4.5A8 8 0 1 1 8.5 18.5z', tel: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z',
   cam: 'M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', ok: 'M5 12l5 5 9-10',
-  edit: 'M4 20h4L19 9l-4-4L4 16z', basura: 'M6 7h12l-1 14H7zM9 7V4h6v3', menu: 'M4 7h16M4 12h16M4 17h16',
-  doc: 'M6 3h8l4 4v14H6zM9 12h6M9 16h6', estrella: 'M12 3l2.5 6 6.5.5-5 4 1.5 6.5L12 17l-5.5 3 1.5-6.5-5-4 6.5-.5z',
+  edit: 'M4 20h4L19 9l-4-4L4 16z', basura: 'M4 7h16M6 7l1 13h10l1-13M9 7V4h6v3M10 11v6M14 11v6', menu: 'M4 7h16M4 12h16M4 17h16',
+  doc: 'M6 3h8l4 4v14H6zM9 12h6M9 16h6', estrella: 'M12 3l2.6 5.9 6.4.6-4.8 4.3 1.4 6.3L12 17.7 6 20.4l1.4-6.3L2.6 9.8l6.4-.6z',
   listo: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12l2.5 2.5L16 9', salir: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9', sync: 'M20 7v5h-5M20 12a8 8 0 1 0-2.2 5.5M4 17v-5h5', gente: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a6.5 6.5 0 0 1 3.5 5.5'
 };
 const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n] || ''}"/></svg>`;
 let tT; function toast(t) { const n = $('#toast'); n.textContent = t; n.hidden = false; clearTimeout(tT); tT = setTimeout(() => { n.hidden = true; }, 3200); }
 const waNum = (t) => { let d = String(t || '').replace(/\D/g, ''); if (d.length === 8) d = '505' + d; return d.length >= 10 && d.length <= 15 ? d : ''; };
 const telV = (t) => { const d = String(t || '').replace(/\D/g, ''); const n = d.length === 11 && d.startsWith('505') ? d.slice(3) : d; return n.length === 8 ? n.slice(0, 4) + ' ' + n.slice(4) : (t || ''); };
-const ESTADOS = { recibido: ['Recibido', 'rec'], reparacion: ['En reparación', 'rep'], listo: ['Listo', 'lis'], entregado: ['Entregado', 'ent'] };
+const ESTADOS = { recibido: ['Recibido', ''], reparacion: ['En reparación', 'nar'], listo: ['Listo', 'ver'], entregado: ['Entregado', ''] };
 const enTaller = (c) => c.estado === 'recibido' || c.estado === 'reparacion';
 const num = (t) => { const n = parseFloat(String(t || '').replace(/[^\d.]/g, '')); return isNaN(n) ? 0 : n; };
 const montoV = (n) => 'C$ ' + (Number.isInteger(n) ? n : n.toFixed(2)).toLocaleString('es-NI');
@@ -119,7 +119,7 @@ async function ver() {
 
 // ---------- Entrar ----------
 function pEntrar(err = '') {
-  pinta('Taller El Leones', `<form class="card" id="f" style="max-width:420px;margin:10px auto">
+  pinta('Taller El Leones', `<form class="ent card" id="f">
     <div style="text-align:center;font-size:40px">🦁</div>
     <h2 style="text-align:center;margin:4px 0 2px">Taller El Leones</h2>
     <p class="mut ch" style="text-align:center;margin-bottom:14px">Entrá con tu correo y contraseña. Si Javier te dio un código, usalo para vincular tu cuenta.</p>
@@ -129,7 +129,7 @@ function pEntrar(err = '') {
       <label class="c">Código de Javier<input id="k" autocomplete="off" autocapitalize="characters" maxlength="20"></label>
       <label class="chk"><input type="checkbox" id="nv"><span>Es mi primera vez<br><small class="mut">Se crea tu cuenta con este correo y la contraseña que escribás.</small></span></label>
     </div>
-    <p class="mut" style="color:var(--mal);min-height:18px" id="err">${esc(err)}</p>
+    <p class="mut" style="color:var(--rojo);min-height:18px" id="err">${esc(err)}</p>
     <button class="btn p" id="go">Entrar</button>
     <button type="button" class="btn" id="sk" style="margin-top:8px">Tengo un código de Javier</button>
   </form>`);
@@ -152,7 +152,7 @@ function vInicio() {
   const cnt = { taller: D.cli.filter(enTaller).length, listo: D.cli.filter((c) => c.estado === 'listo').length, entregado: D.cli.filter((c) => c.estado === 'entregado').length, todos: D.cli.length };
   pinta('Taller El Leones', `
     <div class="busca">${ic('lupa')}<input type="search" id="q" placeholder="Buscar por nombre, número o falla" value="${esc(S.busca)}"></div>
-    <div class="tabs" id="tabs">
+    <div class="tabs cuatro" id="tabs">
       <button data-f="taller"><b>${cnt.taller}</b>En taller</button>
       <button data-f="listo"><b>${cnt.listo}</b>Listos</button>
       <button data-f="entregado"><b>${cnt.entregado}</b>Entregados</button>
@@ -160,7 +160,7 @@ function vInicio() {
     </div>
     ${D.dueno ? '' : '<p class="mut ch" style="margin:-4px 0 8px">Trabajador · podés registrar y marcar listos.</p>'}
     <div id="li"></div>
-    <button class="fab" id="nu">${ic('mas')}Cliente</button>
+    <button class="btn p mas" id="nu">${ic('mas')}Cliente</button>
   `, { extra: `<button id="prom" aria-label="Escribir a todos">${ic('chat')}</button><button id="act" aria-label="Actualizar">${ic('sync')}</button><button id="men" aria-label="Menú">${ic('menu')}</button>` });
   const pintarLista = () => {
     const q = S.busca.trim().toLowerCase();
@@ -213,7 +213,7 @@ function vForm(c0) {
         <label class="c">Patrón o contraseña (opcional)<input id="patron" maxlength="60" autocomplete="off" placeholder="Ej: 1-2-3-6-9  o  clave del equipo" value="${esc(c.patron)}"></label>
         <p class="hint">Si es patrón, escribí los puntos como números del 1 al 9 (arriba-izquierda = 1).</p>
         <div class="dos"><label class="c">Total del trabajo (C$)<input id="precio" inputmode="decimal" maxlength="20" value="${esc(c.precio)}"></label><label class="c">Adelanto (C$)<input id="adelanto" inputmode="decimal" maxlength="20" value="${esc(c.adelanto || '')}"></label></div>
-        <div class="dato" style="padding:8px 0;border:0"><span class="k">Debe (se calcula solo)</span><span class="v" id="debe">C$ 0</span></div>
+        <div class="ln" style="border-top:0;font-weight:600"><span>Debe (se calcula solo)</span><span id="debe">C$ 0</span></div>
         <label class="c">Estado<select id="estado">${Object.entries(ESTADOS).map(([k, v]) => `<option value="${k}" ${c.estado === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></label>
         <label class="c">Observación (opcional)<textarea id="observacion" rows="2" maxlength="500" placeholder="Notas del trabajo, repuestos, detalles…">${esc(c.observacion || '')}</textarea></label>
         <label class="chk"><input type="checkbox" id="especial" ${c.especial ? 'checked' : ''}><span>Cliente de carácter especial<br><small class="mut">Se le atiende igual, pero no recibe ofertas.</small></span></label>
@@ -226,7 +226,7 @@ function vForm(c0) {
   pintarFoto();
   $('#btn-foto').onclick = () => $('#file-foto').click();
   $('#file-foto').onchange = async (ev) => { const f = ev.target.files[0]; if (f) { try { foto = await achicarDataURL(f); pintarFoto(); } catch (e) { toast('No se pudo leer la foto'); } } ev.target.value = ''; };
-  const calcDebe = () => { const d = Math.max(0, num($('#precio').value) - num($('#adelanto').value)); const el = $('#debe'); el.textContent = d > 0 ? montoV(d) : 'Pagado'; el.style.color = d > 0 ? 'var(--mal)' : 'var(--ok)'; };
+  const calcDebe = () => { const d = Math.max(0, num($('#precio').value) - num($('#adelanto').value)); const el = $('#debe'); el.textContent = d > 0 ? montoV(d) : 'Pagado'; el.style.color = d > 0 ? 'var(--rojo)' : 'var(--verde)'; };
   $('#precio').oninput = calcDebe; $('#adelanto').oninput = calcDebe; calcDebe();
   $('#f').onsubmit = async (ev) => {
     ev.preventDefault();
@@ -249,17 +249,17 @@ function vFicha(c) {
     ${c.foto_data ? `<img class="foto-big" src="${esc(c.foto_data)}" alt="foto del equipo">` : ''}
     <div class="card">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><b style="font-size:19px;flex:1">${c.especial ? '⭐ ' : ''}${esc(c.nombre)}</b><span class="et ${e[1]}">${e[0]}</span></div>
-      ${c.equipo ? `<div class="dato"><span class="k">Equipo</span><span class="v">${esc(c.equipo)}</span></div>` : ''}
-      <div class="dato"><span class="k">Falla</span><span class="v">${esc(c.falla || '—')}</span></div>
-      ${c.precio ? `<div class="dato"><span class="k">Total del trabajo</span><span class="v">C$ ${esc(c.precio)}</span></div>` : ''}
-      ${c.adelanto ? `<div class="dato"><span class="k">Adelanto</span><span class="v">C$ ${esc(c.adelanto)}</span></div>` : ''}
-      ${(c.precio || c.adelanto) ? `<div class="dato"><span class="k">Debe</span><span class="v" style="color:${debeDe(c) > 0 ? 'var(--mal)' : 'var(--ok)'}">${debeDe(c) > 0 ? montoV(debeDe(c)) : 'Pagado'}</span></div>` : ''}
-      ${c.tel1 ? `<div class="dato"><span class="k">Número 1</span><span class="v">${esc(telV(c.tel1))}</span></div>` : ''}
-      ${c.tel2 ? `<div class="dato"><span class="k">Número 2</span><span class="v">${esc(telV(c.tel2))}</span></div>` : ''}
-      ${c.observacion ? `<div class="dato"><span class="k">Observación</span><span class="v">${esc(c.observacion)}</span></div>` : ''}
-      ${c.especial ? `<div class="dato"><span class="k">Carácter especial</span><span class="v">No recibe ofertas</span></div>` : ''}
+      ${c.equipo ? `<div class="ln"><span>Equipo</span><span>${esc(c.equipo)}</span></div>` : ''}
+      <div class="ln"><span>Falla</span><span>${esc(c.falla || '—')}</span></div>
+      ${c.precio ? `<div class="ln"><span>Total del trabajo</span><span>C$ ${esc(c.precio)}</span></div>` : ''}
+      ${c.adelanto ? `<div class="ln"><span>Adelanto</span><span>C$ ${esc(c.adelanto)}</span></div>` : ''}
+      ${(c.precio || c.adelanto) ? `<div class="ln"><span>Debe</span><span style="color:${debeDe(c) > 0 ? 'var(--rojo)' : 'var(--verde)'}">${debeDe(c) > 0 ? montoV(debeDe(c)) : 'Pagado'}</span></div>` : ''}
+      ${c.tel1 ? `<div class="ln"><span>Número 1</span><span>${esc(telV(c.tel1))}</span></div>` : ''}
+      ${c.tel2 ? `<div class="ln"><span>Número 2</span><span>${esc(telV(c.tel2))}</span></div>` : ''}
+      ${c.observacion ? `<div class="ln"><span>Observación</span><span>${esc(c.observacion)}</span></div>` : ''}
+      ${c.especial ? `<div class="ln"><span>Carácter especial</span><span>No recibe ofertas</span></div>` : ''}
     </div>
-    ${c.patron ? `<div class="card"><div class="k mut ch" style="margin-bottom:6px">Patrón / contraseña</div>${patronHtml(c.patron)}</div>` : ''}
+    ${c.patron ? `<div class="card"><div class="mut ch" style="margin-bottom:6px">Patrón / contraseña</div>${patronHtml(c.patron)}</div>` : ''}
     <div class="fila" style="margin-bottom:8px">${w1 ? `<a class="btn" href="https://wa.me/${w1}" target="_blank" rel="noopener">${ic('chat')}WhatsApp</a><a class="btn" href="tel:+${w1}">${ic('tel')}Llamar</a>` : '<span class="mut ch">Sin número para escribir.</span>'}</div>
     ${c.estado !== 'entregado' ? `<button class="btn ok" id="listo">${ic('listo')}${c.estado === 'listo' ? 'Avisar que está listo' : 'Marcar listo y avisar'}</button>` : ''}
     ${c.estado === 'listo' ? `<button class="btn" id="entregar" style="margin-top:8px">${ic('ok')}Marcar entregado</button>` : ''}
