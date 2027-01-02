@@ -19,7 +19,7 @@ const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="
 let tT; function toast(t) { const n = $('#toast'); n.textContent = t; n.hidden = false; clearTimeout(tT); tT = setTimeout(() => { n.hidden = true; }, 3200); }
 const waNum = (t) => { let d = String(t || '').replace(/\D/g, ''); if (d.length === 8) d = '505' + d; return d.length >= 10 && d.length <= 15 ? d : ''; };
 const telV = (t) => { const d = String(t || '').replace(/\D/g, ''); const n = d.length === 11 && d.startsWith('505') ? d.slice(3) : d; return n.length === 8 ? n.slice(0, 4) + ' ' + n.slice(4) : (t || ''); };
-const ESTADOS = { recibido: ['Recibido', ''], reparacion: ['En reparación', 'nar'], listo: ['Listo', 'ver'], entregado: ['Entregado', ''] };
+const ESTADOS = { recibido: ['Recibido', ''], reparacion: ['En proceso', 'nar'], listo: ['Listo', 'ver'], entregado: ['Entregado', ''] };
 const enTaller = (c) => c.estado === 'recibido' || c.estado === 'reparacion';
 const num = (t) => { const n = parseFloat(String(t || '').replace(/[^\d.]/g, '')); return isNaN(n) ? 0 : n; };
 const montoV = (n) => 'C$ ' + (Number.isInteger(n) ? n : n.toFixed(2)).toLocaleString('es-NI');
@@ -210,8 +210,17 @@ function vForm(c0) {
         <label class="c">Falla del celular<textarea id="falla" rows="2" maxlength="400">${esc(c.falla)}</textarea></label>
       </div>
       <div class="card">
-        <label class="c">Patrón o contraseña (opcional)<input id="patron" maxlength="60" autocomplete="off" placeholder="Ej: 1-2-3-6-9  o  clave del equipo" value="${esc(c.patron)}"></label>
-        <p class="hint">Si es patrón, escribí los puntos como números del 1 al 9 (arriba-izquierda = 1).</p>
+        <div class="mut ch" style="margin-bottom:6px">Patrón o contraseña del equipo (opcional)</div>
+        <div class="pd-tabs"><button type="button" class="pd-tab" data-pd="dibujo">Dibujar patrón</button><button type="button" class="pd-tab" data-pd="clave">Escribir clave</button></div>
+        <div id="pd-dibujo">
+          <div class="pd-grid" id="pd-grid">
+            <svg class="pd-lineas" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline id="pd-poly" fill="none" stroke="#1c5fbf" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points=""/></svg>
+            <div class="pd-dots" id="pd-dots">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((nn) => `<div class="pd-dot" data-n="${nn}">${nn}</div>`).join('')}</div>
+          </div>
+          <div class="pd-info"><span class="mut ch" id="pd-orden">Deslizá el dedo uniendo los puntos.</span><button type="button" class="btn" id="pd-borrar" style="width:auto;min-height:36px;padding:4px 14px;flex:none">Borrar</button></div>
+        </div>
+        <div id="pd-clave" hidden><label class="c">Clave o contraseña del equipo<input id="patron-clave" maxlength="60" autocomplete="off" placeholder="Ej: la contraseña del teléfono" value=""></label></div>
+        <input type="hidden" id="patron" value="${esc(c.patron)}">
         <div class="dos"><label class="c">Total del trabajo (C$)<input id="precio" inputmode="decimal" maxlength="20" value="${esc(c.precio)}"></label><label class="c">Adelanto (C$)<input id="adelanto" inputmode="decimal" maxlength="20" value="${esc(c.adelanto || '')}"></label></div>
         <div class="ln" style="border-top:0;font-weight:600"><span>Debe (se calcula solo)</span><span id="debe">C$ 0</span></div>
         <label class="c">Estado<select id="estado">${Object.entries(ESTADOS).map(([k, v]) => `<option value="${k}" ${c.estado === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></label>
@@ -228,6 +237,7 @@ function vForm(c0) {
   $('#file-foto').onchange = async (ev) => { const f = ev.target.files[0]; if (f) { try { foto = await achicarDataURL(f); pintarFoto(); } catch (e) { toast('No se pudo leer la foto'); } } ev.target.value = ''; };
   const calcDebe = () => { const d = Math.max(0, num($('#precio').value) - num($('#adelanto').value)); const el = $('#debe'); el.textContent = d > 0 ? montoV(d) : 'Pagado'; el.style.color = d > 0 ? 'var(--rojo)' : 'var(--verde)'; };
   $('#precio').oninput = calcDebe; $('#adelanto').oninput = calcDebe; calcDebe();
+  montarPatron(c.patron);
   $('#f').onsubmit = async (ev) => {
     ev.preventDefault();
     const nombre = $('#nombre').value.trim(); if (!nombre) return toast('Escribí el nombre');
@@ -275,6 +285,48 @@ function vFicha(c) {
   if ($('#entregar')) $('#entregar').onclick = async () => { const g = await guardarEstado('entregado'); if (g) { toast('Entregado'); ir('cliente/' + g.id); } };
   $('#editar').onclick = () => ir('editar/' + c.id);
 }
+// Widget para dibujar el patrón con el dedo (o escribir una clave).
+function montarPatron(valor) {
+  const hidden = $('#patron'), grid = $('#pd-grid'), poly = $('#pd-poly'), orden = $('#pd-orden');
+  const dots = $$('#pd-dots .pd-dot');
+  const coord = (n) => ({ x: 16.67 + ((n - 1) % 3) * 33.33, y: 16.67 + Math.floor((n - 1) / 3) * 33.33 });
+  let seq = [];
+  const pintar = () => {
+    dots.forEach((d) => d.classList.toggle('on', seq.includes(+d.dataset.n)));
+    poly.setAttribute('points', seq.map((n) => { const c = coord(n); return c.x + ',' + c.y; }).join(' '));
+    orden.textContent = seq.length ? 'Patrón: ' + seq.join(' → ') : 'Deslizá el dedo uniendo los puntos.';
+    hidden.value = seq.join('-');
+  };
+  const poner = (valorTexto) => { const p = String(valorTexto || '').replace(/\D/g, '').split('').map(Number).filter((n) => n >= 1 && n <= 9); seq = [...new Set(p)]; pintar(); };
+  // hit-test: ¿sobre qué punto está el dedo?
+  const puntoEn = (x, y) => {
+    for (const d of dots) { const r = d.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2; if (Math.hypot(x - cx, y - cy) < r.width * 0.9) return +d.dataset.n; }
+    return 0;
+  };
+  let dibujando = false;
+  const tomar = (x, y) => { const n = puntoEn(x, y); if (n && !seq.includes(n)) { seq.push(n); pintar(); } };
+  grid.addEventListener('pointerdown', (e) => { dibujando = true; seq = []; try { grid.setPointerCapture(e.pointerId); } catch (_) {} tomar(e.clientX, e.clientY); e.preventDefault(); });
+  grid.addEventListener('pointermove', (e) => { if (dibujando) { tomar(e.clientX, e.clientY); e.preventDefault(); } });
+  const fin = () => { dibujando = false; };
+  grid.addEventListener('pointerup', fin); grid.addEventListener('pointercancel', fin);
+  $('#pd-borrar').onclick = () => { seq = []; pintar(); };
+  // cambio de pestaña dibujar / clave
+  const clave = $('#patron-clave');
+  const modo = (m) => {
+    $$('.pd-tab').forEach((b) => b.classList.toggle('on', b.dataset.pd === m));
+    $('#pd-dibujo').hidden = m !== 'dibujo';
+    $('#pd-clave').hidden = m !== 'clave';
+    if (m === 'dibujo') pintar(); else hidden.value = clave.value.trim();
+  };
+  $$('.pd-tab').forEach((b) => b.onclick = () => modo(b.dataset.pd));
+  clave.oninput = () => { hidden.value = clave.value.trim(); };
+  // cargar valor existente
+  const digitos = String(valor || '').replace(/\D/g, '');
+  const esPatron = digitos.length >= 2 && new Set(digitos.split('')).size === digitos.length && !/[^1-9]/.test(digitos) && digitos.length === String(valor || '').replace(/[^0-9]/g, '').length && !/[a-zA-Z]/.test(String(valor || ''));
+  if (valor && esPatron) { poner(valor); modo('dibujo'); }
+  else if (valor) { clave.value = valor; modo('clave'); }
+  else modo('dibujo');
+}
 function patronHtml(p) {
   const pts = String(p).replace(/\D/g, '').split('').map(Number).filter((n) => n >= 1 && n <= 9);
   if (pts.length >= 2 && pts.length <= 9 && new Set(pts).size === pts.length) {
@@ -297,13 +349,13 @@ function destinatarios() {
 const vcf = (l) => l.map((x, i) => `BEGIN:VCARD\r\nVERSION:3.0\r\nFN:${(x.nombre || 'Cliente ' + (i + 1)).replace(/[\r\n]/g, ' ')}\r\nTEL;TYPE=CELL:+${x.telefono}\r\nEND:VCARD`).join('\r\n');
 function extraerNumeros() {
   const l = destinatarios(); if (!l.length) return toast('No hay números');
-  const d = dlg(`<h2>Números de clientes</h2><p class="mut ch">${l.length} números (sin los de carácter especial).</p><button class="btn" id="cn">${ic('doc')}Copiar números</button><button class="btn" id="vc" style="margin-top:8px">${ic('doc')}Descargar contactos (.vcf)</button><button class="btn" data-x style="margin-top:12px">Cerrar</button>`);
+  const d = dlg(`<h2>Números de clientes</h2><p class="mut ch">${l.length} números (número 1 y referencia de cada cliente; sin los de carácter especial).</p><button class="btn" id="cn">${ic('doc')}Copiar números</button><button class="btn" id="vc" style="margin-top:8px">${ic('doc')}Descargar contactos (.vcf)</button><button class="btn" data-x style="margin-top:12px">Cerrar</button>`);
   $('#cn', d).onclick = () => copiar(l.map((x) => '+' + x.telefono).join(', '));
   $('#vc', d).onclick = () => compartir(new File([vcf(l)], 'Clientes-Taller.vcf', { type: 'text/vcard' }));
 }
 function vDifusion() {
   pinta('Escribir a todos', `
-    <p class="mut">Mandales una oferta a tus clientes del taller. <b>No se incluye</b> a los de carácter especial.</p>
+    <p class="mut">Mandales una oferta a tus clientes del taller. Incluye el <b>número 1 y el de referencia</b> de cada cliente. <b>No se incluye</b> a los de carácter especial.</p>
     <div class="card"><label class="c">Mensaje<textarea id="pm" rows="4" maxlength="1000" placeholder="Hola, en el Taller El Leones tenemos…">${esc(S.promoMsg)}</textarea></label><div id="pimg"></div><button type="button" class="btn" id="pfoto">${ic('cam')}Agregar imagen (opcional)</button><input type="file" id="pfile" accept="image/*" hidden></div>
     <div class="busca" style="justify-content:center"><span class="mut ch" id="pcount"></span></div>
     <button class="btn p" id="penviar">${ic('chat')}Enviar por WhatsApp</button>
