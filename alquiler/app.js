@@ -418,7 +418,7 @@ function vcfDestinatarios(lista) {
 }
 function pDifusion() {
   pinta('Escribir a todos', `
-    <p class="mut">Mandales una promoción u oferta a tus clientes del alquiler. Escribí el mensaje, y si querés agregá una imagen. <b>No se incluye</b> a los marcados «No alquilar».</p>
+    <p class="mut">Mandales una promoción u oferta a tus clientes del alquiler. Escribí el mensaje, y si querés agregá una imagen. <b>No se incluye</b> a los marcados «No alquilar», ni sus números de referencia.</p>
     <div class="card">
       <label class="c">Mensaje<textarea id="pm" rows="4" maxlength="1000" placeholder="Hola, en El Leones tenemos estas ofertas…">${esc(promoMsg)}</textarea></label>
       <label class="chk"><input type="checkbox" id="pr" ${promoRefs ? 'checked' : ''}><span>Incluir también los números de referencia</span></label>
