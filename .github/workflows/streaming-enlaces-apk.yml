@@ -1,0 +1,21 @@
+name: Build Streaming Enlaces APK
+on:
+  push:
+    branches:
+      - pruebas/streaming-enlaces-apk
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar APK de prueba
+        run: bash apk-streaming-accesos/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Streaming-Nicaragua-Enlaces-v1.0
+          path: apk-streaming-accesos/Streaming-Nicaragua-Enlaces-v1.0.apk
+          if-no-files-found: error
+          retention-days: 30
