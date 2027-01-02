@@ -1,0 +1,6 @@
+<resources>
+  <style name="Theme.Taller" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <item name="android:statusBarColor">#12305e</item>
+    <item name="android:windowBackground">#12305e</item>
+  </style>
+</resources>
