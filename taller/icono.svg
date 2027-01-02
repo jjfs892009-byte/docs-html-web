@@ -1,5 +1,76 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
-  <rect width="192" height="192" rx="40" fill="#0f1216"/>
-  <circle cx="96" cy="96" r="58" fill="#e7a52b"/>
-  <text x="96" y="122" font-size="72" text-anchor="middle" font-family="system-ui,Arial">🦁</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Taller El Leones"><rect width="240" height="240" rx="52" fill="#12305e"/><g transform="translate(20 22) scale(0.83)">
+  <defs>
+    <radialGradient id="mOut" cx="50%" cy="48%" r="55%">
+      <stop offset="0%" stop-color="#c47c14"/>
+      <stop offset="60%" stop-color="#9a5e0c"/>
+      <stop offset="100%" stop-color="#5e3606"/>
+    </radialGradient>
+    <radialGradient id="mIn" cx="50%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#e9a62f"/>
+      <stop offset="70%" stop-color="#c07e12"/>
+      <stop offset="100%" stop-color="#8a5208"/>
+    </radialGradient>
+    <radialGradient id="face" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#ffdf96"/>
+      <stop offset="62%" stop-color="#f1b751"/>
+      <stop offset="100%" stop-color="#cc8427"/>
+    </radialGradient>
+    <radialGradient id="muz" cx="50%" cy="38%" r="70%">
+      <stop offset="0%" stop-color="#fff4da"/>
+      <stop offset="100%" stop-color="#f3cd8a"/>
+    </radialGradient>
+    <radialGradient id="eye" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#ffd35a"/>
+      <stop offset="70%" stop-color="#d98b1a"/>
+      <stop offset="100%" stop-color="#7a4708"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Melena exterior: mechones en punta (más fiera) -->
+  <path fill="url(#mOut)" d="M120 8
+    l13 20 17-16 5 24 22-11-4 24 24-3-12 22 24 5-18 18 22 12-22 9 16 18-24 3 8 23-23-6-1 25-21-13-12 21-12-21-21 13-1-25-23 6 8-23-24-3 16-18-22-9 22-12-18-18 24-5-12-22 24 3-4-24 22 11 5-24 17 16z"/>
+  <!-- Melena interior -->
+  <path fill="url(#mIn)" d="M120 34
+    l9 15 13-12 4 18 16-8-3 18 17-2-8 16 17 4-13 13 16 9-17 7 12 13-18 2 6 17-17-4-1 19-16-10-9 16-9-16-16 10-1-19-17 4 6-17-18-2 12-13-17-7 16-9-13-13 17-4-8-16 17 2-3-18 16 8 4-18 13 12z"/>
+
+  <!-- Orejas -->
+  <path fill="url(#face)" d="M74 66c-9-9-24-10-29 0 9 1 18 7 24 18 1-7 3-13 5-18z"/>
+  <path fill="url(#face)" d="M166 66c9-9 24-10 29 0-9 1-18 7-24 18-1-7-3-13-5-18z"/>
+  <path fill="#8a480c" d="M64 68c-5-4-13-5-16 0 5 1 10 4 14 10 0-4 1-7 2-10z"/>
+  <path fill="#8a480c" d="M176 68c5-4 13-5 16 0-5 1-10 4-14 10 0-4-1-7-2-10z"/>
+
+  <!-- Cara -->
+  <path fill="url(#face)" d="M120 46c27 0 47 19 51 46 3 19-3 36-14 49-10 12-23 19-37 19s-27-7-37-19c-11-13-17-30-14-49 4-27 24-46 51-46z"/>
+  <!-- marca de frente -->
+  <path fill="#d98b1a" opacity=".5" d="M120 58c-12 0-22 6-28 16 8-5 17-8 28-8s20 3 28 8c-6-10-16-16-28-16z"/>
+
+  <!-- Cejas fieras -->
+  <path fill="#6b3d07" d="M84 100c9-10 22-10 30-2-9-3-20-3-30 2z"/>
+  <path fill="#6b3d07" d="M156 100c-9-10-22-10-30-2 9-3 20-3 30 2z"/>
+
+  <!-- Ojos intensos (mirada angulada) -->
+  <path fill="#fff" d="M90 108c8-7 20-6 25 1-4 6-13 8-20 5-4-2-6-4-5-6z"/>
+  <path fill="#fff" d="M150 108c-8-7-20-6-25 1 4 6 13 8 20 5 4-2 6-4 5-6z"/>
+  <ellipse cx="103" cy="110" rx="7" ry="7.5" fill="url(#eye)"/>
+  <ellipse cx="137" cy="110" rx="7" ry="7.5" fill="url(#eye)"/>
+  <ellipse cx="103" cy="111" rx="3.4" ry="4.2" fill="#2a1804"/>
+  <ellipse cx="137" cy="111" rx="3.4" ry="4.2" fill="#2a1804"/>
+  <circle cx="105" cy="108" r="1.5" fill="#fff"/>
+  <circle cx="139" cy="108" r="1.5" fill="#fff"/>
+
+  <!-- Hocico -->
+  <ellipse cx="120" cy="146" rx="33" ry="25" fill="url(#muz)"/>
+  <path fill="#ecc98a" opacity=".6" d="M120 127c-14 0-25 7-29 17 8-5 18-8 29-8s21 3 29 8c-4-10-15-17-29-17z"/>
+
+  <!-- Nariz + boca -->
+  <path fill="#4a2905" d="M120 126c9 0 15 5 15 11 0 4-4 7-8 8l-7 9-7-9c-4-1-8-4-8-8 0-6 6-11 15-11z"/>
+  <path fill="none" stroke="#6b3d07" stroke-width="2.4" stroke-linecap="round" d="M120 154v9m0-5c-5 6-14 8-21 5m21-5c5 6 14 8 21 5"/>
+
+  <!-- Bigotes -->
+  <g stroke="#7a5216" stroke-width="1.5" stroke-linecap="round" opacity=".65" fill="none">
+    <path d="M95 142c-14 0-27 2-37 7"/>
+    <path d="M96 149c-13 2-25 7-33 13"/>
+    <path d="M145 142c14 0 27 2 37 7"/>
+    <path d="M144 149c13 2 25 7 33 13"/>
+  </g>
+</g></svg>

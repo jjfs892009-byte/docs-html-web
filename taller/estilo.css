@@ -100,7 +100,7 @@ dialog.visor{width:100vw;max-width:none;height:100dvh;max-height:none;border-rad
 .patron-pts .pt.on{border-color:var(--azul);background:var(--sua);color:var(--azul)}
 .foto-big{width:100%;max-height:300px;object-fit:contain;border-radius:14px;background:var(--bg);border:1px solid var(--lin);margin-bottom:10px}
 .thumb{width:60px;height:60px;object-fit:cover;border-radius:12px}
-.lion{font-size:22px}
+.lion{width:28px;height:28px;display:block;flex:none}
 .debe-rojo{color:var(--rojo);font-weight:750}.debe-verde{color:var(--verde);font-weight:750}
 
 /* Tablero para dibujar el patrón */

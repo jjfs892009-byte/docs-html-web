@@ -93,7 +93,7 @@ async function recargar() { const v = ++vuelta; try { await cargar(() => v === v
 // ---------- Navegación / vistas ----------
 function ir(h) { S.ruta = h; pintarRuta(); }
 function pinta(titulo, cuerpo, { atras = false, extra = '' } = {}) {
-  $('#app').innerHTML = `<header>${atras ? `<button data-atras aria-label="Atrás">${ic('atras')}</button>` : `<span class="lion">🦁</span>`}<h1>${esc(titulo)}</h1>${extra}</header><main>${cuerpo}</main>`;
+  $('#app').innerHTML = `<header>${atras ? `<button data-atras aria-label="Atrás">${ic('atras')}</button>` : `<img class="lion" src="leon.svg" alt="">`}<h1>${esc(titulo)}</h1>${extra}</header><main>${cuerpo}</main>`;
   const b = $('[data-atras]'); if (b) b.onclick = () => ir(atras === true ? '' : atras);
 }
 function pintarRuta() {
@@ -120,7 +120,7 @@ async function ver() {
 // ---------- Entrar ----------
 function pEntrar(err = '') {
   pinta('Taller El Leones', `<form class="ent card" id="f">
-    <div style="text-align:center;font-size:40px">🦁</div>
+    <img src="leon.svg" alt="León El Leones" style="width:76px;height:76px;display:block;margin:0 auto 2px">
     <h2 style="text-align:center;margin:4px 0 2px">Taller El Leones</h2>
     <p class="mut ch" style="text-align:center;margin-bottom:14px">Entrá con tu correo y contraseña. Si Javier te dio un código, usalo para vincular tu cuenta.</p>
     <label class="c">Correo<input type="email" id="m" autocomplete="username" required value="${esc(LS.get('mt_correo') || '')}"></label>
